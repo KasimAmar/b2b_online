@@ -1288,6 +1288,7 @@
             let matchStatus = true;
             if (statusFilter === 'paid') matchStatus = o.status === 'paid';
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
+            else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
             else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && o.expiresAt <= now;
             else if (statusFilter === 'reserved') matchStatus = o.status === 'reserved' && o.expiresAt > now;
             return matchText && matchClient && matchStatus;
@@ -1306,14 +1307,18 @@
         tbody.innerHTML = filtered.map(o => {
             const itemsSummary = o.items.map(i => `${i.sku} (${i.qty} ${i.unit})`).join(', ');
             let statusHtml = '', actionsHtml = '';
-            if (o.status === 'paid') {
-                statusHtml = '<span class="badge badgtbody id="ordersTableBody"></tbodye-green">Оплачен (списан)</span>';
+            if (o.status === 'deleted') {
+                statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
+                    `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>`;
+                actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>`;
+            } else if (o.status === 'paid') {
+                statusHtml = '<span class="badge badge-green">Оплачен (списан)</span>';
                 actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Завершен</span>' +
-                    `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Удалить заказ и вернуть товар на склад">Удалить</button>`;
+                    `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ и вернуть товар на склад">Удалить</button>`;
             } else if (o.status === 'cancelled') {
                 statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
                 actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>' +
-                    `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--danger); border-color:#fecaca;" onclick="deleteOrderWithAdminPass(${o.id})" title="Удалить запись из журнала">Удалить</button>`;
+                    `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--danger); border-color:#fecaca;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ с указанием причины">Удалить</button>`;
             } else if (o.expiresAt <= now) {
                 statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Резерв истек</span>';
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
@@ -1324,7 +1329,8 @@
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
             }
-            return `<tr><td><strong>№ ${o.invoiceNum}</strong></td><td style="font-size: 12px;">${o.date}</td><td>${o.clientName}</td>` +
+            const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
+            return `<tr ${rowStyle}><td><strong>№ ${o.invoiceNum}</strong></td><td style="font-size: 12px;">${o.date}</td><td>${o.clientName}</td>` +
                 `<td style="font-size: 12px; max-width: 260px;">${itemsSummary}</td><td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>` +
                 `<td>${statusHtml}</td><td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end;">${actionsHtml}</div></td></tr>`;
         }).join('');
@@ -1494,56 +1500,57 @@
     init();
     renderAdminProducts();
 
-        async function deleteOrderWithAdminPass(orderId) {
+           function deleteOrderWithAdminPass(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
 
-        const pass = await showPrompt(
-            `Для удаления счета № ${order.invoiceNum} введите пароль администратора:`,
-            'Подтверждение удаления'
-        );
-        if (pass === null) return;
+        const isPaid = order.status === 'paid';
+        const warningText = isPaid
+            ? `Заказ № ${order.invoiceNum} был ОПЛАЧЕН.\nПри аннулировании товары автоматически вернутся на склад, а статус сменится на «Аннулирован».\n\nВведите пароль администратора:`
+            : `Аннулировать заказ № ${order.invoiceNum}?\nЗапись останется в журнале с пометкой об удалении.\n\nВведите пароль администратора:`;
+
+        const pass = prompt(warningText);
+        if (pass === null) return; // Нажали «Отмена»
+
         if (pass !== 'zxcv') {
-            showNotice('Неверный пароль администратора! Удаление отменено.', 'Ошибка доступа', '🔒');
+            alert('Неверный пароль администратора!');
             return;
         }
 
-        const wasPaid = order.status === 'paid';
-        const confirmMsg = wasPaid
-            ? `Удалить оплаченный счет № ${order.invoiceNum} из журнала и вернуть все товары по нему обратно на склад?`
-            : `Безвозвратно удалить отмененный счет № ${order.invoiceNum} из журнала заказов?`;
+        // Запрос причины удаления
+        const reasonInput = prompt(
+            'Укажите причину аннулирования:\n1 — Ошибка при оформлении\n2 — Сделка не состоялась\nИли введите свой вариант текста:',
+            '1'
+        );
+        if (reasonInput === null) return; // Нажали «Отмена»
 
-        const ok = await showConfirm(confirmMsg, 'Удаление заказа', '🗑️', 'Удалить навсегда', true);
-        if (!ok) return;
+        let reasonText = reasonInput.trim();
+        if (reasonText === '1' || reasonText === '') reasonText = 'Ошибка при оформлении';
+        else if (reasonText === '2') reasonText = 'Сделка не состоялась';
 
-        if (wasPaid) {
+        // Если заказ был оплачен — возвращаем списанный товар на склад
+        if (isPaid && Array.isArray(order.items)) {
             order.items.forEach(item => {
-                const prod = products.find(p => p.sku === item.sku);
+                const prod = products.find(p => p.id === item.productId || p.sku === item.sku);
                 if (prod) {
                     prod.stock = (Number(prod.stock) || 0) + (Number(item.qty) || 0);
                 }
             });
-            localStorage.setItem('b2b_products', JSON.stringify(products));
-            renderAdminProducts();
-            if (currentClient) renderCatalog(false);
+            if (typeof saveProducts === 'function') saveProducts();
         }
 
-        orders = orders.filter(o => o.id !== orderId);
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        // Меняем статус вместо физического удаления из массива
+        order.status = 'deleted';
+        order.deleteReason = reasonText;
+        order.deletedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+        if (typeof saveOrders === 'function') saveOrders();
+        if (typeof renderCatalog === 'function') renderCatalog();
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
         renderOrdersTable();
-        renderBuyerOrders();
-        if (window.crmUpdateStats) window.crmUpdateStats();
 
-        showNotice(
-            wasPaid
-                ? `Счет № ${order.invoiceNum} удален, а списанные товары возвращены на склад.`
-                : `Запись по счету № ${order.invoiceNum} удалена из журнала.`,
-            'Заказ удален',
-            '✅'
-        );
+        alert(`Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` + (isPaid ? ' Остатки возвращены на склад.' : ''));
     }
-
 
     (function initModernCRM() {
         if (document.body.classList.contains('crm-redesigned')) return;
