@@ -433,10 +433,21 @@
                 </select>
             </div>
             <div style="overflow-x: auto;">
-                <table>
-                    <thead><tr><th>№ Счета</th><th>Дата</th><th>Покупатель</th><th>Позиции</th><th>Сумма с НДС</th><th>Статус / Таймер</th><th>Действия</th></tr></thead>
-                    <tbody id="ordersTableBody"></tbody>
-                </table>
+               <table>
+    <thead>
+        <tr>
+            <th>№ Счета</th>
+            <th>Дата</th>
+            <th>Покупатель</th>
+            <th>Позиции</th>
+            <th>Сумма с НДС</th>
+            <th>Статус / Таймер</th>
+            <th style="text-align: right;">Действия</th> <!-- 👈 Заменить на эту -->
+        </tr>
+    </thead>
+    <tbody id="ordersTableBody"></tbody>
+</table>
+
             </div>
         </div>
 
@@ -1264,7 +1275,7 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-        function renderOrdersTable() {
+            function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
@@ -1296,7 +1307,7 @@
             const itemsSummary = o.items.map(i => `${i.sku} (${i.qty} ${i.unit})`).join(', ');
             let statusHtml = '', actionsHtml = '';
             if (o.status === 'paid') {
-                statusHtml = '<span class="badge badge-green">Оплачен (списан)</span>';
+                statusHtml = '<span class="badge badgtbody id="ordersTableBody"></tbodye-green">Оплачен (списан)</span>';
                 actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Завершен</span>' +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Удалить заказ и вернуть товар на склад">Удалить</button>`;
             } else if (o.status === 'cancelled') {
@@ -1315,7 +1326,7 @@
             }
             return `<tr><td><strong>№ ${o.invoiceNum}</strong></td><td style="font-size: 12px;">${o.date}</td><td>${o.clientName}</td>` +
                 `<td style="font-size: 12px; max-width: 260px;">${itemsSummary}</td><td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>` +
-                `<td>${statusHtml}</td><td><div style="display: flex; gap: 6px; align-items: center;">${actionsHtml}</div></td></tr>`;
+                `<td>${statusHtml}</td><td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end;">${actionsHtml}</div></td></tr>`;
         }).join('');
     }
 
