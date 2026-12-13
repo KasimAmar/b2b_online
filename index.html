@@ -1264,7 +1264,7 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-    function renderOrdersTable() {
+        function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
@@ -1297,10 +1297,12 @@
             let statusHtml = '', actionsHtml = '';
             if (o.status === 'paid') {
                 statusHtml = '<span class="badge badge-green">Оплачен (списан)</span>';
-                actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Завершен</span>';
+                actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Завершен</span>' +
+                    `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Удалить заказ и вернуть товар на склад">Удалить</button>`;
             } else if (o.status === 'cancelled') {
                 statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
-                actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>';
+                actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>' +
+                    `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--danger); border-color:#fecaca;" onclick="deleteOrderWithAdminPass(${o.id})" title="Удалить запись из журнала">Удалить</button>`;
             } else if (o.expiresAt <= now) {
                 statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Резерв истек</span>';
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
@@ -1316,6 +1318,7 @@
                 `<td>${statusHtml}</td><td><div style="display: flex; gap: 6px; align-items: center;">${actionsHtml}</div></td></tr>`;
         }).join('');
     }
+
     async function confirmOrderPaid(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
@@ -1479,6 +1482,57 @@
 
     init();
     renderAdminProducts();
+
+        async function deleteOrderWithAdminPass(orderId) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+
+        const pass = await showPrompt(
+            `Для удаления счета № ${order.invoiceNum} введите пароль администратора:`,
+            'Подтверждение удаления'
+        );
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора! Удаление отменено.', 'Ошибка доступа', '🔒');
+            return;
+        }
+
+        const wasPaid = order.status === 'paid';
+        const confirmMsg = wasPaid
+            ? `Удалить оплаченный счет № ${order.invoiceNum} из журнала и вернуть все товары по нему обратно на склад?`
+            : `Безвозвратно удалить отмененный счет № ${order.invoiceNum} из журнала заказов?`;
+
+        const ok = await showConfirm(confirmMsg, 'Удаление заказа', '🗑️', 'Удалить навсегда', true);
+        if (!ok) return;
+
+        if (wasPaid) {
+            order.items.forEach(item => {
+                const prod = products.find(p => p.sku === item.sku);
+                if (prod) {
+                    prod.stock = (Number(prod.stock) || 0) + (Number(item.qty) || 0);
+                }
+            });
+            localStorage.setItem('b2b_products', JSON.stringify(products));
+            renderAdminProducts();
+            if (currentClient) renderCatalog(false);
+        }
+
+        orders = orders.filter(o => o.id !== orderId);
+        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+
+        renderOrdersTable();
+        renderBuyerOrders();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+
+        showNotice(
+            wasPaid
+                ? `Счет № ${order.invoiceNum} удален, а списанные товары возвращены на склад.`
+                : `Запись по счету № ${order.invoiceNum} удалена из журнала.`,
+            'Заказ удален',
+            '✅'
+        );
+    }
+
 
     (function initModernCRM() {
         if (document.body.classList.contains('crm-redesigned')) return;
