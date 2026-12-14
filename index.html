@@ -449,10 +449,11 @@
                     </select>
                 </div>
 
-                <table>
-                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Действие</th></tr></thead>
+                               <table>
+                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Аванс / Переплата</th><th>Действие</th></tr></thead>
                     <tbody id="clientsTableBody"></tbody>
                 </table>
+
             </div>
         </div>
 
@@ -1300,17 +1301,53 @@
         if (sortMode === 'name_asc') list.sort((a, b) => a.c.name.localeCompare(b.c.name));
         else if (sortMode === 'discount_desc') list.sort((a, b) => b.c.discount - a.c.discount);
         else if (sortMode === 'delay_desc') list.sort((a, b) => b.c.delayDays - a.c.delayDays);
-        if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted);">Клиенты не найдены</td></tr>'; return; }
+                if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Клиенты не найдены</td></tr>'; return; }
         tbody.innerHTML = list.map(({ c, idx }) => {
             const codeDisplay = c.codeHash ? `<span class="badge badge-green">🔒 Личный код (скрыт)</span>` : `<code>${c.code}</code>`;
+            const bal = +(Number(c.balance) || 0).toFixed(2);
+            const balanceHtml = bal > 0
+                ? `<span class="badge badge-green">${bal.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx})" title="Оформить возврат переплаты клиенту">Возврат</button>`
+                : `<span style="color: var(--text-muted); font-size: 12px;">0.00${BYN_ICON}</span>`;
             const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
-            return `<tr><td><strong>${c.name}</strong></td><td>${codeDisplay}</td><td>${c.discount}%</td><td>${c.delayDays} дн.</td>
+            return `<tr><td><strong>${c.name}</strong></td><td>${codeDisplay}</td><td>${c.discount}%</td><td>${c.delayDays} дн.</td><td>${balanceHtml}</td>
                 <td><div style="display: flex; gap: 6px; align-items: center;">${resetBtn}
                     <button class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="editClient(${idx})">Изменить</button>
                     <button class="btn btn-danger" style="padding:4px 10px; font-size:12px;" onclick="deleteClient(${idx})">Удалить</button>
                 </div></td></tr>`;
         }).join('');
     }
+
+    async function refundClientBalance(idx) {
+        const c = clients[idx];
+        if (!c) return;
+        const bal = +(Number(c.balance) || 0).toFixed(2);
+        if (bal <= 0) return;
+
+        const rawVal = await showPrompt(
+            `У клиента «${c.name}» числится переплата ${bal.toFixed(2)} BYN. Укажите сумму возврата на расчётный счёт (или оставьте ${bal.toFixed(2)} для полного возврата):`,
+            'Возврат переплаты клиенту',
+            'number',
+            'Сумма возврата в BYN',
+            bal.toFixed(2)
+        );
+        if (rawVal === null) return;
+
+        const refSum = parseFloat(String(rawVal).replace(',', '.'));
+        if (isNaN(refSum) || refSum <= 0 || refSum > bal + 0.01) {
+            showNotice(`Укажите корректную сумму от 0.01 до ${bal.toFixed(2)} BYN.`, 'Ошибка суммы', '⚠️');
+            return;
+        }
+
+        c.balance = Math.max(0, +(bal - refSum).toFixed(2));
+        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        if (currentClient && String(currentClient.id) === String(c.id)) {
+            currentClient.balance = c.balance;
+        }
+        renderClientsTable();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showNotice(`Возврат ${refSum.toFixed(2)} BYN зафиксирован. Остаток аванса клиента «${c.name}»: ${c.balance.toFixed(2)} BYN.`, 'Возврат выполнен', '✅');
+    }
+
 
        function editClient(idx) {
         const c = clients[idx];
@@ -1556,11 +1593,16 @@
             const payBtnLabel = isPartial ? 'Доплата' : 'Оплачен';
 
             let statusHtml = '', actionsHtml = '';
-            if (o.status === 'deleted') {
+                        if (o.status === 'deleted') {
+                const refHint = o.refundedToBalance > 0
+                    ? `<div style="font-size: 11px; color: #065f46; margin-top: 2px;">💰 В переплату клиента: ${Number(o.refundedToBalance).toFixed(2)}${BYN_ICON}</div>`
+                    : '';
                 statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
-                    `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>`;
+                    `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>${refHint}`;
                 actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>`;
-            } else if (o.isShipped && !isFull) {
+            }
+
+            else if (o.isShipped && !isFull) {
                 const unpaidBadge = isPartial
                     ? payBadgeHtml
                     : `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>`;
@@ -1622,15 +1664,64 @@
         return { total, paid, left, isFull, isPartial };
     }
 
-    async function confirmOrderPaid(orderId) {
+       async function confirmOrderPaid(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
 
-        const { total, paid, left } = getOrderPaidInfo(order);
+        let { total, paid, left } = getOrderPaidInfo(order);
         if (left <= 0) {
             showNotice(`Счет № ${order.invoiceNum} уже полностью оплачен.`, 'Оплата не требуется', 'ℹ️');
             return;
         }
+
+        const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+        const clientBalance = clientObj ? +(Number(clientObj.balance) || 0).toFixed(2) : 0;
+
+        if (clientObj && clientBalance > 0) {
+            const offsetSum = Math.min(left, clientBalance);
+            const useBalance = await showConfirm(
+                `У клиента «${order.clientName}» есть переплата (аванс) на балансе: ${clientBalance.toFixed(2)} BYN.\nЗачесть ${offsetSum.toFixed(2)} BYN в счёт заказа № ${order.invoiceNum}?`,
+                'Зачёт переплаты (аванса)',
+                '💰',
+                `Зачесть ${offsetSum.toFixed(2)} BYN`
+            );
+
+            if (useBalance) {
+                clientObj.balance = Math.max(0, +(clientBalance - offsetSum).toFixed(2));
+                localStorage.setItem('b2b_clients', JSON.stringify(clients));
+                if (currentClient && String(currentClient.id) === String(clientObj.id)) {
+                    currentClient.balance = clientObj.balance;
+                }
+
+                paid = Math.min(total, +(paid + offsetSum).toFixed(2));
+                left = Math.max(0, +(total - paid).toFixed(2));
+                order.paidAmount = paid;
+                if (!Array.isArray(order.payments)) order.payments = [];
+                order.payments.push({
+                    date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' (зачёт аванса)',
+                    amount: +offsetSum.toFixed(2)
+                });
+
+                if (left <= 0.009) {
+                    order.status = 'paid';
+                    const deductedNow = deductOrderStockOnce(order);
+                    localStorage.setItem('b2b_orders', JSON.stringify(orders));
+                    renderOrdersTable();
+                    renderAdminProducts();
+                    if (typeof renderClientsTable === 'function') renderClientsTable();
+                    if (typeof renderCatalog === 'function') renderCatalog(false);
+                    if (window.crmUpdateStats) window.crmUpdateStats();
+                    showNotice(`Счет № ${order.invoiceNum} полностью закрыт зачётом переплаты (${offsetSum.toFixed(2)} BYN)${deductedNow ? ', остатки списаны со склада' : ''}.`, 'Оплата зачтена', '✅');
+                    return;
+                } else {
+                    localStorage.setItem('b2b_orders', JSON.stringify(orders));
+                    renderOrdersTable();
+                    if (typeof renderClientsTable === 'function') renderClientsTable();
+                    if (window.crmUpdateStats) window.crmUpdateStats();
+                }
+            }
+        }
+
 
         const promptText = paid > 0
             ? `Счет № ${order.invoiceNum} на сумму ${total.toFixed(2)} BYN. Уже оплачено: ${paid.toFixed(2)} BYN. Укажите сумму доплаты (остаток: ${left.toFixed(2)} BYN):`
@@ -1948,7 +2039,7 @@
         if (reasonText === '1' || reasonText === '') reasonText = 'Ошибка при оформлении';
         else if (reasonText === '2') reasonText = 'Сделка не состоялась';
 
-        if (wasDeducted && Array.isArray(order.items)) {
+                if (wasDeducted && Array.isArray(order.items)) {
             order.items.forEach(item => {
                 const prod = products.find(p => String(p.sku).trim() === String(item.sku).trim());
                 if (prod) {
@@ -1957,6 +2048,21 @@
                 }
             });
             localStorage.setItem('b2b_products', JSON.stringify(products));
+        }
+
+        const paidBeforeDelete = typeof getOrderPaidInfo === 'function' ? getOrderPaidInfo(order).paid : 0;
+        let refundNote = '';
+        if (paidBeforeDelete > 0) {
+            const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+            if (clientObj) {
+                clientObj.balance = +((Number(clientObj.balance) || 0) + paidBeforeDelete).toFixed(2);
+                localStorage.setItem('b2b_clients', JSON.stringify(clients));
+                if (currentClient && String(currentClient.id) === String(clientObj.id)) {
+                    currentClient.balance = clientObj.balance;
+                }
+            }
+            order.refundedToBalance = paidBeforeDelete;
+            refundNote = ` Оплаченная сумма (${paidBeforeDelete.toFixed(2)} BYN) переведена в аванс (переплату) клиента.`;
         }
 
         order.status = 'deleted';
@@ -1968,15 +2074,17 @@
         if (typeof renderCatalog === 'function') renderCatalog(false);
         if (typeof renderAdminProducts === 'function') renderAdminProducts();
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderClientsTable === 'function') renderClientsTable();
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderOrdersTable();
 
         showNotice(
-            `Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` + (wasDeducted ? ' Складские остатки возвращены.' : ''),
+            `Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` +
+            (wasDeducted ? ' Складские остатки возвращены.' : '') +
+            refundNote,
             'Заказ аннулирован',
             '🗑️'
         );
-    }
 
     
 
@@ -2040,7 +2148,7 @@
                         '<div class="crm-reserve-head"><h3>◷ Активный резерв</h3><button type="button" class="crm-link-btn" data-page="buyer-reserves">Управление →</button></div>' +
                         '<div id="crmActiveReserveBody" style="font-size:13px; color:var(--text-muted);">Нет активных резервов</div>' +
                     '</div>' +
-                    '<div class="crm-reserve-box crm-stat-clickable" id="crmBuyerDebtCard" data-page="buyer-orders" style="display:none; border-left: 4px solid #dc3545;">' +
+                                        '<div class="crm-reserve-box crm-stat-clickable" id="crmBuyerDebtCard" data-page="buyer-orders" style="display:none; border-left: 4px solid #dc3545;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
                             '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 К оплате за отгруженный товар</h3>' +
                             '<span class="crm-link-btn" style="color:#dc3545;">Мои заказы →</span>' +
@@ -2050,7 +2158,17 @@
                             '<span id="crmBuyerDebtCount" style="font-size:12px; color:var(--text-muted);"></span>' +
                         '</div>' +
                     '</div>' +
+                    '<div class="crm-reserve-box" id="crmBuyerAdvanceCard" style="display:none; border-left: 4px solid #07945e;">' +
+                        '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
+                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Доступный аванс (переплата)</h3>' +
+                        '</div>' +
+                        '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
+                            '<strong id="crmBuyerAdvanceSum" style="font-size:22px; color:#07945e;">0.00</strong>' +
+                            '<span style="font-size:12px; color:var(--text-muted);">Будет учтён в счёт будущих заказов</span>' +
+                        '</div>' +
+                    '</div>' +
                 '</div>' +
+
 
                 '<div class="crm-home-col">' +
                     '<div class="card" style="margin-bottom:0;">' +
@@ -2242,6 +2360,18 @@
                     if (buyerDebtCountEl) buyerDebtCountEl.textContent = `Неоплаченных накладных: ${myUnpaidShipped.length} шт.`;
                 } else {
                     buyerDebtCard.style.display = 'none';
+                }
+            }
+            const freshClient = currentClient ? clients.find(c => String(c.id) === String(currentClient.id)) : null;
+            const myAdvance = freshClient ? +(Number(freshClient.balance) || 0).toFixed(2) : 0;
+            const buyerAdvanceCard = document.getElementById('crmBuyerAdvanceCard');
+            const buyerAdvanceSumEl = document.getElementById('crmBuyerAdvanceSum');
+            if (buyerAdvanceCard) {
+                if (myAdvance > 0) {
+                    buyerAdvanceCard.style.display = 'block';
+                    if (buyerAdvanceSumEl) buyerAdvanceSumEl.innerHTML = `${myAdvance.toFixed(2)}${BYN_ICON}`;
+                } else {
+                    buyerAdvanceCard.style.display = 'none';
                 }
             }
 
