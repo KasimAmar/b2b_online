@@ -2278,9 +2278,6 @@
             }
         }
 
-
-
-
         function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
             sidebar.querySelectorAll('[data-buyer-only]').forEach(x => x.style.display = isBuyer ? 'flex' : 'none');
@@ -2295,8 +2292,19 @@
         window.crmSetMode = setMode;
         window.crmNavigate = navigate;
         window.crmUpdateStats = updateStats;
+        
+           if (modeBuyer) modeBuyer.addEventListener('click', () => window.switchMode('buyer'));
+        if (modeAdmin) modeAdmin.addEventListener('click', () => window.switchMode('admin'));
 
-                document.addEventListener('click', async e => {
+        sidebar.addEventListener('click', async e => {
+            const b = e.target.closest('button[data-page]');
+            if (!b) return;
+            const page = b.dataset.page;
+            if (page.startsWith('admin-')) await window.switchMode('admin', page);
+            else await window.switchMode('buyer', page);
+        });
+
+        document.addEventListener('click', async e => {
             const b = e.target.closest('[data-page]');
             if (!b || b.closest('.crm-nav')) return;
             const page = b.dataset.page;
@@ -2318,6 +2326,7 @@
             }
         });
 
+        ['searchInput', 'categoryFilter', 'stockFilter', 'priceSort'].forEach(id => {
             const el = document.getElementById(id);
             if (!el) return;
             el.addEventListener(id === 'searchInput' ? 'input' : 'change', () => renderCatalog(true));
