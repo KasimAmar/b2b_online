@@ -1908,14 +1908,10 @@
             '<th>№ Счета</th><th>Дата</th><th>Состав заказа</th><th>Сумма с НДС</th><th>Статус / Срок резерва</th><th>Документ</th>' +
             '</tr></thead><tbody id="buyerReservesTableBody"></tbody></table></div></div>'
         );
-        const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
-        bProfile.insertAdjacentHTML('beforeend', '<div class="card"><h3>Карточка покупателя</h3><div id="buyerProfileContent"></div></div>');
-
                 const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
         bProfile.insertAdjacentHTML('beforeend', '<div class="card"><h3>Карточка покупателя</h3><div id="buyerProfileContent"></div></div>');
 
         const aHome = makePage(adminPages, 'admin-home', 'Обзор', 'Краткая информация о работе поставщика');
-        
         const aCatalog = makePage(adminPages, 'admin-catalog', 'Каталог товаров', 'Просмотр витрины, свободных остатков и базовых цен без НДС');
         aCatalog.insertAdjacentHTML('beforeend',
             '<div class="card">' +
@@ -1945,17 +1941,11 @@
                 '</div>' +
             '</div>'
         );
-        // 👆 КОНЕЦ ВСТАВКИ
 
-        const aClients = makePage(adminPages, 'admin-clients', 'Клиенты', 'Управление организациями, скидками и условиями');
-        const aPrice = makePage(adminPages, 'admin-price', 'Прайс-лист', 'Загрузка, редактирование товаров и остатков');
-
-        
         const aClients = makePage(adminPages, 'admin-clients', 'Клиенты', 'Управление организациями, скидками и условиями');
         const aPrice = makePage(adminPages, 'admin-price', 'Прайс-лист', 'Загрузка, редактирование товаров и остатков');
         const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
         const aCompany = makePage(adminPages, 'admin-company', 'Компания и настройки', 'Реквизиты, брендирование и параметры системы');
-
         const directBuyerCards = [...catalogRoot.querySelectorAll(':scope > .card')];
         if (dash) bHome.appendChild(dash);
         if (directBuyerCards[0]) directBuyerCards[0].style.display = 'none';
