@@ -3143,14 +3143,15 @@
         const c = clients[clientIdx];
         if (!c) return;
         const clientOrders = orders.filter(o => String(o.clientName).trim() === String(c.name).trim() && o.status !== 'deleted');
-        const rows = new Array(
+               const rows = new Array(
             ['АКТ СВЕРКИ ВЗАИМОРАСЧЕТОВ'],
             [`Поставщик: ${settings.companyName || ''}`],
             [`Покупатель: ${c.name} ${c.unp ? '(УНП ' + c.unp + ')' : ''}`],
             [`Дата формирования: ${new Date().toLocaleDateString('ru-RU')}`],
-            new Array(),
+            [''],
             ['Дата', 'Документ / Операция', '№ Счета', 'Приход (Оплаты, BYN)', 'Расход (Отгрузки, BYN)']
         );
+
         let prihod = 0, rashod = 0;
         clientOrders.slice().reverse().forEach(o => {
             if (o.isShipped) {
