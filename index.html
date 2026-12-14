@@ -1489,10 +1489,18 @@
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
             }
-            const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
-            return `<tr ${rowStyle}><td><strong>№ ${o.invoiceNum}</strong></td><td style="font-size: 12px;">${o.date}</td><td>${o.clientName}</td>` +
-                `<td style="font-size: 12px; max-width: 260px;">${itemsSummary}</td><td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>` +
-                `<td>${statusHtml}</td><td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end;">${actionsHtml}</div></td></tr>`;
+                       const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
+            const openBtn = `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="viewOrderDetails(${o.id})" title="Посмотреть все позиции заказа">Открыть</button>`;
+            return `<tr ${rowStyle}>
+                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
+                <td style="font-size: 12px;">${o.date}</td>
+                <td>${o.clientName}</td>
+                <td style="font-size: 12px; max-width: 260px;">${itemsSummary}</td>
+                <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
+                <td>${statusHtml}</td>
+                <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end;">${openBtn}${actionsHtml}</div></td>
+            </tr>`;
+
         }).join('');
     }
 
@@ -1513,7 +1521,7 @@
         showNotice(`Счет № ${order.invoiceNum} отмечен как оплаченный, остатки списаны.`, 'Оплата подтверждена', '✅');
     }
 
-    function renderBuyerOrders() {
+        function renderBuyerOrders() {
         const tbody = document.getElementById('buyerOrdersTableBody');
         if (!tbody || !currentClient) return;
         const now = Date.now();
@@ -1531,9 +1539,17 @@
             else if (o.status === 'cancelled') statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
             else statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Срок резерва истек</span>';
 
-            return `<tr><td><strong>№ ${o.invoiceNum}</strong></td><td style="font-size: 13px;">${o.date}</td><td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>` +
-                `<td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td><td>${statusHtml}</td>` +
-                `<td><button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})">Скачать Excel</button></td></tr>`;
+            return `<tr>
+                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
+                <td style="font-size: 13px;">${o.date}</td>
+                <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
+                <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
+                <td>${statusHtml}</td>
+                <td><div style="display: flex; gap: 6px; align-items: center;">
+                    <button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="viewOrderDetails(${o.id})">Открыть</button>
+                    <button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})">Скачать Excel</button>
+                </div></td>
+            </tr>`;
         }).join('');
     }
 
@@ -1557,12 +1573,21 @@
                 ? `<button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px; opacity: 0.6;" disabled>✓ Продлено</button>`
                 : `<button type="button" class="btn" style="padding: 5px 10px; font-size: 12px;" onclick="extendBuyerReserve(${o.id})">↻ Продлить (+1 дн.)</button>`;
 
-            return `<tr><td><strong>№ ${o.invoiceNum}</strong></td><td style="font-size: 13px;">${o.date}</td><td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>` +
-                `<td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td><td>${statusHtml}</td>` +
-                `<td><div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">${extendBtnHtml}` +
-                `<button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})">Скачать Excel</button></div></td></tr>`;
+            return `<tr>
+                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
+                <td style="font-size: 13px;">${o.date}</td>
+                <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
+                <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
+                <td>${statusHtml}</td>
+                <td><div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="viewOrderDetails(${o.id})">Открыть</button>
+                    ${extendBtnHtml}
+                    <button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})">Скачать Excel</button>
+                </div></td>
+            </tr>`;
         }).join('');
     }
+
     async function extendBuyerReserve(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order || order.status !== 'reserved') return;
@@ -1598,20 +1623,48 @@
         showNotice(`Резерв по счету № ${order.invoiceNum} отменен.`, 'Резерв отменен', '🔄');
     }
 
-    function viewOrderDetails(orderId) {
+        function viewOrderDetails(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
         currentOrderId = order.id;
-        const itemsHtml = order.items.map((i, idx) =>
-            `<tr><td>${idx + 1}</td><td><strong>${i.sku}</strong></td><td>${i.name}</td><td>${i.qty} ${i.unit}</td><td style="white-space:nowrap;">${i.price.toFixed(2)}${BYN_ICON}</td></tr>`
-        ).join('');
+        const term = order.preorderTerm || settings.preorderTerm || '10–14 раб. дн.';
+
+        const itemsHtml = order.items.map((i, idx) => {
+            let noteBadge = '';
+            if (i.preorderQty > 0) {
+                noteBadge = i.stockQty > 0
+                    ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${i.stockQty} склад + ⏳ ${i.preorderQty} под заказ (${term})</span></div>`
+                    : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">⏳ Под заказ (${term})</span></div>`;
+            }
+            const rowSum = +(i.price * i.qty).toFixed(2);
+            return `<tr>
+                <td style="text-align:center;">${idx + 1}</td>
+                <td><strong>${i.sku}</strong></td>
+                <td>${i.name}${noteBadge}</td>
+                <td style="white-space:nowrap;">${i.qty} ${i.unit}</td>
+                <td style="white-space:nowrap;">${i.price.toFixed(2)}${BYN_ICON}</td>
+                <td style="white-space:nowrap;"><strong>${rowSum.toFixed(2)}${BYN_ICON}</strong></td>
+            </tr>`;
+        }).join('');
+
+        const titleEl = document.querySelector('#orderModal h3');
+        if (titleEl) titleEl.textContent = `Состав заказа по счету № ${order.invoiceNum}`;
+
         document.getElementById('orderSummaryText').innerHTML =
-            `<strong>Детали заказа по счету № ${order.invoiceNum} от ${order.date}</strong><br>` +
-            `<strong>Покупатель:</strong> ${order.clientName}<br><br>` +
-            `<table style="font-size:12px; margin-bottom:10px;"><thead><tr><th>№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th></tr></thead><tbody>${itemsHtml}</tbody></table>` +
-            `<div style="text-align:right; font-size:15px;"><strong>Итого с НДС: ${order.totalWithVat.toFixed(2)}${BYN_ICON}</strong></div>`;
+            `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:13px; color:var(--text-muted);">
+                <span><strong>Дата:</strong> ${order.date}</span>
+                <span><strong>Покупатель:</strong> ${order.clientName}</span>
+            </div>` +
+            `<div style="max-height: 55vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px;">
+                <table style="font-size:13px;">
+                    <thead><tr><th style="width:40px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
+                    <tbody>${itemsHtml}</tbody>
+                </table>
+            </div>` +
+            `<div style="text-align:right; font-size:16px;"><strong>Итого с НДС: <span style="color:var(--primary);">${order.totalWithVat.toFixed(2)}${BYN_ICON}</span></strong></div>`;
         document.getElementById('orderModal').style.display = 'flex';
     }
+
 
     function renderBuyerProfile() {
         const box = document.getElementById('buyerProfileContent');
