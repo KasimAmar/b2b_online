@@ -2078,17 +2078,17 @@
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderOrdersTable();
 
-        showNotice(
+                showNotice(
             `Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` +
             (wasDeducted ? ' Складские остатки возвращены.' : '') +
             refundNote,
             'Заказ аннулирован',
             '🗑️'
         );
-
-    
+    }
 
     (function initModernCRM() {
+
         if (document.body.classList.contains('crm-redesigned')) return;
         document.body.classList.add('crm-redesigned');
         const container = document.querySelector('.container');
