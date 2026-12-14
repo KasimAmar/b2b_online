@@ -576,9 +576,27 @@
 </div>
 <script>
     const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path d="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
-    function showNotice(t, title = 'Внимание', icon = '⚠️') { document.getElementById('noticeTitle').textContent = title; document.getElementById('noticeText').textContent = t; document.getElementById('noticeIcon').textContent = icon; document.getElementById('noticeModal').style.display = 'flex'; }
-    function closeNoticeModal() { document.getElementById('noticeModal').style.display = 'none'; }
+      function showNotice(t, title = 'Внимание', icon = '⚠️') {
+        document.getElementById('noticeTitle').textContent = title;
+        document.getElementById('noticeText').textContent = t;
+        document.getElementById('noticeIcon').textContent = icon;
+        const modal = document.getElementById('noticeModal');
+        modal.style.display = 'flex';
+        const btn = modal.querySelector('button');
+        if (btn) setTimeout(() => btn.focus(), 50);
+    }
+    function closeNoticeModal() {
+        document.getElementById('noticeModal').style.display = 'none';
+    }
+    document.addEventListener('keydown', function(e) {
+        const notice = document.getElementById('noticeModal');
+        if (notice && notice.style.display === 'flex' && (e.key === 'Enter' || e.key === 'Escape')) {
+            e.preventDefault();
+            closeNoticeModal();
+        }
+    });
     let confirmResolver = null;
+
     function showConfirm(t, title = 'Подтвердите действие', icon = '❓', okText = 'Подтвердить', isDanger = false) {
         document.getElementById('confirmTitle').textContent = title; document.getElementById('confirmText').textContent = t; document.getElementById('confirmIcon').textContent = icon;
         const b = document.getElementById('confirmOkBtn'); b.textContent = okText; b.className = isDanger ? 'btn btn-danger' : 'btn';
