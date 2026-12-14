@@ -1941,11 +1941,22 @@
                         '<div class="crm-stat crm-stat-clickable" data-page="buyer-catalog" data-scroll-cart><div class="crm-stat-icon">🛒</div><div><strong id="crmCartStat">0</strong><span>Позиций в корзине</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="buyer-profile"><div class="crm-stat-icon">％</div><div><strong id="crmDiscountStat">—</strong><span>Ваша скидка</span></div></div>' +
                     '</div>' +
-                    '<div class="crm-reserve-box" id="crmActiveReserveCard">' +
+                    '                    '<div class="crm-reserve-box" id="crmActiveReserveCard">' +
                         '<div class="crm-reserve-head"><h3>◷ Активный резерв</h3><button type="button" class="crm-link-btn" data-page="buyer-reserves">Управление →</button></div>' +
                         '<div id="crmActiveReserveBody" style="font-size:13px; color:var(--text-muted);">Нет активных резервов</div>' +
                     '</div>' +
+                    '<div class="crm-reserve-box crm-stat-clickable" id="crmBuyerDebtCard" data-page="buyer-orders" style="display:none; border-left: 4px solid #dc3545;">' +
+                        '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
+                            '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 К оплате за отгруженный товар</h3>' +
+                            '<span class="crm-link-btn" style="color:#dc3545;">Мои заказы →</span>' +
+                        '</div>' +
+                        '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
+                            '<strong id="crmBuyerDebtSum" style="font-size:22px; color:#14203c;">0.00</strong>' +
+                            '<span id="crmBuyerDebtCount" style="font-size:12px; color:var(--text-muted);"></span>' +
+                        '</div>' +
+                    '</div>' +
                 '</div>' +
+
                 '<div class="crm-home-col">' +
                     '<div class="card" style="margin-bottom:0;">' +
                         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
@@ -2123,6 +2134,21 @@
             if (rs) rs.textContent = String(myActiveReserves.length);
             const cs = document.getElementById('crmCartStat');
             if (cs) cs.textContent = document.getElementById('cartItemsCount')?.textContent || '0';
+                        const myUnpaidShipped = myOrders.filter(o => Boolean(o.isShipped) && o.status !== 'paid' && o.status !== 'deleted');
+            const myDebtTotal = myUnpaidShipped.reduce((sum, o) => sum + (Number(o.totalWithVat) || 0), 0);
+            const buyerDebtCard = document.getElementById('crmBuyerDebtCard');
+            const buyerDebtSumEl = document.getElementById('crmBuyerDebtSum');
+            const buyerDebtCountEl = document.getElementById('crmBuyerDebtCount');
+            if (buyerDebtCard) {
+                if (myUnpaidShipped.length > 0) {
+                    buyerDebtCard.style.display = 'block';
+                    if (buyerDebtSumEl) buyerDebtSumEl.innerHTML = `${myDebtTotal.toFixed(2)}${BYN_ICON}`;
+                    if (buyerDebtCountEl) buyerDebtCountEl.textContent = `Неоплаченных накладных: ${myUnpaidShipped.length} шт.`;
+                } else {
+                    buyerDebtCard.style.display = 'none';
+                }
+            }
+
 
             const resBody = document.getElementById('crmActiveReserveBody');
             if (resBody) {
