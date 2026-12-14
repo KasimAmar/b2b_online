@@ -1815,7 +1815,9 @@
             '<button type="button" data-page="admin-clients" data-admin-only><span class="nav-ico">♙</span>Клиенты</button>' +
             '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
             '<button type="button" data-page="admin-journal" data-admin-only><span class="nav-ico">▧</span>Заказы и резервы</button>' +
+            '<button type="button" data-page="admin-reserves" data-admin-only><span class="nav-ico">◷</span>Активные резервы</button>' +
             '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Компания и настройки</button></nav>' +
+
             '<div class="crm-sidebar-spacer"></div>' +
             '<div class="crm-side-rate" data-admin-only style="display:none;">' +
                 '<label>Курс EUR НБРБ (BYN) + % <strong id="effectiveRatePreview" style="color:#fff;"></strong></label>' +
@@ -2116,19 +2118,26 @@
             }
         }
         
-        function navigate(page) {
+               function navigate(page) {
             const isAdmin = page.startsWith('admin-');
+            const targetDomPage = page === 'admin-reserves' ? 'admin-journal' : page;
             const host = isAdmin ? adminPages : buyerPages;
-            host.querySelectorAll('.crm-page').forEach(p => p.classList.toggle('is-current', p.dataset.page === page));
+            host.querySelectorAll('.crm-page').forEach(p => p.classList.toggle('is-current', p.dataset.page === targetDomPage));
             sidebar.querySelectorAll('.crm-nav button[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+
             if (page === 'buyer-home') updateStats();
             if (page === 'buyer-catalog') { populateCategories(); renderCatalog(false); }
             if (page === 'buyer-orders') renderBuyerOrders();
             if (page === 'buyer-reserves') renderBuyerReserves();
             if (page === 'buyer-profile') renderBuyerProfile();
             if (page === 'admin-clients') renderClientsTable();
-            if (page === 'admin-journal') renderOrdersTable();
+            if (page === 'admin-journal' || page === 'admin-reserves') {
+                const statusSel = document.getElementById('orderStatusFilter');
+                if (statusSel) statusSel.value = (page === 'admin-reserves') ? 'reserved' : 'all';
+                renderOrdersTable();
+            }
         }
+
 
         function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
