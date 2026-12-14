@@ -1027,21 +1027,16 @@
     }
 
     function handleQtyKey(e, sku, inputEl) { if (e.key === 'Enter') { e.preventDefault(); setCartQty(sku, inputEl.value, inputEl); inputEl.blur(); } }
-        function setCartQty(sku, val, inputEl = null) {
+            function setCartQty(sku, val, inputEl = null) {
         const prod = products.find(p => p.sku === sku), u = prod ? (prod.unit || 'шт.') : 'шт.', avail = Number(getAvailableStock(sku)) || 0;
         let qty = parseInt(val, 10) || 0;
         if (qty <= 0) { delete cart[sku]; if (inputEl) inputEl.value = ''; updateCart(); return; }
 
+        const term = settings.preorderTerm || '10–14 раб. дн.';
         if (avail === 0) {
-            showNotice(`Товара ${sku} сейчас нет в наличии на складе.`, 'Нет в наличии', '⚠️');
-            delete cart[sku];
-            if (inputEl) inputEl.value = '';
-            updateCart();
-            return;
-        }
-
-        if (qty > avail) {
-            showNotice(`На складе доступно только ${avail} ${u} по артикулу ${sku}. В корзину добавлено максимальное количество в наличии (${avail} ${u}).`, 'Недостаточно товара на складе', '⚠️');
+            showNotice(`Позиция ${sku} отсутствует на складе и добавлена в заказ ПОД ЗАКАЗ (${qty} ${u}, ориентировочный срок поставки: ${term}).`, 'Оформление под заказ', '⏳');
+        } else if (qty > avail) {
+            showNotice(`Товара в количестве ${qty} ${u} нет в наличии, есть только ${avail} ${u} — они будут добавлены в корзину.`, 'Недостаточно товара на складе', '⚠️');
             qty = avail;
             if (inputEl) inputEl.value = avail;
         }
@@ -1049,6 +1044,7 @@
         cart[sku] = qty;
         updateCart();
     }
+
 
     function removeCartItem(sku) { delete cart[sku]; renderCatalog(false); updateCart(); }
 
