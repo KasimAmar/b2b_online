@@ -471,7 +471,8 @@
                     <option value="all">Все заказы</option>
                     <option value="reserved">Активный резерв</option>
                     <option value="preorder">Под заказ</option>
-                    <option value="shipped_unpaid">Отгружен (не оплачен)</option>
+                    <option value="partial_paid">Частично оплачен</option>
+                    <option value="shipped_unpaid">Отгружен (не оплачен / долг)</option>
                     <option value="shipped">Отгружен (все)</option>
                     <option value="paid">Оплачен</option>
                     <option value="expired">Резерв истек</option>
@@ -1498,17 +1499,19 @@
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
         const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all', sortMode = document.getElementById('orderSort')?.value || 'newest';
-        let filtered = orders.filter(o => {
+                let filtered = orders.filter(o => {
             const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
+            const payInfo = getOrderPaidInfo(o);
             const isActiveRes = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o) && !o.isShipped;
 
             let matchStatus = true;
-            if (statusFilter === 'all') matchStatus = !isActiveRes;
+            if (statusFilter === 'all') matchStatus = !isActiveRes || payInfo.isPartial;
             else if (statusFilter === 'paid') matchStatus = o.status === 'paid';
+            else if (statusFilter === 'partial_paid') matchStatus = payInfo.isPartial && o.status !== 'deleted';
             else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
-            else if (statusFilter === 'shipped_unpaid') matchStatus = Boolean(o.isShipped) && o.status !== 'paid' && o.status !== 'deleted';
+            else if (statusFilter === 'shipped_unpaid') matchStatus = Boolean(o.isShipped) && !payInfo.isFull && o.status !== 'deleted';
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
             else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && o.expiresAt <= now;
@@ -1517,6 +1520,7 @@
 
             return matchText && matchClient && matchStatus;
         });
+
 
         if (sortMode === 'oldest') filtered.sort((a, b) => a.id - b.id);
         else if (sortMode === 'sum_desc') filtered.sort((a, b) => b.totalWithVat - a.totalWithVat);
@@ -1537,23 +1541,35 @@
                 return `${i.sku} (${i.qty} ${i.unit})`;
             }).join(', ');
 
-            const termsHint = o.paymentTermText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${o.paymentTermText} • ${o.deliveryTermText || ''}</div>` : '';
+                     const termsHint = o.paymentTermText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${o.paymentTermText} • ${o.deliveryTermText || ''}</div>` : '';
             const totalStockInOrder = o.items.reduce((sum, i) => sum + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
             const isPurePreorder = o.hasPreorder && totalStockInOrder === 0;
             const shipMeta = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${o.shippedAt || ''}${o.ttnNumber ? ` (ТТН: ${o.ttnNumber})` : ''}</div>` : '';
+
+            const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
+            const payBadgeHtml = isPartial
+                ? `<span class="badge" style="background:#fef3c7; color:#92400e;">Аванс ${paid.toFixed(2)}${BYN_ICON}</span>`
+                : '';
+            const payLeftHint = isPartial
+                ? `<div style="font-size:11px; color:#b45309; margin-top:3px;">Остаток к оплате: <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>`
+                : '';
+            const payBtnLabel = isPartial ? 'Доплата' : 'Оплачен';
 
             let statusHtml = '', actionsHtml = '';
             if (o.status === 'deleted') {
                 statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
                     `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>`;
                 actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>`;
-            } else if (o.isShipped && o.status !== 'paid') {
+            } else if (o.isShipped && !isFull) {
+                const unpaidBadge = isPartial
+                    ? payBadgeHtml
+                    : `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>`;
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">` +
                     `<span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span>` +
-                    `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span></div>${shipMeta}`;
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                    `${unpaidBadge}</div>${payLeftHint}${shipMeta}`;
+                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ и вернуть товар на склад">Удалить</button>`;
-            } else if (o.status === 'paid') {
+            } else if (o.status === 'paid' || isFull) {
                 statusHtml = o.isShipped
                     ? `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-green">Оплачен</span><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span></div>${shipMeta}`
                     : `<span class="badge badge-green">Оплачен</span><div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Ожидает отгрузки</div>`;
@@ -1563,24 +1579,24 @@
                 statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
                 actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>' +
                     `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--danger); border-color:#fecaca;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ с указанием причины">Удалить</button>`;
-            }
-            else if (isPurePreorder) {
-                statusHtml = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+            } else if (isPurePreorder) {
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
+                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
                     `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Отменить</button>`;
             } else if (o.expiresAt <= now) {
-                statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Резерв истек</span>';
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#fee2e2; color:#991b1b;">Резерв истек</span>${payBadgeHtml}</div>${payLeftHint}`;
+                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
                     `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">В архив</button>`;
             } else {
                 const hoursLeft = Math.max(1, Math.round((o.expiresAt - now) / 3600000));
-                statusHtml = `<span class="badge badge-yellow">Резерв (ост. ~${hoursLeft} ч.)</span>`;
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-yellow">Резерв (ост. ~${hoursLeft} ч.)</span>${payBadgeHtml}</div>${payLeftHint}`;
+                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
                     `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
             }
+
 
             const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>
@@ -1595,28 +1611,73 @@
         }).join('');
     }
 
+        function getOrderPaidInfo(order) {
+        const total = +(Number(order.totalWithVat) || 0).toFixed(2);
+        const paid = order.status === 'paid'
+            ? total
+            : Math.min(total, +(Number(order.paidAmount) || 0).toFixed(2));
+        const left = Math.max(0, +(total - paid).toFixed(2));
+        const isFull = left <= 0.009;
+        const isPartial = paid > 0 && !isFull;
+        return { total, paid, left, isFull, isPartial };
+    }
+
     async function confirmOrderPaid(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
-        const alreadyDeducted = Boolean(order.stockDeducted);
-        const promptText = alreadyDeducted
-            ? `Подтвердить оплату по счету № ${order.invoiceNum}? (Остатки уже были списаны при отгрузке).`
-            : `Подтвердить оплату по счету № ${order.invoiceNum}? Товар будет списан со склада.`;
 
-        const ok = await showConfirm(promptText, 'Подтверждение оплаты', '💳', 'Подтвердить оплату');
-        if (!ok) return;
+        const { total, paid, left } = getOrderPaidInfo(order);
+        if (left <= 0) {
+            showNotice(`Счет № ${order.invoiceNum} уже полностью оплачен.`, 'Оплата не требуется', 'ℹ️');
+            return;
+        }
 
-        const deductedNow = deductOrderStockOnce(order);
-        order.status = 'paid';
+        const promptText = paid > 0
+            ? `Счет № ${order.invoiceNum} на сумму ${total.toFixed(2)} BYN. Уже оплачено: ${paid.toFixed(2)} BYN. Укажите сумму доплаты (остаток: ${left.toFixed(2)} BYN):`
+            : `Счет № ${order.invoiceNum} на сумму ${total.toFixed(2)} BYN. Укажите сумму поступившей оплаты (для полной оплаты оставьте ${left.toFixed(2)}):`;
+
+        const rawVal = await showPrompt(promptText, 'Внесение оплаты', 'number', 'Сумма оплаты в BYN', left.toFixed(2));
+        if (rawVal === null) return;
+
+        const addSum = parseFloat(String(rawVal).replace(',', '.'));
+        if (isNaN(addSum) || addSum <= 0) {
+            showNotice('Укажите корректную сумму оплаты больше 0.', 'Ошибка суммы', '⚠️');
+            return;
+        }
+        if (addSum > left + 0.01) {
+            showNotice(`Сумма оплаты (${addSum.toFixed(2)} BYN) превышает остаток долга (${left.toFixed(2)} BYN).`, 'Слишком большая сумма', '⚠️');
+            return;
+        }
+
+        const newPaid = Math.min(total, +(paid + addSum).toFixed(2));
+        const newLeft = Math.max(0, +(total - newPaid).toFixed(2));
+        const isNowFull = newLeft <= 0.009;
+
+        order.paidAmount = newPaid;
+        if (!Array.isArray(order.payments)) order.payments = [];
+        order.payments.push({
+            date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            amount: +addSum.toFixed(2)
+        });
+
+        let deductedNow = false;
+        if (isNowFull) {
+            order.status = 'paid';
+            deductedNow = deductOrderStockOnce(order);
+        }
+
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
         renderOrdersTable();
         renderAdminProducts();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
         if (window.crmUpdateStats) window.crmUpdateStats();
-        showNotice(`Счет № ${order.invoiceNum} отмечен как оплаченный${deductedNow ? ', остатки списаны' : ''}.`, 'Оплата подтверждена', '✅');
+
+        if (isNowFull) {
+            showNotice(`Счет № ${order.invoiceNum} полностью оплачен (${newPaid.toFixed(2)} BYN)${deductedNow ? ', остатки списаны со склада' : ''}.`, 'Оплата завершена', '✅');
+        } else {
+            showNotice(`Внесен платеж ${addSum.toFixed(2)} BYN по счету № ${order.invoiceNum}. Оплачено: ${newPaid.toFixed(2)} из ${total.toFixed(2)} BYN (остаток: ${newLeft.toFixed(2)} BYN).`, 'Частичная оплата учтена', '💳');
+        }
     }
-
-
-   
 
     function isPurePreorderOrder(o) {
         if (!o || !Array.isArray(o.items) || o.items.length === 0) return false;
@@ -1628,17 +1689,18 @@
         const tbody = document.getElementById('buyerOrdersTableBody');
         if (!tbody || !currentClient) return;
         const now = Date.now();
-        const clientOrders = orders.filter(
+                const clientOrders = orders.filter(
             o => o.clientName === currentClient.name &&
                  o.status !== 'deleted' &&
-                 !(o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o))
+                 !(o.status === 'reserved' && !o.isShipped && o.expiresAt > now && !isPurePreorderOrder(o))
         );
+
         if (clientOrders.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
             return;
         }
         tbody.innerHTML = clientOrders.map(o => {
-            const itemsSummary = o.items.map(i => {
+                        const itemsSummary = o.items.map(i => {
                 if (i.preorderQty > 0) {
                     return i.stockQty > 0
                         ? `${i.sku} (${i.stockQty} склад + <strong>${i.preorderQty} под заказ</strong> ${i.unit})`
@@ -1647,13 +1709,29 @@
                 return `${i.sku} (${i.qty} ${i.unit})`;
             }).join(', ');
 
+            const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
+            const payBadgeHtml = isPartial
+                ? `<span class="badge" style="background:#fef3c7; color:#92400e;">Аванс ${paid.toFixed(2)}${BYN_ICON}</span>`
+                : '';
+            const payLeftHint = isPartial
+                ? `<div style="font-size:11px; color:#b45309; margin-top:3px;">Остаток к оплате: <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>`
+                : '';
+            const shipNote = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${o.shippedAt || ''}${o.ttnNumber ? ` (ТТН: ${o.ttnNumber})` : ''}</div>` : '';
+
             let statusHtml = '';
-            if (o.status === 'paid') statusHtml = '<span class="badge badge-green">Оплачен</span>';
-            else if (o.status === 'cancelled') statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
-            else if (isPurePreorderOrder(o)) statusHtml = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
-            else statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Срок резерва истек</span>';
+            if (o.isShipped && !isFull) {
+                const unpaidBadge = isPartial ? payBadgeHtml : `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>`;
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span>${unpaidBadge}</div>${payLeftHint}${shipNote}`;
+            } else if (o.status === 'paid' || isFull) {
+                statusHtml = o.isShipped
+                    ? `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-green">Оплачен</span><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span></div>${shipNote}`
+                    : '<span class="badge badge-green">Оплачен</span>';
+            } else if (o.status === 'cancelled') statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
+            else if (isPurePreorderOrder(o)) statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
+            else statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#fee2e2; color:#991b1b;">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
 
             return `<tr>
+
                 <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 13px;">${o.date}</td>
                 <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
@@ -1758,14 +1836,29 @@
             </tr>`;
         }).join('');
 
-        const titleEl = document.querySelector('#orderModal h3');
+                const titleEl = document.querySelector('#orderModal h3');
         if (titleEl) titleEl.textContent = `Состав заказа по счету № ${order.invoiceNum}`;
+
+        const { paid, left } = getOrderPaidInfo(order);
+        const shipBlock = order.isShipped
+            ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">🚚 <strong>Отгружен:</strong> ${order.shippedAt || ''}${order.ttnNumber ? ` • <strong>ТТН/Накладная:</strong> ${order.ttnNumber}` : ''}</div>`
+            : '';
+        const paymentsBlock = paid > 0
+            ? `<div style="background:#f8fafc; border:1px solid var(--border); padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">` +
+              `<div><strong>Оплачено:</strong> <span style="color:var(--success); font-weight:700;">${paid.toFixed(2)}${BYN_ICON}</span> | <strong>Остаток долга:</strong> <span style="color:${left > 0 ? 'var(--danger)' : 'var(--text-muted)'}; font-weight:700;">${left.toFixed(2)}${BYN_ICON}</span></div>` +
+              (Array.isArray(order.payments) && order.payments.length > 0
+                  ? `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Платежи: ` + order.payments.map(p => `${p.date} — ${Number(p.amount).toFixed(2)} BYN`).join('; ') + `</div>`
+                  : '') +
+              `</div>`
+            : '';
 
         document.getElementById('orderSummaryText').innerHTML =
             `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:13px; color:var(--text-muted);">
                 <span><strong>Дата:</strong> ${order.date}</span>
                 <span><strong>Покупатель:</strong> ${order.clientName}</span>
             </div>` +
+            shipBlock +
+            paymentsBlock +
             `<div style="max-height: 55vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px;">
                 <table style="font-size:13px;">
                     <thead><tr><th style="width:40px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
@@ -1775,6 +1868,7 @@
             `<div style="text-align:right; font-size:16px;"><strong>Итого с НДС: <span style="color:var(--primary);">${order.totalWithVat.toFixed(2)}${BYN_ICON}</span></strong></div>`;
         document.getElementById('orderModal').style.display = 'flex';
     }
+
 
 
     function renderBuyerProfile() {
@@ -2129,15 +2223,16 @@
             const myHistoryOrders = myOrders.filter(o => o.status !== 'deleted' && !(o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o)));
 
 
-            const os = document.getElementById('crmOrdersStat');
+                        const os = document.getElementById('crmOrdersStat');
             if (os) os.textContent = String(myHistoryOrders.length);
             const rs = document.getElementById('crmReserveStat');
             if (rs) rs.textContent = String(myActiveReserves.length);
             const cs = document.getElementById('crmCartStat');
             if (cs) cs.textContent = document.getElementById('cartItemsCount')?.textContent || '0';
-                        const myUnpaidShipped = myOrders.filter(o => Boolean(o.isShipped) && o.status !== 'paid' && o.status !== 'deleted');
-            const myDebtTotal = myUnpaidShipped.reduce((sum, o) => sum + (Number(o.totalWithVat) || 0), 0);
+            const myUnpaidShipped = myOrders.filter(o => Boolean(o.isShipped) && !getOrderPaidInfo(o).isFull && o.status !== 'deleted');
+            const myDebtTotal = myUnpaidShipped.reduce((sum, o) => sum + getOrderPaidInfo(o).left, 0);
             const buyerDebtCard = document.getElementById('crmBuyerDebtCard');
+
             const buyerDebtSumEl = document.getElementById('crmBuyerDebtSum');
             const buyerDebtCountEl = document.getElementById('crmBuyerDebtCount');
             if (buyerDebtCard) {
@@ -2207,13 +2302,14 @@
             if (apStat) apStat.textContent = String(paidOrders.length);
             const arStat = document.getElementById('crmAdminReserveStat');
             if (arStat) arStat.textContent = String(activeAllReserves.length);
-            const aprStat = document.getElementById('crmAdminProductsStat');
+                        const aprStat = document.getElementById('crmAdminProductsStat');
             if (aprStat) aprStat.textContent = String(products.length);
             const acStat = document.getElementById('crmAdminClientsStat');
             if (acStat) acStat.textContent = String(clients.length);
-                        const unpaidShipped = orders.filter(o => Boolean(o.isShipped) && o.status !== 'paid' && o.status !== 'deleted');
-            const debtTotal = unpaidShipped.reduce((sum, o) => sum + (Number(o.totalWithVat) || 0), 0);
+            const unpaidShipped = orders.filter(o => Boolean(o.isShipped) && !getOrderPaidInfo(o).isFull && o.status !== 'deleted');
+            const debtTotal = unpaidShipped.reduce((sum, o) => sum + getOrderPaidInfo(o).left, 0);
             const debtSumEl = document.getElementById('crmAdminDebtSum');
+
             const debtCountEl = document.getElementById('crmAdminDebtCount');
             if (debtSumEl) debtSumEl.innerHTML = `${debtTotal.toFixed(2)}${BYN_ICON}`;
             if (debtCountEl) {
