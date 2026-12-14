@@ -342,35 +342,47 @@
             </div>
         </div>
 
-        <div class="card">
+               <div class="card">
             <div style="margin-bottom: 16px;">
                 <h3 style="display: inline; margin: 0;">2. Загрузка и редактирование прайс-листа</h3>
                 <span id="priceListSummaryHint" style="font-size: 13px; color: var(--text-muted); margin-left: 10px;"></span>
             </div>
             <div style="border-top: 1px solid var(--border); padding-top: 14px;">
-                <p style="font-size: 13px; color: var(--text-muted); margin-top: 0;">Поддерживаются файлы <strong>.xlsx, .xls, .csv</strong>. После выбора файла укажите соответствие колонок.</p>
-                <div class="form-group"><input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" onchange="handleExcelSelect(event)"></div>
-                <div id="mappingArea" class="hidden" style="background: #f9fafb; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 12px;">
-                    <h4 style="margin-top: 0; margin-bottom: 12px;">Настройка колонок прайс-листа</h4>
-                    <div class="grid-3" id="mappingSelectors"></div>
-                    <div style="margin-top: 12px; overflow-x: auto;"><small style="color: var(--text-muted);">Предпросмотр первых строк файла:</small><table id="previewTable" style="font-size: 12px; margin-top: 6px; background: white;"></table></div>
-                    <button type="button" class="btn btn-success" style="margin-top: 14px;" onclick="applyImportedPrice()">Применить загруженный прайс</button>
-                </div>
-                <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
-                    <h4 style="margin: 0;">Ручное управление товарами</h4>
-                    <button type="button" class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;" onclick="clearPriceList()">🗑️ Удалить весь прайс-лист</button>
-                </div>
-                <div class="grid-3" style="margin-bottom: 12px;">
-                    <input type="text" id="singleSku" placeholder="Артикул *"><input type="text" id="singleName" placeholder="Наименование товара *"><input type="number" step="0.01" id="singlePrice" placeholder="Базовая цена EUR *">
-                    <input type="number" id="singleStock" placeholder="Остаток (шт.)" value="100"><input type="text" id="singleCat" placeholder="Категория (необязательно)"><button type="button" class="btn" onclick="addSingleProduct()">Добавить / Обновить товар</button>
-                </div>
+                <details id="priceManageDetails" style="margin-bottom: 16px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #f9fafb;">
+                    <summary style="cursor: pointer; font-weight: 600; color: var(--primary, #2563eb); list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none;">
+                        <span>+ Загрузить Excel / добавить товар вручную</span>
+                    </summary>
+
+                    <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
+                        <p style="font-size: 13px; color: var(--text-muted); margin-top: 0;">Поддерживаются файлы <strong>.xlsx, .xls, .csv</strong>. После выбора файла укажите соответствие колонок.</p>
+                        <div class="form-group"><input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" onchange="handleExcelSelect(event)"></div>
+                        <div id="mappingArea" class="hidden" style="background: white; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 12px;">
+                            <h4 style="margin-top: 0; margin-bottom: 12px;">Настройка колонок прайс-листа</h4>
+                            <div class="grid-3" id="mappingSelectors"></div>
+                            <div style="margin-top: 12px; overflow-x: auto;"><small style="color: var(--text-muted);">Предпросмотр первых строк файла:</small><table id="previewTable" style="font-size: 12px; margin-top: 6px; background: white;"></table></div>
+                            <button type="button" class="btn btn-success" style="margin-top: 14px;" onclick="applyImportedPrice()">Применить загруженный прайс</button>
+                        </div>
+
+                        <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+                            <h4 style="margin: 0;">Ручное управление товарами</h4>
+                            <button type="button" class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;" onclick="clearPriceList()">🗑️ Удалить весь прайс-лист</button>
+                        </div>
+                        <div class="grid-3" style="margin-bottom: 4px;">
+                            <input type="text" id="singleSku" placeholder="Артикул *"><input type="text" id="singleName" placeholder="Наименование товара *"><input type="number" step="0.01" id="singlePrice" placeholder="Базовая цена EUR *">
+                            <input type="number" id="singleStock" placeholder="Остаток (шт.)" value="100"><input type="text" id="singleCat" placeholder="Категория (необязательно)"><button type="button" class="btn" onclick="addSingleProduct()">Добавить / Обновить товар</button>
+                        </div>
+                    </div>
+                </details>
+
                 <input type="text" id="adminProductSearch" placeholder="Поиск товара в текущем прайсе..." oninput="renderAdminProducts()" style="margin-bottom: 10px;">
                 <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px;">
                     <table><thead><tr><th>Артикул</th><th>Наименование</th><th>Цена (EUR)</th><th>Остаток</th><th>Действие</th></tr></thead><tbody id="adminProductsTableBody"></tbody></table>
                 </div>
             </div>
         </div>
+
         <div class="card">
                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <h3 style="display: inline; margin: 0;">3. Оптовые клиенты и уровни скидок</h3>
@@ -1233,7 +1245,7 @@
         document.getElementById('mappingArea').classList.remove('hidden');
     }
 
-    function applyImportedPrice() {
+      function applyImportedPrice() {
         const idxSku = parseInt(document.getElementById('map_sku').value), idxName = parseInt(document.getElementById('map_name').value), idxPrice = parseInt(document.getElementById('map_price').value);
         const idxStock = parseInt(document.getElementById('map_stock').value), idxUnit = parseInt(document.getElementById('map_unit').value), idxCat = parseInt(document.getElementById('map_category').value), idxWeight = parseInt(document.getElementById('map_weight').value);
         if (idxSku < 0 || idxName < 0 || idxPrice < 0) { showNotice('Обязательно укажите колонки для Артикула, Наименования и Цены!', 'Не выбраны колонки', '⚠️'); return; }
@@ -1252,6 +1264,8 @@
         }
         if (imported.length === 0) { showNotice('Не удалось распознать товары. Проверьте колонку с ценой.', 'Ошибка импорта', '⚠️'); return; }
         products = imported; localStorage.setItem('b2b_products', JSON.stringify(products)); populateCategories(); renderAdminProducts();
+        const priceDetails = document.getElementById('priceManageDetails');
+        if (priceDetails) priceDetails.open = false;
         showNotice(`Успешно загружено товаров: ${imported.length} шт.!`, 'Прайс загружен', '📊');
     }
 
@@ -1262,6 +1276,8 @@
     async function clearPriceList() {
         const ok = await showConfirm('Удалить все загруженные товары из каталога?', 'Очистка прайс-листа', '🗑️', 'Очистить', true);
         if (!ok) return; products = []; localStorage.setItem('b2b_products', JSON.stringify(products)); populateCategories(); renderAdminProducts(); if (currentClient) renderCatalog(true);
+        const priceDetails = document.getElementById('priceManageDetails');
+        if (priceDetails) priceDetails.open = false;
         showNotice('Прайс-лист полностью очищен!', 'Готово', '✅');
     }
 
@@ -1275,8 +1291,11 @@
         if (existingIdx >= 0) products[existingIdx] = item; else products.unshift(item);
         localStorage.setItem('b2b_products', JSON.stringify(products)); populateCategories(); renderAdminProducts(); if (currentClient) renderCatalog(true);
         document.getElementById('singleSku').value = ''; document.getElementById('singleName').value = ''; document.getElementById('singlePrice').value = '';
+        const priceDetails = document.getElementById('priceManageDetails');
+        if (priceDetails) priceDetails.open = false;
         showNotice(existingIdx >= 0 ? `Артикул ${sku} обновлен!` : `Товар ${sku} добавлен!`, 'Каталог обновлен', '✅');
     }
+
 
     function renderAdminProducts() {
         const tbody = document.getElementById('adminProductsTableBody'); if (!tbody) return;
@@ -1290,12 +1309,15 @@
         const priceHint = document.getElementById('priceListSummaryHint'); if (priceHint) priceHint.textContent = `(В каталоге: ${products.length} поз.)`;
     }
 
-    function editSingleProduct(sku) {
+       function editSingleProduct(sku) {
         const p = products.find(item => item.sku === sku); if (!p) return;
         document.getElementById('singleSku').value = p.sku; document.getElementById('singleName').value = p.name;
         document.getElementById('singlePrice').value = p.price; document.getElementById('singleStock').value = p.stock; document.getElementById('singleCat').value = p.category || '';
+        const priceDetails = document.getElementById('priceManageDetails');
+        if (priceDetails) priceDetails.open = true;
         document.getElementById('singleSku').scrollIntoView({ behavior: 'smooth', block: 'center' });
     }
+
     async function deleteSingleProduct(sku) {
         const ok = await showConfirm(`Удалить товар ${sku} из прайс-листа?`, 'Удаление товара', '🗑️', 'Удалить', true);
         if (!ok) return; products = products.filter(p => p.sku !== sku); localStorage.setItem('b2b_products', JSON.stringify(products)); populateCategories(); renderAdminProducts(); if (currentClient) renderCatalog(true);
