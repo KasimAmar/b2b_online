@@ -583,14 +583,17 @@
 </div>
 <script>
     const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path d="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
-      function showNotice(t, title = 'Внимание', icon = '⚠️') {
+     
+       let noticeOpenedAt = 0;
+    function showNotice(t, title = 'Внимание', icon = '⚠️') {
         document.getElementById('noticeTitle').textContent = title;
         document.getElementById('noticeText').textContent = t;
         document.getElementById('noticeIcon').textContent = icon;
         const modal = document.getElementById('noticeModal');
         modal.style.display = 'flex';
+        noticeOpenedAt = Date.now();
         const btn = modal.querySelector('button');
-        if (btn) setTimeout(() => btn.focus(), 50);
+        if (btn) setTimeout(() => btn.focus(), 80);
     }
     function closeNoticeModal() {
         document.getElementById('noticeModal').style.display = 'none';
@@ -598,10 +601,12 @@
     document.addEventListener('keydown', function(e) {
         const notice = document.getElementById('noticeModal');
         if (notice && notice.style.display === 'flex' && (e.key === 'Enter' || e.key === 'Escape')) {
+            if (Date.now() - noticeOpenedAt < 250) return;
             e.preventDefault();
             closeNoticeModal();
         }
     });
+
     let confirmResolver = null;
 
     function showConfirm(t, title = 'Подтвердите действие', icon = '❓', okText = 'Подтвердить', isDanger = false) {
