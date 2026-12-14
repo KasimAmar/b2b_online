@@ -471,11 +471,14 @@
                     <option value="all">Все заказы</option>
                     <option value="reserved">Активный резерв</option>
                     <option value="preorder">Под заказ</option>
+                    <option value="shipped_unpaid">Отгружен (не оплачен)</option>
+                    <option value="shipped">Отгружен (все)</option>
                     <option value="paid">Оплачен</option>
                     <option value="expired">Резерв истек</option>
                     <option value="cancelled">Отменен</option>
                     <option value="deleted">Аннулирован</option>
                 </select>
+
 
 
                 <select id="orderSort" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
@@ -661,11 +664,8 @@
         return Math.max(0, (Number(prod.stock) || 0) - reservedQty);
     }
 
-    async function confirmOrderPaid(orderId) {
-        const order = orders.find(o => o.id === orderId);
-        if (!order) return;
-        const ok = await showConfirm(`Подтвердить оплату по счету № ${order.invoiceNum}? Наличие со склада будет списано.`, 'Подтверждение оплаты', '💳', 'Подтвердить оплату');
-        if (!ok) return;
+        function deductOrderStockOnce(order) {
+        if (!order || order.stockDeducted || order.status === 'paid') return false;
         order.items.forEach(item => {
             const prod = products.find(p => p.sku === item.sku);
             if (prod) {
@@ -673,13 +673,38 @@
                 prod.stock = Math.max(0, prod.stock - toDeduct);
             }
         });
-        order.status = 'paid';
+        order.stockDeducted = true;
         localStorage.setItem('b2b_products', JSON.stringify(products));
+        return true;
+    }
+
+    async function shipOrder(orderId) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order || order.isShipped) return;
+
+        const isPaid = order.status === 'paid';
+        const infoText = isPaid
+            ? `Оформить отгрузку по оплаченному счету № ${order.invoiceNum}? Укажите номер ТТН / накладной (необязательно):`
+            : `ВНИМАНИЕ: Счет № ${order.invoiceNum} ещё НЕ ОПЛАЧЕН! Товар будет отгружен с пометкой «Не оплачен», а остатки со склада спишутся. Укажите номер ТТН / накладной (необязательно):`;
+
+        const ttn = await showPrompt(infoText, 'Отгрузка заказа', 'text', 'Номер ТТН / накладной (можно оставить пустым)', '');
+        if (ttn === null) return;
+
+        const deductedNow = deductOrderStockOnce(order);
+        order.isShipped = true;
+        order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        if (ttn.trim()) order.ttnNumber = ttn.trim();
+
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
         renderOrdersTable();
         renderAdminProducts();
-        showNotice(`Счет № ${order.invoiceNum} отмечен как оплаченный, складские остатки списаны.`, 'Оплата подтверждена', '✅');
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (window.crmUpdateStats) window.crmUpdateStats();
+
+        const note = deductedNow ? ' Складские остатки списаны.' : '';
+        showNotice(`Заказ № ${order.invoiceNum} переведен в статус «Отгружен».${note}`, 'Отгрузка оформлена', '🚚');
     }
+
 
 
     function init() {
@@ -1093,13 +1118,16 @@
         const totalWithVat = +(sumNoVat * 1.20).toFixed(2);
         const hours = settings.reserveHours ?? 48;
         const hasPreorder = totalPreorderUnits > 0;
-        const newOrder = {
+                const newOrder = {
             id: Date.now(), invoiceNum,
             date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             clientName: currentClient.name, items: orderItems, totalWithVat,
+            paymentTermText: payText, deliveryTermText: delivery,
             hasPreorder, preorderTerm: term,
+            isShipped: false, stockDeducted: false,
             status: 'reserved', expiresAt: Date.now() + hours * 3600 * 1000
         };
+
         orders.unshift(newOrder);
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
         currentOrderId = newOrder.id;
@@ -1455,7 +1483,7 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-        function renderOrdersTable() {
+            function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
@@ -1463,16 +1491,20 @@
         const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all', sortMode = document.getElementById('orderSort')?.value || 'newest';
         let filtered = orders.filter(o => {
             const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
-            const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search);
+            const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
+            const isActiveRes = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o) && !o.isShipped;
+
             let matchStatus = true;
-            if (statusFilter === 'all') matchStatus = !(o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o));
+            if (statusFilter === 'all') matchStatus = !isActiveRes;
             else if (statusFilter === 'paid') matchStatus = o.status === 'paid';
+            else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
+            else if (statusFilter === 'shipped_unpaid') matchStatus = Boolean(o.isShipped) && o.status !== 'paid' && o.status !== 'deleted';
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
-            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && o.expiresAt <= now;
-            else if (statusFilter === 'reserved') matchStatus = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o);
-            else if (statusFilter === 'preorder') matchStatus = o.status === 'reserved' && isPurePreorderOrder(o);
+            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && o.expiresAt <= now;
+            else if (statusFilter === 'reserved') matchStatus = isActiveRes;
+            else if (statusFilter === 'preorder') matchStatus = o.status === 'reserved' && !o.isShipped && isPurePreorderOrder(o);
 
             return matchText && matchClient && matchStatus;
         });
@@ -1486,7 +1518,6 @@
             tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Заказы не найдены</td></tr>';
             return;
         }
-
         tbody.innerHTML = filtered.map(o => {
             const itemsSummary = o.items.map(i => {
                 if (i.preorderQty > 0) {
@@ -1497,34 +1528,48 @@
                 return `${i.sku} (${i.qty} ${i.unit})`;
             }).join(', ');
 
+            const termsHint = o.paymentTermText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${o.paymentTermText} • ${o.deliveryTermText || ''}</div>` : '';
             const totalStockInOrder = o.items.reduce((sum, i) => sum + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
             const isPurePreorder = o.hasPreorder && totalStockInOrder === 0;
+            const shipMeta = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${o.shippedAt || ''}${o.ttnNumber ? ` (ТТН: ${o.ttnNumber})` : ''}</div>` : '';
 
             let statusHtml = '', actionsHtml = '';
             if (o.status === 'deleted') {
                 statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
                     `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>`;
                 actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>`;
+            } else if (o.isShipped && o.status !== 'paid') {
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">` +
+                    `<span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span>` +
+                    `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span></div>${shipMeta}`;
+                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                    `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ и вернуть товар на склад">Удалить</button>`;
             } else if (o.status === 'paid') {
-                statusHtml = '<span class="badge badge-green">Оплачен</span>';
-                actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Завершен</span>' +
+                statusHtml = o.isShipped
+                    ? `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-green">Оплачен</span><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span></div>${shipMeta}`
+                    : `<span class="badge badge-green">Оплачен</span><div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Ожидает отгрузки</div>`;
+                actionsHtml = (!o.isShipped ? `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` : '') +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ и вернуть товар на склад">Удалить</button>`;
             } else if (o.status === 'cancelled') {
                 statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
                 actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>' +
                     `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px; color:var(--danger); border-color:#fecaca;" onclick="deleteOrderWithAdminPass(${o.id})" title="Аннулировать заказ с указанием причины">Удалить</button>`;
-            } else if (isPurePreorder) {
+            }
+            else if (isPurePreorder) {
                 statusHtml = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                    `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Отменить</button>`;
             } else if (o.expiresAt <= now) {
                 statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Резерв истек</span>';
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                    `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">В архив</button>`;
             } else {
                 const hoursLeft = Math.max(1, Math.round((o.expiresAt - now) / 3600000));
                 statusHtml = `<span class="badge badge-yellow">Резерв (ост. ~${hoursLeft} ч.)</span>`;
                 actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">Оплачен</button>` +
+                    `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
             }
 
@@ -1533,35 +1578,37 @@
                 <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 12px;">${o.date}</td>
                 <td>${o.clientName}</td>
-                <td style="font-size: 12px; max-width: 260px;">${itemsSummary}</td>
+                <td style="font-size: 12px; max-width: 260px;">${itemsSummary}${termsHint}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
                 <td>${statusHtml}</td>
-                <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end;">${actionsHtml}</div></td>
+                <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">${actionsHtml}</div></td>
             </tr>`;
         }).join('');
     }
 
-
     async function confirmOrderPaid(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
-        const ok = await showConfirm(`Подтвердить оплату по счету № ${order.invoiceNum}? Товар будет списан со склада.`, 'Подтверждение оплаты', '💳', 'Подтвердить оплату');
-        if (!ok) return;
-               order.items.forEach(item => {
-            const prod = products.find(p => p.sku === item.sku);
-            if (prod) {
-                const toDeduct = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty);
-                prod.stock = Math.max(0, prod.stock - toDeduct);
-            }
-        });
+        const alreadyDeducted = Boolean(order.stockDeducted);
+        const promptText = alreadyDeducted
+            ? `Подтвердить оплату по счету № ${order.invoiceNum}? (Остатки уже были списаны при отгрузке).`
+            : `Подтвердить оплату по счету № ${order.invoiceNum}? Товар будет списан со склада.`;
 
+        const ok = await showConfirm(promptText, 'Подтверждение оплаты', '💳', 'Подтвердить оплату');
+        if (!ok) return;
+
+        const deductedNow = deductOrderStockOnce(order);
         order.status = 'paid';
-        localStorage.setItem('b2b_products', JSON.stringify(products));
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
         renderOrdersTable();
         renderAdminProducts();
-        showNotice(`Счет № ${order.invoiceNum} отмечен как оплаченный, остатки списаны.`, 'Оплата подтверждена', '✅');
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showNotice(`Счет № ${order.invoiceNum} отмечен как оплаченный${deductedNow ? ', остатки списаны' : ''}.`, 'Оплата подтверждена', '✅');
     }
+
+
+   
+
     function isPurePreorderOrder(o) {
         if (!o || !Array.isArray(o.items) || o.items.length === 0) return false;
         const totalStock = o.items.reduce((sum, i) => sum + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
