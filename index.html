@@ -654,12 +654,12 @@
     let clients = JSON.parse(localStorage.getItem('b2b_clients')) || DEFAULT_CLIENTS;
     let products = JSON.parse(localStorage.getItem('b2b_products')) || DEFAULT_PRODUCTS;
     let currentClient = null, cart = {}, rawExcelRows = [], orders = JSON.parse(localStorage.getItem('b2b_orders')) || [];
-       function getAvailableStock(sku) {
+          function getAvailableStock(sku) {
         const prod = products.find(p => p.sku === sku);
         if (!prod) return 0;
         const now = Date.now();
         const reservedQty = orders
-            .filter(o => o.status === 'reserved' && o.expiresAt > now)
+            .filter(o => o.status === 'reserved' && !o.isShipped && o.expiresAt > now)
             .reduce((sum, o) => {
                 const item = o.items.find(i => i.sku === sku);
                 if (!item) return sum;
