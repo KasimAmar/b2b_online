@@ -3202,6 +3202,18 @@
         XLSX.utils.book_append_sheet(wb, ws, 'Акт сверки');
         XLSX.writeFile(wb, `Sverka_${c.name.replace(/[^a-zA-Zа-яА-Я0-9]/g, '_')}.xlsx`);
     }
+        document.getElementById('clientsTableBody')?.addEventListener('click', function(e) {
+        const link = e.target.closest('a, button.crm-link-btn');
+        if (!link) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const clientName = link.textContent.trim();
+        const idx = clients.findIndex(c => String(c.name).trim() === clientName);
+        if (idx >= 0) {
+            openClientCard(idx);
+        }
+    });
+
 </script>
 </body>
 </html>
