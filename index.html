@@ -2597,7 +2597,12 @@
             const isAdmin = page.startsWith('admin-');
             const targetDomPage = page === 'admin-reserves' ? 'admin-journal' : page;
             const host = isAdmin ? adminPages : buyerPages;
-            host.querySelectorAll('.crm-page').forEach(p => p.classList.toggle('is-current', p.dataset.page === targetDomPage));
+                        host.querySelectorAll('.crm-page').forEach(p => {
+                const active = p.dataset.page === targetDomPage;
+                p.classList.toggle('is-current', active);
+                p.style.display = active ? 'block' : 'none';
+            });
+
             sidebar.querySelectorAll('.crm-nav button[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
 
             if (page === 'buyer-home') updateStats();
@@ -2754,8 +2759,11 @@
            window.activeClientCardIdx = null;
     let adminOrderCart = {};
 
-           function openClientCard(idx) {
-        if (!clients || !clients[idx]) return;
+              function openClientCard(idx) {
+        if (!clients || !clients[idx]) {
+            alert('Клиент с индексом ' + idx + ' не найден');
+            return;
+        }
         window.activeClientCardIdx = idx;
 
         const adminRoot = document.getElementById('adminView');
@@ -2767,7 +2775,10 @@
         }
 
         if (adminPages) {
-            adminPages.querySelectorAll('.crm-page').forEach(p => p.classList.remove('is-current'));
+            adminPages.querySelectorAll('.crm-page').forEach(p => {
+                p.classList.remove('is-current');
+                p.style.display = 'none';
+            });
             let cardPage = adminPages.querySelector('[data-page="admin-client-card"]');
             if (!cardPage) {
                 cardPage = document.createElement('section');
@@ -2777,11 +2788,13 @@
                 adminPages.appendChild(cardPage);
             }
             cardPage.classList.add('is-current');
+            cardPage.style.display = 'block';
         }
 
-        renderClientCard();
+        if (typeof renderClientCard === 'function') {
+            renderClientCard();
+        }
     }
-
 
 
     function renderClientCard() {
