@@ -1451,7 +1451,7 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-              function renderOrdersTable() {
+        function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
@@ -1466,7 +1466,7 @@
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
             else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && o.expiresAt <= now;
-            else if (statusFilter === 'reserved') matchStatus = o.status === 'reserved' && o.expiresAt > now;
+            else if (statusFilter === 'reserved') matchStatus = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o);
             return matchText && matchClient && matchStatus;
         });
 
@@ -1555,26 +1555,42 @@
         renderAdminProducts();
         showNotice(`Счет № ${order.invoiceNum} отмечен как оплаченный, остатки списаны.`, 'Оплата подтверждена', '✅');
     }
+    function isPurePreorderOrder(o) {
+        if (!o || !Array.isArray(o.items) || o.items.length === 0) return false;
+        const totalStock = o.items.reduce((sum, i) => sum + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
+        return Boolean(o.hasPreorder) && totalStock === 0;
+    }
 
-        function renderBuyerOrders() {
+            function renderBuyerOrders() {
         const tbody = document.getElementById('buyerOrdersTableBody');
         if (!tbody || !currentClient) return;
         const now = Date.now();
         const clientOrders = orders.filter(
-            o => o.clientName === currentClient.name && !(o.status === 'reserved' && o.expiresAt > now)
+            o => o.clientName === currentClient.name &&
+                 o.status !== 'deleted' &&
+                 !(o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o))
         );
         if (clientOrders.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет завершенных или отмененных заказов</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
             return;
         }
         tbody.innerHTML = clientOrders.map(o => {
-            const itemsSummary = o.items.map(i => `${i.sku} (${i.qty} ${i.unit})`).join(', ');
+            const itemsSummary = o.items.map(i => {
+                if (i.preorderQty > 0) {
+                    return i.stockQty > 0
+                        ? `${i.sku} (${i.stockQty} склад + <strong>${i.preorderQty} под заказ</strong> ${i.unit})`
+                        : `${i.sku} (<strong>${i.qty} ${i.unit} под заказ</strong>)`;
+                }
+                return `${i.sku} (${i.qty} ${i.unit})`;
+            }).join(', ');
+
             let statusHtml = '';
             if (o.status === 'paid') statusHtml = '<span class="badge badge-green">Оплачен</span>';
             else if (o.status === 'cancelled') statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
+            else if (isPurePreorderOrder(o)) statusHtml = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
             else statusHtml = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Срок резерва истек</span>';
 
-                        return `<tr>
+            return `<tr>
                 <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 13px;">${o.date}</td>
                 <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
@@ -1582,7 +1598,6 @@
                 <td>${statusHtml}</td>
                 <td><button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})">Скачать Excel</button></td>
             </tr>`;
-
         }).join('');
     }
 
@@ -1591,7 +1606,10 @@
         if (!tbody || !currentClient) return;
         const now = Date.now();
         const activeReserves = orders.filter(
-            o => o.clientName === currentClient.name && o.status === 'reserved' && o.expiresAt > now
+            o => o.clientName === currentClient.name &&
+                 o.status === 'reserved' &&
+                 o.expiresAt > now &&
+                 !isPurePreorderOrder(o)
         );
         if (activeReserves.length === 0) {
             tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас сейчас нет активных резервов</td></tr>';
@@ -1606,7 +1624,7 @@
                 ? `<button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px; opacity: 0.6;" disabled>✓ Продлено</button>`
                 : `<button type="button" class="btn" style="padding: 5px 10px; font-size: 12px;" onclick="extendBuyerReserve(${o.id})">↻ Продлить (+1 дн.)</button>`;
 
-                       return `<tr>
+            return `<tr>
                 <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 13px;">${o.date}</td>
                 <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
@@ -1615,7 +1633,6 @@
                 <td><div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">${extendBtnHtml}` +
                 `<button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})">Скачать Excel</button></div></td>
             </tr>`;
-
         }).join('');
     }
 
@@ -2019,8 +2036,9 @@
 
             const now = Date.now();
             const myOrders = currentClient ? orders.filter(o => o.clientName === currentClient.name) : [];
-            const myActiveReserves = myOrders.filter(o => o.status === 'reserved' && o.expiresAt > now);
-            const myHistoryOrders = myOrders.filter(o => !(o.status === 'reserved' && o.expiresAt > now));
+            const myActiveReserves = myOrders.filter(o => o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o));
+            const myHistoryOrders = myOrders.filter(o => o.status !== 'deleted' && !(o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o)));
+
 
             const os = document.getElementById('crmOrdersStat');
             if (os) os.textContent = String(myHistoryOrders.length);
@@ -2049,9 +2067,9 @@
                 }
             }
 
-            const recentBody = document.getElementById('crmRecentOrdersBody');
+                        const recentBody = document.getElementById('crmRecentOrdersBody');
             if (recentBody) {
-                const recent = myOrders.slice(0, 4);
+                const recent = myOrders.filter(o => o.status !== 'deleted').slice(0, 4);
                 if (recent.length === 0) {
                     recentBody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:16px;">Заказов пока нет</td></tr>';
                 } else {
@@ -2059,6 +2077,7 @@
                         let st = '';
                         if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
                         else if (o.status === 'cancelled') st = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
+                        else if (isPurePreorderOrder(o)) st = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
                         else if (o.expiresAt <= now) st = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Истек</span>';
                         else st = '<span class="badge badge-yellow">Резерв (ост. ' + Math.max(1, Math.round((o.expiresAt - now) / 3600000)) + ' ч.)</span>';
 
@@ -2068,6 +2087,7 @@
                     }).join('');
                 }
             }
+
             const adminWelcome = document.getElementById('crmAdminWelcome');
             if (adminWelcome) adminWelcome.textContent = supplierName;
             const adminRateChip = document.getElementById('crmAdminRateChip');
@@ -2077,7 +2097,8 @@
             }
 
             const paidOrders = orders.filter(o => o.status === 'paid');
-            const activeAllReserves = orders.filter(o => o.status === 'reserved' && o.expiresAt > now);
+            const activeAllReserves = orders.filter(o => o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o));
+
             const apStat = document.getElementById('crmAdminPaidStat');
             if (apStat) apStat.textContent = String(paidOrders.length);
             const arStat = document.getElementById('crmAdminReserveStat');
