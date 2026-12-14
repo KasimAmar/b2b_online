@@ -298,49 +298,56 @@
     </div>
 
     <!-- ================= РЕЖИМ АДМИНИСТРАТОРА ================= -->
-    <div id="adminView" class="hidden">
+       <div id="adminView" class="hidden">
         <div class="card">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 16px;">
-                <div>
-                    <h3 style="display: inline; margin: 0;">1. Настройки компании и брендирование</h3>
-                    <span id="settingsSummaryHint" style="font-size: 13px; color: var(--text-muted); margin-left: 10px;"></span>
-                </div>
-                <div style="min-width: 240px;">
-                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                        <label for="adminLogoInput" style="font-size: 12px; margin: 0;">Логотип компании (PNG/JPG)</label>
-                        <button type="button" id="clearLogoBtn" onclick="clearLogoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>
-                    </div>
-                    <input type="file" id="adminLogoInput" accept="image/*" onchange="handleLogoUpload(event)" style="padding: 5px 8px; min-height: 34px; font-size: 12px;">
-                </div>
+            <div style="margin-bottom: 16px;">
+                <h3 style="display: inline; margin: 0;">1. Настройки компании и брендирование</h3>
+                <span id="settingsSummaryHint" style="font-size: 13px; color: var(--text-muted); margin-left: 10px;"></span>
             </div>
-            <div style="border-top: 1px solid var(--border); padding-top: 16px;">
-                <div class="grid-2">
-                    <div>
-                        <div class="form-group"><label>Название вашей компании</label><input type="text" id="adminCompanyName" placeholder="ООО 'Фирма'"></div>
-                        <div class="form-group"><label>УНП компании</label><input type="text" id="adminUnp" placeholder="190000000"></div>
-                        <div class="form-group"><label>Р/с:</label><input type="text" id="adminBankAccount" placeholder="BY00 XXXX 0000 0000 0000 0000 0000"></div>
-                        <div class="form-group"><label>Юридический адрес (для прайса и счетов)</label><input type="text" id="adminLegalAddress" placeholder="220056, г. Минск, ул. ..."></div>
-                        <div class="form-group"><label>Почтовый адрес</label><input type="text" id="adminPostalAddress" placeholder="220056, г. Минск, ул. ..."></div>
-                        <div class="form-group"><label>Телефон отдела продаж</label><input type="text" id="adminPhone" placeholder="+375 29 1234567"></div>
-                        <button type="button" class="btn" style="margin-top: 6px;" onclick="saveSettings()">Сохранить настройки</button>
-                    </div>
-                    <div>
-                        <div class="form-group"><label>Сайт компании</label><input type="text" id="adminWebsite" placeholder="www.furnova.by"></div>
-                        <div class="form-group"><label>Срок резерва по счету (часов)</label><input type="number" id="adminReserveHours" value="48" min="1" max="720"></div>
-                        <div class="form-group"><label>Минимальная сумма оптового заказа (руб.)</label><input type="number" id="adminMinOrder" placeholder="0"></div>
-                        <div class="form-group"><label>Заголовок спецпредложения (акции на главной)</label><input type="text" id="adminPromoTitle" placeholder="Специальные предложения для вас"></div>
-                        <div class="form-group"><label>Текст спецпредложения (оставьте пустым, чтобы скрыть баннер)</label><input type="text" id="adminPromoText" placeholder="Получите дополнительную скидку 5% при заказе от 500 руб."></div>
-                        <div class="form-group">
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                <label for="adminPromoImageInput" style="margin: 0;">Фото для рекламного баннера 1600×240 px</label>
-                                <button type="button" id="clearPromoImgBtn" onclick="clearPromoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                <details id="companySettingsDetails" style="margin-bottom: 4px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #f9fafb;">
+                    <summary style="cursor: pointer; font-weight: 600; color: var(--primary, #2563eb); list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none;">
+                        <span>⚙ Редактировать реквизиты, логотип и параметры</span>
+                    </summary>
+
+                    <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e7eb;">
+                        <div class="grid-2">
+                            <div>
+                                <div class="form-group"><label>Название вашей компании</label><input type="text" id="adminCompanyName" placeholder="ООО 'Фирма'"></div>
+                                <div class="form-group"><label>УНП компании</label><input type="text" id="adminUnp" placeholder="190000000"></div>
+                                <div class="form-group"><label>Р/с:</label><input type="text" id="adminBankAccount" placeholder="BY00 XXXX 0000 0000 0000 0000 0000"></div>
+                                <div class="form-group"><label>Юридический адрес (для прайса и счетов)</label><input type="text" id="adminLegalAddress" placeholder="220056, г. Минск, ул. ..."></div>
+                                <div class="form-group"><label>Почтовый адрес</label><input type="text" id="adminPostalAddress" placeholder="220056, г. Минск, ул. ..."></div>
+                                <div class="form-group"><label>Телефон отдела продаж</label><input type="text" id="adminPhone" placeholder="+375 29 1234567"></div>
+                                <div class="form-group">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                        <label for="adminLogoInput" style="margin: 0;">Логотип компании (PNG/JPG)</label>
+                                        <button type="button" id="clearLogoBtn" onclick="clearLogoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>
+                                    </div>
+                                    <input type="file" id="adminLogoInput" accept="image/*" onchange="handleLogoUpload(event)" style="padding: 5px 8px; min-height: 39px; font-size: 13px;">
+                                </div>
+                                <button type="button" class="btn" style="margin-top: 6px;" onclick="saveSettings()">Сохранить настройки</button>
                             </div>
-                            <input type="file" id="adminPromoImageInput" accept="image/*" onchange="handlePromoImageUpload(event)">
+                            <div>
+                                <div class="form-group"><label>Сайт компании</label><input type="text" id="adminWebsite" placeholder="www.furnova.by"></div>
+                                <div class="form-group"><label>Срок резерва по счету (часов)</label><input type="number" id="adminReserveHours" value="48" min="1" max="720"></div>
+                                <div class="form-group"><label>Минимальная сумма оптового заказа (руб.)</label><input type="number" id="adminMinOrder" placeholder="0"></div>
+                                <div class="form-group"><label>Заголовок спецпредложения (акции на главной)</label><input type="text" id="adminPromoTitle" placeholder="Специальные предложения для вас"></div>
+                                <div class="form-group"><label>Текст спецпредложения (оставьте пустым, чтобы скрыть баннер)</label><input type="text" id="adminPromoText" placeholder="Получите дополнительную скидку 5% при заказе от 500 руб."></div>
+                                <div class="form-group">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                        <label for="adminPromoImageInput" style="margin: 0;">Фото для рекламного баннера 1600×240 px</label>
+                                        <button type="button" id="clearPromoImgBtn" onclick="clearPromoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>
+                                    </div>
+                                    <input type="file" id="adminPromoImageInput" accept="image/*" onchange="handlePromoImageUpload(event)">
+                                </div>
+                            </div>
                         </div>
                     </div>
-                </div>
+                </details>
             </div>
         </div>
+
 
                <div class="card">
             <div style="margin-bottom: 16px;">
@@ -1091,7 +1098,7 @@
         if (currentClient) { renderCatalog(false); updateCart(); }
     }
 
-    function saveSettings() {
+       function saveSettings() {
         settings.companyName = document.getElementById('adminCompanyName').value;
         settings.phone = document.getElementById('adminPhone').value;
         settings.legalAddress = document.getElementById('adminLegalAddress').value.trim();
@@ -1107,8 +1114,11 @@
         settings.promoText = (document.getElementById('adminPromoText')?.value || '').trim();
         localStorage.setItem('b2b_settings', JSON.stringify(settings));
         applySettingsToUI();
+        const settingsDetails = document.getElementById('companySettingsDetails');
+        if (settingsDetails) settingsDetails.open = false;
         showNotice('Настройки компании, реквизиты и курс валюты сохранены!', 'Сохранено', '✅');
     }
+
 
     function handlePromoImageUpload(e) {
         const file = e.target.files[0]; if (!file) return;
