@@ -2291,7 +2291,7 @@
                                                 '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-clients"><div class="crm-stat-icon">♙</div><div><strong id="crmAdminClientsStat">0</strong><span>Оптовых клиентов</span></div></div>' +
                     '</div>' +
-                    '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
+                                        '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
                             '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 Дебиторская задолженность</h3>' +
                             '<span class="crm-link-btn" style="color:#dc3545;">К списку →</span>' +
@@ -2301,7 +2301,18 @@
                             '<span id="crmAdminDebtCount" style="font-size:12px; color:var(--text-muted);">Нет неоплаченных отгрузок</span>' +
                         '</div>' +
                     '</div>' +
+                    '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-clients" style="border-left: 4px solid #07945e;">' +
+                        '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
+                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Авансы (переплаты) клиентов</h3>' +
+                            '<span class="crm-link-btn" style="color:#07945e;">К клиентам →</span>' +
+                        '</div>' +
+                        '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
+                            '<strong id="crmAdminAdvanceSum" style="font-size:22px; color:#07945e;">0.00</strong>' +
+                            '<span id="crmAdminAdvanceCount" style="font-size:12px; color:var(--text-muted);">Нет переплат</span>' +
+                        '</div>' +
+                    '</div>' +
                 '</div>' +
+
 
 
                 '<div class="crm-home-col">' +
@@ -2446,6 +2457,16 @@
                 debtCountEl.textContent = unpaidShipped.length > 0
                     ? `Не оплачено счетов: ${unpaidShipped.length} шт.`
                     : 'Все отгрузки оплачены';
+            }
+            const clientsWithAdvance = (clients || []).filter(c => (Number(c.balance) || 0) > 0.009);
+            const totalAdvanceSum = clientsWithAdvance.reduce((sum, c) => sum + (Number(c.balance) || 0), 0);
+            const adminAdvSumEl = document.getElementById('crmAdminAdvanceSum');
+            const adminAdvCountEl = document.getElementById('crmAdminAdvanceCount');
+            if (adminAdvSumEl) adminAdvSumEl.innerHTML = `${totalAdvanceSum.toFixed(2)}${BYN_ICON}`;
+            if (adminAdvCountEl) {
+                adminAdvCountEl.textContent = clientsWithAdvance.length > 0
+                    ? `Клиентов с переплатой: ${clientsWithAdvance.length}`
+                    : 'Нет активных переплат';
             }
 
 
