@@ -2755,11 +2755,21 @@
         window.activeClientCardIdx = null;
     let adminOrderCart = {};
 
-    function openClientCard(idx) {
+        function openClientCard(idx) {
         if (!clients[idx]) return;
         window.activeClientCardIdx = idx;
+        const adminPages = document.querySelector('#adminView > .crm-pages');
+        if (adminPages && !adminPages.querySelector('[data-page="admin-client-card"]')) {
+            const p = document.createElement('section');
+            p.className = 'crm-page';
+            p.dataset.page = 'admin-client-card';
+            p.innerHTML = '<div id="adminClientCardContainer"></div>';
+            adminPages.appendChild(p);
+        }
         if (window.crmNavigate) window.crmNavigate('admin-client-card');
+        renderClientCard();
     }
+
 
     function renderClientCard() {
         const container = document.getElementById('adminClientCardContainer');
