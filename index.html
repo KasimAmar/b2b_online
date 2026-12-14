@@ -2951,44 +2951,27 @@
             }
         });
 
-        if (Array.isArray(c.refundHistory)) {
+               if (Array.isArray(c.refundHistory)) {
             c.refundHistory.forEach((r, rIdx) => {
                 const rSum = +(Number(r.amount) || 0).toFixed(2);
                 totalRashod = +(totalRashod + rSum).toFixed(2);
                 ops.push({
                     sortId: Date.now() + rIdx,
-                    type: 'Плат',
-                    badgeStyle: 'background:#fef3c7; color:#92400e;',
+                    type: 'Возвр',
+                    badgeStyle: 'background:#fee2e2; color:#991b1b;',
                     invoiceNum: '—',
                     orderId: null,
                     docNum: 'Возвр.',
                     date: r.date,
                     prihod: 0,
                     rashod: rSum,
+                    isRefund: true,
                     note: r.note || 'возврат на счет',
                     canPay: false
                 });
             });
         }
-                if (Array.isArray(c.refundHistory)) {
-            c.refundHistory.forEach((r, rIdx) => {
-                const rSum = +(Number(r.amount) || 0).toFixed(2);
-                totalRashod = +(totalRashod + rSum).toFixed(2);
-                ops.push({
-                    sortId: Date.now() + rIdx,
-                    type: 'Плат',
-                    badgeStyle: 'background:#fef3c7; color:#92400e;',
-                    invoiceNum: '—',
-                    orderId: null,
-                    docNum: 'Возвр.',
-                    date: r.date,
-                    prihod: 0,
-                    rashod: rSum,
-                    note: r.note || 'возврат на счет',
-                    canPay: false
-                });
-            });
-        }
+
 
         if (Array.isArray(c.directPayments)) {
             c.directPayments.forEach((dp, dpIdx) => {
@@ -3024,8 +3007,9 @@
                 `<td>${invLink}</td>` +
                 `<td style="font-size:12px;">${op.docNum}</td>` +
                 `<td style="font-size:12px; white-space:nowrap;">${op.date}</td>` +
-                `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
-                `<td class="price-cell" style="text-align:right; color:#1e40af; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? '+' + op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.rashod > 0 ? (op.isRefund ? '-' : '') + op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
+
                 `<td style="font-size:12px; color:var(--text-muted);">${op.note}</td>` +
                 `<td style="text-align:right;">${payAction}</td>` +
             '</tr>';
