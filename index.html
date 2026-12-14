@@ -2752,10 +2752,10 @@
         }).join('');
     }
 
-        window.activeClientCardIdx = null;
+           window.activeClientCardIdx = null;
     let adminOrderCart = {};
 
-        function openClientCard(idx) {
+    function openClientCard(idx) {
         if (!clients[idx]) return;
         window.activeClientCardIdx = idx;
         const adminPages = document.querySelector('#adminView > .crm-pages');
@@ -2769,7 +2769,6 @@
         if (window.crmNavigate) window.crmNavigate('admin-client-card');
         renderClientCard();
     }
-
 
     function renderClientCard() {
         const container = document.getElementById('adminClientCardContainer');
@@ -2786,31 +2785,31 @@
 
         let activeBillsSum = 0;
         const topRowsHtml = topOrders.map(o => {
-            const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
+            const { paid, isFull, isPartial } = getOrderPaidInfo(o);
             const isActiveBill = o.status !== 'deleted' && o.status !== 'cancelled' && (o.expiresAt > now || isPurePreorderOrder(o) || isFull || isPartial);
             if (isActiveBill) activeBillsSum = +(activeBillsSum + (Number(o.totalWithVat) || 0)).toFixed(2);
 
             let stateBadge = '';
             let noteText = '';
             if (o.status === 'deleted') {
-                stateBadge = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>`;
+                stateBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
                 noteText = o.deleteReason || 'Аннулирован';
                 if (o.refundedToBalance > 0) noteText += ` (в аванс: ${Number(o.refundedToBalance).toFixed(2)} BYN)`;
             } else if (o.status === 'cancelled') {
-                stateBadge = `<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отмен</span>`;
+                stateBadge = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отмен</span>';
                 noteText = 'Снят с резерва';
             } else if (isFull) {
-                stateBadge = `<span class="badge badge-green">Оплач</span>`;
+                stateBadge = '<span class="badge badge-green">Оплач</span>';
                 noteText = 'Ожидает отгрузки';
             } else if (isPurePreorderOrder(o)) {
-                stateBadge = `<span class="badge" style="background:#e0e7ff; color:#1e40af;">Заказ</span>`;
+                stateBadge = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Заказ</span>';
                 noteText = isPartial ? `Аванс: ${paid.toFixed(2)} BYN` : `Срок: ${o.preorderTerm || settings.preorderTerm || '10–14 дн.'}`;
             } else if (o.expiresAt <= now) {
-                stateBadge = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Истек</span>`;
+                stateBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Истек</span>';
                 noteText = isPartial ? `Аванс: ${paid.toFixed(2)} BYN` : 'Срок резерва истёк';
             } else {
                 const hrs = Math.max(1, Math.round((o.expiresAt - now) / 3600000));
-                stateBadge = `<span class="badge badge-yellow">Счет</span>`;
+                stateBadge = '<span class="badge badge-yellow">Счет</span>';
                 noteText = isPartial ? `Резерв (${hrs} ч.) • Аванс ${paid.toFixed(2)} BYN` : `Резерв (ост. ${hrs} ч.)`;
             }
 
@@ -2824,17 +2823,17 @@
             }
 
             const rowBg = o.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
-            return `<tr style="${rowBg}">
-                <td>${stateBadge}</td>
-                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ${o.invoiceNum}</a></td>
-                <td style="font-size:12px; white-space:nowrap;">${o.date}</td>
-                <td class="price-cell" style="text-align:right;"><strong>${Number(o.totalWithVat).toFixed(2)}${BYN_ICON}</strong></td>
-                <td class="price-cell" style="text-align:right; color:var(--success);">${paid > 0 ? paid.toFixed(2) + BYN_ICON : '—'}</td>
-                <td style="font-size:12px; color:var(--text-muted);">${noteText}</td>
-                <td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>
-            </tr>`;
+            return `<tr style="${rowBg}">` +
+                `<td>${stateBadge}</td>` +
+                `<td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ${o.invoiceNum}</a></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${o.date}</td>` +
+                `<td class="price-cell" style="text-align:right;"><strong>${Number(o.totalWithVat).toFixed(2)}${BYN_ICON}</strong></td>` +
+                `<td class="price-cell" style="text-align:right; color:var(--success);">${paid > 0 ? paid.toFixed(2) + BYN_ICON : '—'}</td>` +
+                `<td style="font-size:12px; color:var(--text-muted);">${noteText}</td>` +
+                `<td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>` +
+            `</tr>`;
         }).join('');
-        const ops = [];
+        const ops = new Array();
         let totalPrihod = 0;
         let totalRashod = 0;
 
@@ -2927,16 +2926,16 @@
             const payAction = op.canPay
                 ? `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${op.orderId})">Оплатить</button>`
                 : '';
-            return `<tr>
-                <td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>
-                <td>${invLink}</td>
-                <td style="font-size:12px;">${op.docNum}</td>
-                <td style="font-size:12px; white-space:nowrap;">${op.date}</td>
-                <td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? op.prihod.toFixed(2) + BYN_ICON : ''}</td>
-                <td class="price-cell" style="text-align:right; color:#1e40af; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>
-                <td style="font-size:12px; color:var(--text-muted);">${op.note}</td>
-                <td style="text-align:right;">${payAction}</td>
-            </tr>`;
+            return '<tr>' +
+                `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
+                `<td>${invLink}</td>` +
+                `<td style="font-size:12px;">${op.docNum}</td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${op.date}</td>` +
+                `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td class="price-cell" style="text-align:right; color:#1e40af; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td style="font-size:12px; color:var(--text-muted);">${op.note}</td>` +
+                `<td style="text-align:right;">${payAction}</td>` +
+            '</tr>';
         }).join('');
 
         const saldo = +(totalPrihod - totalRashod).toFixed(2);
@@ -2947,57 +2946,57 @@
                 : `<span style="color:var(--text-muted);">0.00${BYN_ICON} (расчёты закрыты)</span>`);
 
         container.innerHTML =
-            `<div class="card" style="padding:16px 20px; margin-bottom:14px;">` +
-                `<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">` +
-                    `<div>` +
-                        `<div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">` +
-                            `<button type="button" class="btn btn-outline" style="padding:5px 11px; font-size:12px;" onclick="crmNavigate('admin-clients')">← К списку</button>` +
+            '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">' +
+                    '<div>' +
+                        '<div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">' +
+                            '<button type="button" class="btn btn-outline" style="padding:5px 11px; font-size:12px;" onclick="crmNavigate(\'admin-clients\')">← К списку</button>' +
                             `<h2 style="margin:0; font-size:20px;">${c.name}</h2>` +
                             `<span class="badge badge-green">Скидка: ${c.discount}%</span>` +
                             `<span class="badge badge-yellow">Отсрочка: ${c.delayDays} дн.</span>` +
-                        `</div>` +
-                        `<div style="font-size:12px; color:var(--text-muted);">` +
+                        '</div>' +
+                        '<div style="font-size:12px; color:var(--text-muted);">' +
                             `${c.unp ? `УНП: <strong>${c.unp}</strong> • ` : ''}` +
                             `${c.phone ? `Тел: ${c.phone} • ` : ''}` +
                             `${c.legalAddress || c.requisites || 'Реквизиты не заполнены'}` +
-                        `</div>` +
-                    `</div>` +
-                    `<div style="display:flex; gap:8px; flex-wrap:wrap;">` +
+                        '</div>' +
+                    '</div>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn btn-outline" onclick="editClient(${idx}); crmNavigate('admin-clients');">⚙ Карточка / Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (Number(c.balance) > 0 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx})">Возврат аванса</button>` : '') +
-                    `</div>` +
-                `</div>` +
-            `</div>` +
-            `<div class="card" style="padding:16px 20px; margin-bottom:14px;">` +
-                `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">` +
-                    `<h3 style="margin:0; font-size:15px;">1. Счета на резерве, под заказ и аннулированные</h3>` +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
+                    '<h3 style="margin:0; font-size:15px;">1. Счета на резерве, под заказ и аннулированные</h3>' +
                     `<span style="font-size:13px;">Активные счета: <strong style="color:var(--primary); font-size:15px;">${activeBillsSum.toFixed(2)}${BYN_ICON}</strong></span>` +
-                `</div>` +
-                `<div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">` +
-                    `<table>` +
-                        `<thead><tr><th style="width:70px;">Сост.</th><th>Счет</th><th>Дата сч.</th><th style="text-align:right;">Сумма с НДС</th><th style="text-align:right;">Оплачено</th><th>Примечание</th><th style="text-align:right;">Действия</th></tr></thead>` +
+                '</div>' +
+                '<div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
+                    '<table>' +
+                        '<thead><tr><th style="width:70px;">Сост.</th><th>Счет</th><th>Дата сч.</th><th style="text-align:right;">Сумма с НДС</th><th style="text-align:right;">Оплачено</th><th>Примечание</th><th style="text-align:right;">Действия</th></tr></thead>' +
                         `<tbody>${topRowsHtml || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Нет счетов на резерве или аннулированных</td></tr>'}</tbody>` +
-                    `</table>` +
-                `</div>` +
-            `</div>` +
-            `<div class="card" style="padding:16px 20px; margin-bottom:0;">` +
-                `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">` +
-                    `<h3 style="margin:0; font-size:15px;">2. Отгруженные накладные и платежи (Движение по контрагенту)</h3>` +
-                `</div>` +
-                `<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">` +
-                    `<table>` +
-                        `<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th style="text-align:right;">Приход (оплаты)</th><th style="text-align:right;">Расход (отгрузки)</th><th>Примечание</th><th></th></tr></thead>` +
+                    '</table>' +
+                '</div>' +
+            '</div>' +
+            '<div class="card" style="padding:16px 20px; margin-bottom:0;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
+                    '<h3 style="margin:0; font-size:15px;">2. Отгруженные накладные и платежи (Движение по контрагенту)</h3>' +
+                '</div>' +
+                '<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
+                    '<table>' +
+                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th style="text-align:right;">Приход (оплаты)</th><th style="text-align:right;">Расход (отгрузки)</th><th>Примечание</th><th></th></tr></thead>' +
                         `<tbody>${bottomRowsHtml || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:16px;">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
-                    `</table>` +
-                `</div>` +
-                `<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">` +
+                    '</table>' +
+                '</div>' +
+                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">' +
                     `<span>Приход: <strong style="color:var(--success);">${totalPrihod.toFixed(2)}${BYN_ICON}</strong></span>` +
                     `<span>Расход: <strong style="color:#1e40af;">${totalRashod.toFixed(2)}${BYN_ICON}</strong></span>` +
                     `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
-                `</div>` +
-            `</div>`;
+                '</div>' +
+            '</div>';
     }
     function openAdminNewOrderModal(clientIdx) {
         const c = clients[clientIdx];
@@ -3044,14 +3043,14 @@
             const safeSku = String(p.sku).replace(/'/g, "\\'");
             const badge = avail > 0
                 ? `<span class="badge badge-green">${avail} ${u}</span>`
-                : `<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>`;
-            return `<tr>
-                <td><strong>${p.sku}</strong></td>
-                <td>${p.name}</td>
-                <td style="text-align:center;">${badge}</td>
-                <td style="text-align:right; white-space:nowrap;"><strong>${price.toFixed(2)}${BYN_ICON}</strong></td>
-                <td><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)"></td>
-            </tr>`;
+                : '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
+            return '<tr>' +
+                `<td><strong>${p.sku}</strong></td>` +
+                `<td>${p.name}</td>` +
+                `<td style="text-align:center;">${badge}</td>` +
+                `<td style="text-align:right; white-space:nowrap;"><strong>${price.toFixed(2)}${BYN_ICON}</strong></td>` +
+                `<td><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)"></td>` +
+            '</tr>';
         }).join('');
     }
 
@@ -3103,7 +3102,7 @@
         let invoiceNum = (parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1;
         localStorage.setItem('b2b_invoice_num', invoiceNum);
 
-        const orderItems = [];
+        const orderItems = new Array();
         let sumNoVat = 0, totalPreorderUnits = 0;
         const term = settings.preorderTerm || '10–14 раб. дн.';
 
@@ -3144,14 +3143,14 @@
         const c = clients[clientIdx];
         if (!c) return;
         const clientOrders = orders.filter(o => String(o.clientName).trim() === String(c.name).trim() && o.status !== 'deleted');
-        const rows = [
+        const rows = new Array(
             ['АКТ СВЕРКИ ВЗАИМОРАСЧЕТОВ'],
             [`Поставщик: ${settings.companyName || ''}`],
             [`Покупатель: ${c.name} ${c.unp ? '(УНП ' + c.unp + ')' : ''}`],
             [`Дата формирования: ${new Date().toLocaleDateString('ru-RU')}`],
-            [],
+            new Array(),
             ['Дата', 'Документ / Операция', '№ Счета', 'Приход (Оплаты, BYN)', 'Расход (Отгрузки, BYN)']
-        ];
+        );
         let prihod = 0, rashod = 0;
         clientOrders.slice().reverse().forEach(o => {
             if (o.isShipped) {
@@ -3178,8 +3177,6 @@
         XLSX.utils.book_append_sheet(wb, ws, 'Акт сверки');
         XLSX.writeFile(wb, `Sverka_${c.name.replace(/[^a-zA-Zа-яА-Я0-9]/g, '_')}.xlsx`);
     }
-
 </script>
 </body>
 </html>
-
