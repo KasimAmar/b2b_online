@@ -467,13 +467,15 @@
                 <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
                     <option value="">Все покупатели</option>
                 </select>
-                <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
-                    <option value="all">Все статусы</option>
-                    <option value="reserved">Активный резерв</option>
-                    <option value="expired">Резерв истек</option>
+                    <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
+                    <option value="all">Все заказы</option>
+                    <option value="preorder">Под заказ</option>
                     <option value="paid">Оплачен</option>
+                    <option value="expired">Резерв истек</option>
                     <option value="cancelled">Отменен</option>
+                    <option value="deleted">Аннулирован</option>
                 </select>
+
                 <select id="orderSort" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
                     <option value="newest">Сначала новые ↓</option>
                     <option value="oldest">Сначала старые ↑</option>
@@ -1462,11 +1464,14 @@
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
             let matchStatus = true;
-            if (statusFilter === 'paid') matchStatus = o.status === 'paid';
+            if (statusFilter === 'all') matchStatus = !(o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o));
+            else if (statusFilter === 'paid') matchStatus = o.status === 'paid';
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
             else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && o.expiresAt <= now;
             else if (statusFilter === 'reserved') matchStatus = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o);
+            else if (statusFilter === 'preorder') matchStatus = o.status === 'reserved' && isPurePreorderOrder(o);
+
             return matchText && matchClient && matchStatus;
         });
 
