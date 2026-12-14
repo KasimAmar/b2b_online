@@ -383,71 +383,71 @@
             </div>
         </div>
 
-        <div class="card">
-                       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+              <div class="card">
+            <div style="margin-bottom: 16px;">
                 <h3 style="display: inline; margin: 0;">3. Оптовые клиенты и уровни скидок</h3>
             </div>
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                <details id="addClientDetails" style="margin-bottom: 16px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #f9fafb;">
+                    <summary style="cursor: pointer; font-weight: 600; color: var(--primary, #2563eb); list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none;">
+                        <span>+ Добавить / редактировать клиента</span>
+                    </summary>
 
-                        <details id="addClientDetails" style="margin-bottom: 16px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #f9fafb;">
-                <summary style="cursor: pointer; font-weight: 600; color: var(--primary, #2563eb); list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none;">
-                    <span>+ Добавить / редактировать клиента</span>
-                </summary>
-
-                <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
-                    <input type="hidden" id="editClientId" value="">
-                    
-                    <!-- Широкие поля реквизитов (3 в ряд) -->
-                    <div class="grid-3" style="margin: 0 0 12px;">
-                        <div><label>Название организации *</label><input type="text" id="newClientName" placeholder="ООО «Костаинтерьер»"></div>
-                        <div><label>УНП компании</label><input type="text" id="newClientUnp" placeholder="190000000"></div>
-                        <div><label>Р/с</label><input type="text" id="newClientBank" placeholder="BY00 XXXX 0000 0000 0000 0000"></div>
-                        <div><label>Юридический адрес</label><input type="text" id="newClientLegalAddr" placeholder="220056, г. Минск, ул. ..."></div>
-                        <div><label>Почтовый адрес</label><input type="text" id="newClientPostalAddr" placeholder="220056, г. Минск, ул. ..."></div>
-                        <div><label>Телефон</label><input type="text" id="newClientPhone" placeholder="+375 29 1234567"></div>
-                    </div>
-
-                    <!-- Компактные числовые поля слева + кнопка справа -->
-                    <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between;">
-                        <div style="display: flex; flex-wrap: wrap; gap: 12px;">
-                            <div style="width: 160px;">
-                                <label>Код доступа *</label>
-                                <input type="text" id="newClientCode" placeholder="1001">
-                            </div>
-                            <div style="width: 185px;">
-                                <label>Персональная скидка (%)</label>
-                                <input type="number" id="newClientDiscount" value="0">
-                            </div>
-                            <div style="width: 185px;">
-                                <label>Отсрочка платежа (дн.)</label>
-                                <input type="number" id="newClientDelay" value="0">
-                            </div>
+                    <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e5e7eb;">
+                        <input type="hidden" id="editClientId" value="">
+                        
+                        <div class="grid-3" style="margin: 0 0 12px;">
+                            <div><label>Название организации *</label><input type="text" id="newClientName" placeholder="ООО «Костаинтерьер»"></div>
+                            <div><label>УНП компании</label><input type="text" id="newClientUnp" placeholder="190000000"></div>
+                            <div><label>Р/с</label><input type="text" id="newClientBank" placeholder="BY00 XXXX 0000 0000 0000 0000"></div>
+                            <div><label>Юридический адрес</label><input type="text" id="newClientLegalAddr" placeholder="220056, г. Минск, ул. ..."></div>
+                            <div><label>Почтовый адрес</label><input type="text" id="newClientPostalAddr" placeholder="220056, г. Минск, ул. ..."></div>
+                            <div><label>Телефон</label><input type="text" id="newClientPhone" placeholder="+375 29 1234567"></div>
                         </div>
 
-                        <button type="button" class="btn" id="saveClientBtn" onclick="addClient()">Добавить</button>
+                        <div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between;">
+                            <div style="display: flex; flex-wrap: wrap; gap: 12px;">
+                                <div style="width: 160px;">
+                                    <label>Код доступа *</label>
+                                    <input type="text" id="newClientCode" placeholder="1001">
+                                </div>
+                                <div style="width: 185px;">
+                                    <label>Персональная скидка (%)</label>
+                                    <input type="number" id="newClientDiscount" value="0">
+                                </div>
+                                <div style="width: 185px;">
+                                    <label>Отсрочка платежа (дн.)</label>
+                                    <input type="number" id="newClientDelay" value="0">
+                                </div>
+                            </div>
+
+                            <button type="button" class="btn" id="saveClientBtn" onclick="addClient()">Добавить</button>
+                        </div>
                     </div>
+                </details>
+
+                <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+                    <input type="text" id="clientSearchInput" placeholder="Поиск по названию клиента или коду..." oninput="renderClientsTable()" style="flex: 2; min-width: 200px;">
+                    <select id="clientConditionFilter" onchange="renderClientsTable()" style="flex: 1; min-width: 170px;">
+                        <option value="all">Все клиенты</option>
+                        <option value="has_discount">Со скидкой (&gt; 0%)</option>
+                        <option value="has_delay">С отсрочкой (&gt; 0 дн.)</option>
+                    </select>
+                    <select id="clientSort" onchange="renderClientsTable()" style="flex: 1; min-width: 170px;">
+                        <option value="default">Без сортировки</option>
+                        <option value="name_asc">По названию (А–Я)</option>
+                        <option value="discount_desc">Скидка: больше ↓</option>
+                        <option value="delay_desc">Отсрочка: больше ↓</option>
+                    </select>
                 </div>
-            </details>
 
-
-            <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
-                <input type="text" id="clientSearchInput" placeholder="Поиск по названию клиента или коду..." oninput="renderClientsTable()" style="flex: 2; min-width: 200px;">
-                <select id="clientConditionFilter" onchange="renderClientsTable()" style="flex: 1; min-width: 170px;">
-                    <option value="all">Все клиенты</option>
-                    <option value="has_discount">Со скидкой (&gt; 0%)</option>
-                    <option value="has_delay">С отсрочкой (&gt; 0 дн.)</option>
-                </select>
-                <select id="clientSort" onchange="renderClientsTable()" style="flex: 1; min-width: 170px;">
-                    <option value="default">Без сортировки</option>
-                    <option value="name_asc">По названию (А–Я)</option>
-                    <option value="discount_desc">Скидка: больше ↓</option>
-                    <option value="delay_desc">Отсрочка: больше ↓</option>
-                </select>
+                <table>
+                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Действие</th></tr></thead>
+                    <tbody id="clientsTableBody"></tbody>
+                </table>
             </div>
-            <table>
-                <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Действие</th></tr></thead>
-                <tbody id="clientsTableBody"></tbody>
-            </table>
         </div>
+
 
         <div class="card">
             <h3 style="display: inline; margin: 0;">4. Журнал заказов и резервов</h3>
