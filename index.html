@@ -1824,13 +1824,13 @@
     init();
     renderAdminProducts();
 
-        async function deleteOrderWithAdminPass(orderId) {
+            async function deleteOrderWithAdminPass(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
 
-        const isPaid = order.status === 'paid';
-        const warningText = isPaid
-            ? `Заказ № ${order.invoiceNum} был ОПЛАЧЕН. При аннулировании товары со склада автоматически вернутся в остаток, а статус сменится на «Аннулирован».`
+        const wasDeducted = Boolean(order.stockDeducted) || order.status === 'paid' || Boolean(order.isShipped);
+        const warningText = wasDeducted
+            ? `По заказу № ${order.invoiceNum} товары уже были списаны со склада. При аннулировании они автоматически вернутся в остаток, а статус сменится на «Аннулирован».`
             : `Заказ № ${order.invoiceNum} будет аннулирован, но останется в журнале с пометкой об удалении.`;
 
         const pass = await showPrompt(warningText, 'Аннулирование заказа', 'password', 'Введите пароль администратора');
@@ -1854,9 +1854,9 @@
         if (reasonText === '1' || reasonText === '') reasonText = 'Ошибка при оформлении';
         else if (reasonText === '2') reasonText = 'Сделка не состоялась';
 
-        if (isPaid && Array.isArray(order.items)) {
+        if (wasDeducted && Array.isArray(order.items)) {
             order.items.forEach(item => {
-                const prod = products.find(p => p.sku === item.sku);
+                const prod = products.find(p => String(p.sku).trim() === String(item.sku).trim());
                 if (prod) {
                     const toReturn = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty);
                     prod.stock = (Number(prod.stock) || 0) + toReturn;
@@ -1866,21 +1866,24 @@
         }
 
         order.status = 'deleted';
+        order.stockDeducted = false;
         order.deleteReason = reasonText;
         order.deletedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
         if (typeof renderCatalog === 'function') renderCatalog(false);
         if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (window.crmUpdateStats) window.crmUpdateStats();
         renderOrdersTable();
 
         showNotice(
-            `Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` + (isPaid ? ' Складские остатки возвращены.' : ''),
+            `Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` + (wasDeducted ? ' Складские остатки возвращены.' : ''),
             'Заказ аннулирован',
             '🗑️'
         );
     }
-     
+
     
 
     (function initModernCRM() {
