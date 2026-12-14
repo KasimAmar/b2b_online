@@ -2052,10 +2052,21 @@
                     '<div class="crm-home-stats-2x2">' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-journal"><div class="crm-stat-icon">▣</div><div><strong id="crmAdminPaidStat">0</strong><span>Оплаченные заказы</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-reserves"><div class="crm-stat-icon">◷</div><div><strong id="crmAdminReserveStat">0</strong><span>Активные резервы</span></div></div>' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
-                                               '<div class="crm-stat crm-stat-clickable" data-page="admin-clients"><div class="crm-stat-icon">♙</div><div><strong id="crmAdminClientsStat">0</strong><span>Оптовых клиентов</span></div></div>' +
+                                                '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-clients"><div class="crm-stat-icon">♙</div><div><strong id="crmAdminClientsStat">0</strong><span>Оптовых клиентов</span></div></div>' +
+                    '</div>' +
+                    '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
+                        '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
+                            '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 Дебиторская задолженность</h3>' +
+                            '<span class="crm-link-btn" style="color:#dc3545;">К списку →</span>' +
+                        '</div>' +
+                        '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
+                            '<strong id="crmAdminDebtSum" style="font-size:22px; color:#14203c;">0.00</strong>' +
+                            '<span id="crmAdminDebtCount" style="font-size:12px; color:var(--text-muted);">Нет неоплаченных отгрузок</span>' +
+                        '</div>' +
                     '</div>' +
                 '</div>' +
+
 
                 '<div class="crm-home-col">' +
                     '<div class="card" style="margin-bottom:0;">' +
@@ -2161,6 +2172,17 @@
             if (aprStat) aprStat.textContent = String(products.length);
             const acStat = document.getElementById('crmAdminClientsStat');
             if (acStat) acStat.textContent = String(clients.length);
+                        const unpaidShipped = orders.filter(o => Boolean(o.isShipped) && o.status !== 'paid' && o.status !== 'deleted');
+            const debtTotal = unpaidShipped.reduce((sum, o) => sum + (Number(o.totalWithVat) || 0), 0);
+            const debtSumEl = document.getElementById('crmAdminDebtSum');
+            const debtCountEl = document.getElementById('crmAdminDebtCount');
+            if (debtSumEl) debtSumEl.innerHTML = `${debtTotal.toFixed(2)}${BYN_ICON}`;
+            if (debtCountEl) {
+                debtCountEl.textContent = unpaidShipped.length > 0
+                    ? `Не оплачено счетов: ${unpaidShipped.length} шт.`
+                    : 'Все отгрузки оплачены';
+            }
+
 
                         const adminRecentBody = document.getElementById('crmAdminRecentOrdersBody');
             if (adminRecentBody) {
@@ -2274,24 +2296,21 @@
         window.crmNavigate = navigate;
         window.crmUpdateStats = updateStats;
 
-        if (modeBuyer) modeBuyer.addEventListener('click', () => window.switchMode('buyer'));
-        if (modeAdmin) modeAdmin.addEventListener('click', () => window.switchMode('admin'));
-
-        sidebar.addEventListener('click', async e => {
-            const b = e.target.closest('button[data-page]');
-            if (!b) return;
-            const page = b.dataset.page;
-            if (page.startsWith('admin-')) await window.switchMode('admin', page);
-            else await window.switchMode('buyer', page);
-        });
-
-        document.addEventListener('click', async e => {
+                document.addEventListener('click', async e => {
             const b = e.target.closest('[data-page]');
             if (!b || b.closest('.crm-nav')) return;
             const page = b.dataset.page;
             if (!page) return;
-            if (page.startsWith('admin-')) await window.switchMode('admin', page);
-            else {
+            if (page.startsWith('admin-')) {
+                await window.switchMode('admin', page);
+                if (b.hasAttribute('data-filter-unpaid')) {
+                    const statusSel = document.getElementById('orderStatusFilter');
+                    if (statusSel) {
+                        statusSel.value = 'shipped_unpaid';
+                        renderOrdersTable();
+                    }
+                }
+            } else {
                 await window.switchMode('buyer', page);
                 if (b.hasAttribute('data-scroll-cart')) {
                     setTimeout(() => document.querySelector('#buyerView .cart-panel')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 80);
@@ -2299,7 +2318,6 @@
             }
         });
 
-        ['searchInput', 'categoryFilter', 'stockFilter', 'priceSort'].forEach(id => {
             const el = document.getElementById(id);
             if (!el) return;
             el.addEventListener(id === 'searchInput' ? 'input' : 'change', () => renderCatalog(true));
