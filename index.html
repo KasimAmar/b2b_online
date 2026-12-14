@@ -1812,7 +1812,9 @@
             '<button type="button" data-page="buyer-reserves" data-buyer-only><span class="nav-ico">◷</span>Активные резервы</button>' +
             '<button type="button" data-page="buyer-profile" data-buyer-only><span class="nav-ico">♙</span>Профиль и реквизиты</button>' +
             '<button type="button" data-page="admin-home" data-admin-only><span class="nav-ico">▣</span>Обзор</button>' +
+            '<button type="button" data-page="admin-catalog" data-admin-only><span class="nav-ico">▦</span>Каталог</button>' +
             '<button type="button" data-page="admin-clients" data-admin-only><span class="nav-ico">♙</span>Клиенты</button>' +
+
             '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
             '<button type="button" data-page="admin-journal" data-admin-only><span class="nav-ico">▧</span>Заказы и резервы</button>' +
             '<button type="button" data-page="admin-reserves" data-admin-only><span class="nav-ico">◷</span>Активные резервы</button>' +
@@ -1909,7 +1911,46 @@
         const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
         bProfile.insertAdjacentHTML('beforeend', '<div class="card"><h3>Карточка покупателя</h3><div id="buyerProfileContent"></div></div>');
 
+                const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
+        bProfile.insertAdjacentHTML('beforeend', '<div class="card"><h3>Карточка покупателя</h3><div id="buyerProfileContent"></div></div>');
+
         const aHome = makePage(adminPages, 'admin-home', 'Обзор', 'Краткая информация о работе поставщика');
+        
+        const aCatalog = makePage(adminPages, 'admin-catalog', 'Каталог товаров', 'Просмотр витрины, свободных остатков и базовых цен без НДС');
+        aCatalog.insertAdjacentHTML('beforeend',
+            '<div class="card">' +
+                '<div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">' +
+                    '<input type="text" id="adminCatSearch" placeholder="Поиск по артикулу или названию..." oninput="renderAdminCatalogView()" style="flex: 2; min-width: 200px;">' +
+                    '<select id="adminCatCategory" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 160px;"><option value="">Все категории</option></select>' +
+                    '<select id="adminCatStock" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 150px;">' +
+                        '<option value="all">Все товары</option>' +
+                        '<option value="in_stock">В наличии (&gt; 0)</option>' +
+                        '<option value="low">Мало (1–10)</option>' +
+                        '<option value="out">Под заказ (0)</option>' +
+                    '</select>' +
+                    '<select id="adminCatSort" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 150px;">' +
+                        '<option value="default">Сортировка цены</option>' +
+                        '<option value="asc">Сначала дешевле ↑</option>' +
+                        '<option value="desc">Сначала дороже ↓</option>' +
+                    '</select>' +
+                '</div>' +
+                '<div style="overflow-x: auto;">' +
+                    '<table><thead><tr>' +
+                        '<th>Артикул</th>' +
+                        '<th>Наименование</th>' +
+                        '<th style="text-align: center;">Свободный остаток</th>' +
+                        '<th style="text-align: right;">Базовая цена EUR (с НДС)</th>' +
+                        '<th style="text-align: right;">Базовая цена BYN (без НДС)</th>' +
+                    '</tr></thead><tbody id="adminCatalogTableBody"></tbody></table>' +
+                '</div>' +
+            '</div>'
+        );
+        // 👆 КОНЕЦ ВСТАВКИ
+
+        const aClients = makePage(adminPages, 'admin-clients', 'Клиенты', 'Управление организациями, скидками и условиями');
+        const aPrice = makePage(adminPages, 'admin-price', 'Прайс-лист', 'Загрузка, редактирование товаров и остатков');
+
+        
         const aClients = makePage(adminPages, 'admin-clients', 'Клиенты', 'Управление организациями, скидками и условиями');
         const aPrice = makePage(adminPages, 'admin-price', 'Прайс-лист', 'Загрузка, редактирование товаров и остатков');
         const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
@@ -2118,7 +2159,7 @@
             }
         }
         
-               function navigate(page) {
+                 function navigate(page) {
             const isAdmin = page.startsWith('admin-');
             const targetDomPage = page === 'admin-reserves' ? 'admin-journal' : page;
             const host = isAdmin ? adminPages : buyerPages;
@@ -2130,6 +2171,7 @@
             if (page === 'buyer-orders') renderBuyerOrders();
             if (page === 'buyer-reserves') renderBuyerReserves();
             if (page === 'buyer-profile') renderBuyerProfile();
+            if (page === 'admin-catalog') renderAdminCatalogView();
             if (page === 'admin-clients') renderClientsTable();
             if (page === 'admin-journal' || page === 'admin-reserves') {
                 const statusSel = document.getElementById('orderStatusFilter');
@@ -2137,6 +2179,7 @@
                 renderOrdersTable();
             }
         }
+
 
 
         function setMode(mode, targetPage = null) {
@@ -2195,6 +2238,73 @@
         if (dash && login && !login.classList.contains('hidden')) dash.style.display = 'none';
         applySettingsToUI();
     })();
+            setMode('buyer', 'buyer-home');
+        if (dash && login && !login.classList.contains('hidden')) dash.style.display = 'none';
+        applySettingsToUI();
+    })();
+
+    // 👇 ВСТАВЛЯТЬ СЮДА (сразу после })(); и перед </script>)
+    function renderAdminCatalogView() {
+        const tbody = document.getElementById('adminCatalogTableBody');
+        const catSelect = document.getElementById('adminCatCategory');
+        if (!tbody) return;
+
+        if (catSelect) {
+            const prevCat = catSelect.value;
+            const cats = [...new Set((products || []).map(p => String(p.category || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+            catSelect.innerHTML = '<option value="">Все категории</option>' + cats.map(c => `<option value="${c.replace(/"/g, '&quot;')}">${c}</option>`).join('');
+            if (cats.includes(prevCat)) catSelect.value = prevCat;
+        }
+
+        const search = (document.getElementById('adminCatSearch')?.value || '').trim().toLowerCase();
+        const cat = (catSelect?.value || '').trim();
+        const stockMode = document.getElementById('adminCatStock')?.value || 'all';
+        const sortMode = document.getElementById('adminCatSort')?.value || 'default';
+
+        let filtered = (products || []).filter(p => {
+            const sku = String(p.sku || '').toLowerCase(), name = String(p.name || '').toLowerCase();
+            const matchText = !search || sku.includes(search) || name.includes(search);
+            const matchCat = !cat || String(p.category || '').trim() === cat;
+            const avail = Number(getAvailableStock(p.sku)) || 0;
+            let matchStock = true;
+            if (stockMode === 'in_stock') matchStock = avail > 0;
+            else if (stockMode === 'low') matchStock = avail > 0 && avail <= 10;
+            else if (stockMode === 'out') matchStock = avail === 0;
+            return matchText && matchCat && matchStock;
+        });
+
+        if (sortMode === 'asc') filtered.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
+        else if (sortMode === 'desc') filtered.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(p => {
+            const baseEur = parseFloat(p.price) || 0;
+            const baseByn = getBasePriceBynNoVat(baseEur).toFixed(2);
+            const totalStock = Number(p.stock) || 0;
+            const avail = Number(getAvailableStock(p.sku)) || 0;
+            const reserved = Math.max(0, totalStock - avail);
+            const u = p.unit || 'шт.';
+
+            let stockBadge = `<span class="badge badge-green">${avail} ${u}</span>`;
+            if (avail === 0) stockBadge = `<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>`;
+            else if (avail <= 10) stockBadge = `<span class="badge badge-yellow">Мало (${avail} ${u})</span>`;
+
+            const reserveNote = reserved > 0 ? `<div style="font-size:11px; color:#92400e; margin-top:3px;">Всего: ${totalStock} (в резерве: ${reserved})</div>` : '';
+
+            return `<tr>
+                <td><strong>${p.sku}</strong></td>
+                <td>${p.name}<br><small style="color:var(--text-muted)">${p.category || ''}</small></td>
+                <td style="text-align: center;">${stockBadge}${reserveNote}</td>
+                <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
+                <td class="price-cell" style="text-align: right; font-weight: 700; color: var(--primary);">${baseByn}${BYN_ICON}</td>
+            </tr>`;
+        }).join('');
+    }
+ 
 </script>
 </body>
 </html>
