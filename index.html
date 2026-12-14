@@ -1926,11 +1926,42 @@
         const resetBlock = [...adminRoot.children].find(el => !el.classList.contains('crm-pages') && !el.classList.contains('card'));
         if (resetBlock) aCompany.appendChild(resetBlock);
 
-        aHome.insertAdjacentHTML('beforeend', '<div class="crm-admin-overview">' +
-            '<button type="button" data-page="admin-clients"><span>♙</span><strong>Клиенты</strong><small>Управление базой покупателей</small></button>' +
-            '<button type="button" data-page="admin-price"><span>▤</span><strong>Прайс-лист</strong><small>Товары, цены и остатки</small></button>' +
-            '<button type="button" data-page="admin-journal"><span>▧</span><strong>Заказы и резервы</strong><small>Статусы, оплаты и бронирования</small></button>' +
-            '<button type="button" data-page="admin-company"><span>⚙</span><strong>Настройки компании</strong><small>Реквизиты и оформление</small></button></div>');
+               aHome.querySelector('.crm-page-heading').style.display = 'none';
+        aHome.insertAdjacentHTML('beforeend',
+            '<div class="crm-dashboard-banner">' +
+                '<div class="crm-banner-avatar">🏢</div>' +
+                '<div><h1 id="crmAdminWelcome">Панель управления поставщика</h1><p>Оперативная сводка по заказам, резервам и каталогу</p></div>' +
+                '<div class="crm-banner-chip" id="crmAdminRateChip">Курс расчета: —</div>' +
+            '</div>' +
+            '<div class="crm-home-grid">' +
+                '<div class="crm-home-col">' +
+                    '<div class="crm-home-stats-2x2">' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-journal"><div class="crm-stat-icon">▣</div><div><strong id="crmAdminPaidStat">0</strong><span>Оплаченные заказы</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-journal"><div class="crm-stat-icon">◷</div><div><strong id="crmAdminReserveStat">0</strong><span>Активные резервы</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-clients"><div class="crm-stat-icon">♙</div><div><strong id="crmAdminClientsStat">0</strong><span>Оптовых клиентов</span></div></div>' +
+                    '</div>' +
+                    '<div class="crm-reserve-box">' +
+                        '<div class="crm-reserve-head"><h3>⚡ Быстрый доступ к разделам</h3></div>' +
+                        '<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">' +
+                            '<button type="button" class="btn btn-outline" style="justify-content:center;" data-page="admin-price">📊 Управление прайсом</button>' +
+                            '<button type="button" class="btn btn-outline" style="justify-content:center;" data-page="admin-clients">♙ База клиентов</button>' +
+                            '<button type="button" class="btn btn-outline" style="justify-content:center;" data-page="admin-journal">▧ Журнал заказов</button>' +
+                            '<button type="button" class="btn btn-outline" style="justify-content:center;" data-page="admin-company">⚙ Настройки компании</button>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="crm-home-col">' +
+                    '<div class="card" style="margin-bottom:0;">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
+                            '<h3 style="margin:0;">▧ Последние заказы клиентов</h3>' +
+                            '<button type="button" class="crm-link-btn" data-page="admin-journal">Весь журнал →</button>' +
+                        '</div>' +
+                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
 
         const login = document.getElementById('loginBox');
         const modeBuyer = document.getElementById('crmSwitchBuyer');
@@ -2002,6 +2033,50 @@
                     }).join('');
                 }
             }
+            const adminWelcome = document.getElementById('crmAdminWelcome');
+            if (adminWelcome) adminWelcome.textContent = supplierName;
+            const adminRateChip = document.getElementById('crmAdminRateChip');
+            if (adminRateChip) {
+                const effRate = ((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
+                adminRateChip.textContent = `Курс расчета: ${effRate} BYN/EUR`;
+            }
+
+            const paidOrders = orders.filter(o => o.status === 'paid');
+            const activeAllReserves = orders.filter(o => o.status === 'reserved' && o.expiresAt > now);
+            const apStat = document.getElementById('crmAdminPaidStat');
+            if (apStat) apStat.textContent = String(paidOrders.length);
+            const arStat = document.getElementById('crmAdminReserveStat');
+            if (arStat) arStat.textContent = String(activeAllReserves.length);
+            const aprStat = document.getElementById('crmAdminProductsStat');
+            if (aprStat) aprStat.textContent = String(products.length);
+            const acStat = document.getElementById('crmAdminClientsStat');
+            if (acStat) acStat.textContent = String(clients.length);
+
+            const adminRecentBody = document.getElementById('crmAdminRecentOrdersBody');
+            if (adminRecentBody) {
+                const recentAll = orders.filter(o => o.status !== 'deleted').slice(0, 5);
+                if (recentAll.length === 0) {
+                    adminRecentBody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:16px;">Заказов пока нет</td></tr>';
+                } else {
+                    adminRecentBody.innerHTML = recentAll.map(o => {
+                        let st = '';
+                        if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
+                        else if (o.status === 'cancelled') st = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
+                        else if (o.expiresAt <= now) st = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Истек</span>';
+                        else st = '<span class="badge badge-yellow">Резерв (' + Math.max(1, Math.round((o.expiresAt - now) / 3600000)) + ' ч.)</span>';
+                        const preBadge = o.hasPreorder ? ' <span title="Есть позиции под заказ" style="color:#1e40af;">⏳</span>' : '';
+
+                        return '<tr>' +
+                            '<td><a href="javascript:void(0)" onclick="viewOrderDetails(' + o.id + ')" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ' + o.invoiceNum + '</a>' + preBadge + '</td>' +
+                            '<td style="font-size:12px;">' + o.clientName + '</td>' +
+                            '<td style="font-size:12px;">' + o.items.length + ' поз.</td>' +
+                            '<td class="price-cell"><strong>' + o.totalWithVat.toFixed(2) + BYN_ICON + '</strong></td>' +
+                            '<td>' + st + '</td>' +
+                        '</tr>';
+                    }).join('');
+                }
+            }
+
 
             const promoBanner = document.getElementById('crmPromoBanner');
             if (promoBanner) {
@@ -2040,6 +2115,7 @@
                 }
             }
         }
+        
         function navigate(page) {
             const isAdmin = page.startsWith('admin-');
             const host = isAdmin ? adminPages : buyerPages;
