@@ -469,12 +469,14 @@
                 </select>
                     <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
                     <option value="all">Все заказы</option>
+                    <option value="reserved">Активный резерв</option>
                     <option value="preorder">Под заказ</option>
                     <option value="paid">Оплачен</option>
                     <option value="expired">Резерв истек</option>
                     <option value="cancelled">Отменен</option>
                     <option value="deleted">Аннулирован</option>
                 </select>
+
 
                 <select id="orderSort" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
                     <option value="newest">Сначала новые ↓</option>
@@ -2178,7 +2180,7 @@
             }
         }
         
-                 function navigate(page) {
+                    function navigate(page) {
             const isAdmin = page.startsWith('admin-');
             const targetDomPage = page === 'admin-reserves' ? 'admin-journal' : page;
             const host = isAdmin ? adminPages : buyerPages;
@@ -2193,11 +2195,20 @@
             if (page === 'admin-catalog') renderAdminCatalogView();
             if (page === 'admin-clients') renderClientsTable();
             if (page === 'admin-journal' || page === 'admin-reserves') {
+                const isReservesTab = (page === 'admin-reserves');
                 const statusSel = document.getElementById('orderStatusFilter');
-                if (statusSel) statusSel.value = (page === 'admin-reserves') ? 'reserved' : 'all';
+                if (statusSel) {
+                    statusSel.value = isReservesTab ? 'reserved' : 'all';
+                    statusSel.style.display = isReservesTab ? 'none' : '';
+                }
+                const pageH1 = aJournal.querySelector('.crm-page-heading h1');
+                const cardH3 = aJournal.querySelector('.card h3');
+                if (pageH1) pageH1.textContent = isReservesTab ? 'Активные резервы' : 'Заказы';
+                if (cardH3) cardH3.textContent = isReservesTab ? 'Действующие резервы клиентов' : 'Журнал заказов';
                 renderOrdersTable();
             }
         }
+
 
 
 
