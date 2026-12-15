@@ -3996,13 +3996,12 @@ async function restoreSupplyToTransit(supplyId) {
                         `<span class="badge badge-green">Скидка: ${c.discount}%</span>` +
                         `<span class="badge badge-yellow">Отсрочка: ${c.delayDays} дн.</span>` +
                     '</div>' +
-                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                                            '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn" onclick="openAdminPaymentModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" onclick="editClient(${idx})">Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
-                        `<button type="button" class="btn btn-outline" style="color:var(--danger); border-color:#fecaca;" onclick="deleteClient(${idx})">🗑️ Удалить</button>` +
                     '</div>' +
                 '</div>' +
             '</div>' +
@@ -5345,8 +5344,8 @@ async function restoreSupplyToTransit(supplyId) {
                         `<button type="button" class="btn btn-outline" onclick="editSupplier(${idx})">Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportSupplierReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundSupplierBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
-                        `<button type="button" class="btn btn-outline" style="color:var(--danger); border-color:#fecaca;" onclick="deleteSupplier(${idx})">🗑️ Удалить</button>` +
                     '</div>' +
+
                 '</div>' +
             '</div>' +
             '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
