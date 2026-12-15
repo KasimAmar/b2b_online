@@ -1432,12 +1432,13 @@
         else if (sortMode === 'discount_desc') list.sort((a, b) => b.c.discount - a.c.discount);
         else if (sortMode === 'delay_desc') list.sort((a, b) => b.c.delayDays - a.c.delayDays);
                 if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Клиенты не найдены</td></tr>'; return; }
-        tbody.innerHTML = list.map(({ c, idx }) => {
+               tbody.innerHTML = list.map(({ c, idx }) => {
             const codeDisplay = c.codeHash ? `<span class="badge badge-green">🔒 Личный код (скрыт)</span>` : `<code>${c.code}</code>`;
-            const bal = +(Number(c.balance) || 0).toFixed(2);
-            const balanceHtml = bal > 0
-                ? `<span class="badge badge-green">${bal.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx})" title="Оформить возврат переплаты клиенту">Возврат</button>`
+            const bal = Math.max(0, getClientRealSaldo(c));
+            const balanceHtml = bal > 0.009
+                ? `<span class="badge badge-green">${bal.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx}, ${bal.toFixed(2)})" title="Оформить возврат предоплаты клиенту">Возврат</button>`
                 : `<span style="color: var(--text-muted); font-size: 12px;">0.00${BYN_ICON}</span>`;
+
             const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
             return `<tr><td><button type="button" class="crm-link-btn" onclick="openClientCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку операций и сверку">${c.name}</button></td><td>${codeDisplay}</td><td>${c.discount}%</td><td>${c.delayDays} дн.</td><td>${balanceHtml}</td>
 
@@ -3030,8 +3031,9 @@
                     ? `Не оплачено счетов: ${unpaidShipped.length} шт.`
                     : 'Все отгрузки оплачены';
             }
-            const clientsWithAdvance = (clients || []).filter(c => (Number(c.balance) || 0) > 0.009);
-            const totalAdvanceSum = clientsWithAdvance.reduce((sum, c) => sum + (Number(c.balance) || 0), 0);
+                        const clientsWithAdvance = (clients || []).filter(c => getClientRealSaldo(c) > 0.009);
+            const totalAdvanceSum = clientsWithAdvance.reduce((sum, c) => sum + getClientRealSaldo(c), 0);
+
             const adminAdvSumEl = document.getElementById('crmAdminAdvanceSum');
             const adminAdvCountEl = document.getElementById('crmAdminAdvanceCount');
             if (adminAdvSumEl) adminAdvSumEl.innerHTML = `${totalAdvanceSum.toFixed(2)}${BYN_ICON}`;
