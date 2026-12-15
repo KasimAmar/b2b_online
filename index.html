@@ -3681,10 +3681,11 @@ async function restoreSupplyToTransit(supplyId) {
             } else if (isFull) {
                 stateBadge = '<span class="badge badge-green">Оплач</span>';
                 noteText = 'Ожидает отгрузки';
-            } else if (isPurePreorderOrder(o)) {
-                stateBadge = '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Заказ</span>';
+                       } else if (isPurePreorderOrder(o)) {
+                stateBadge = '<span class="badge badge-yellow">Счет</span>';
                 noteText = isPartial ? `Аванс: ${paid.toFixed(2)} BYN` : `Срок: ${o.preorderTerm || settings.preorderTerm || '10–14 дн.'}`;
             } else if (o.expiresAt <= now) {
+
                 stateBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Истек</span>';
                 noteText = isPartial ? `Аванс: ${paid.toFixed(2)} BYN` : 'Срок резерва истёк';
             } else {
