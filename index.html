@@ -1820,12 +1820,18 @@
             }
 
 
-                       const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
+                                 const cIdx = clients.findIndex(c => String(c.name).trim() === String(o.clientName).trim());
+            const clientCell = cIdx >= 0
+                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left; color:var(--text); font-weight:600;" title="Открыть карточку клиента">${o.clientName}</button>`
+                : o.clientName;
+
+            const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>
                 <td>${getOrderKindBadge(o)}</td>
                 <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть документ">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 12px;">${o.date}</td>
-                <td>${o.clientName}</td>
+                <td>${clientCell}</td>
+
                 <td style="font-size: 12px; max-width: 260px;">${itemsSummary}${termsHint}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
                 <td>${statusHtml}</td>
@@ -4436,6 +4442,20 @@
         const clientName = link.textContent.trim();
         const idx = clients.findIndex(c => String(c.name).trim() === clientName);
         if (idx >= 0) {
+            openClientCard(idx);
+        }
+    });
+    document.getElementById('ordersTableBody')?.addEventListener('click', function(e) {
+        const btn = e.target.closest('button.crm-link-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const clientName = btn.textContent.trim();
+        const idx = clients.findIndex(c => String(c.name).trim() === clientName);
+        if (idx >= 0) {
+            document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
+                b.classList.toggle('active', b.dataset.page === 'admin-clients');
+            });
             openClientCard(idx);
         }
     });
