@@ -1825,13 +1825,13 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-               function getOrderKindBadge(o) {
+                  function getOrderKindBadge(o) {
         if (o.status === 'deleted') return '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
         if (o.status === 'cancelled') return '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отмен</span>';
         if (o.isShipped) return '<span class="badge" style="background:#dbeafe; color:#1e40af;">Накл</span>';
-        if (isPurePreorderOrder(o)) return '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Заказ</span>';
         return '<span class="badge badge-yellow">Счет</span>';
     }
+
 
     function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
