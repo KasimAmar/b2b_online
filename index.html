@@ -3110,7 +3110,7 @@
             if (!b || b.closest('.crm-nav')) return;
             const page = b.dataset.page;
             if (!page) return;
-                       if (page.startsWith('admin-')) {
+                                 if (page.startsWith('admin-')) {
                 await window.switchMode('admin', page);
                 const statusSel = document.getElementById('orderStatusFilter');
                 if (statusSel) {
@@ -3122,8 +3122,6 @@
                         renderOrdersTable();
                     }
                 }
-            }
-
             } else {
                 await window.switchMode('buyer', page);
                 if (b.hasAttribute('data-scroll-cart')) {
