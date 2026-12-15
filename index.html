@@ -3546,32 +3546,38 @@
                 ? `<span style="color:var(--danger);">Долг клиента: ${Math.abs(saldo).toFixed(2)}${BYN_ICON}</span>`
                 : `<span style="color:var(--text-muted);">0.00${BYN_ICON} (расчёты закрыты)</span>`);
 
+               const reqParts = [
+            c.unp ? `УНП ${c.unp}` : '',
+            c.bankAccount ? `Р/с ${c.bankAccount}` : '',
+            c.legalAddress || c.requisites || '',
+            c.phone ? `Тел: ${c.phone}` : ''
+        ].filter(Boolean);
+        const reqSubtitle = reqParts.length > 0 ? reqParts.join(' • ') : 'Реквизиты организации не заполнены';
+
         container.innerHTML =
-            '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
-                '<div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:14px;">' +
-                    '<div>' +
-                            '<div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">' +
-                            '<button type="button" class="btn btn-outline" style="padding:5px 11px; font-size:12px;" data-page="admin-clients">← К списку</button>' +
-                            `<h2 style="margin:0; font-size:20px;">${c.name}</h2>` +
-                            `<span class="badge badge-green">Скидка: ${c.discount}%</span>` +
-                            `<span class="badge badge-yellow">Отсрочка: ${c.delayDays} дн.</span>` +
-                        '</div>' +
-                        '<div style="font-size:12px; color:var(--text-muted);">' +
-                            `${c.unp ? `УНП: <strong>${c.unp}</strong> • ` : ''}` +
-                            `${c.phone ? `Тел: ${c.phone} • ` : ''}` +
-                            `${c.legalAddress || c.requisites || 'Реквизиты не заполнены'}` +
-                        '</div>' +
+            '<div class="crm-page-heading">' +
+                '<div>' +
+                    `<h1>${c.name}</h1>` +
+                    `<p>${reqSubtitle}</p>` +
+                '</div>' +
+            '</div>' +
+            '<div class="card" style="padding:14px 20px; margin-bottom:14px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
+                    '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" data-page="admin-clients">← К списку</button>' +
+                        `<span class="badge badge-green">Скидка: ${c.discount}%</span>` +
+                        `<span class="badge badge-yellow">Отсрочка: ${c.delayDays} дн.</span>` +
                     '</div>' +
-                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn" onclick="openAdminPaymentModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" data-page="admin-clients" onclick="editClient(${idx})">⚙ Карточка / Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (Number(c.balance) > 0 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx})">Возврат аванса</button>` : '') +
                     '</div>' +
-
                 '</div>' +
             '</div>' +
+
             '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
                     '<h3 style="margin:0; font-size:15px;">1. Счета на резерве, под заказ и аннулированные</h3>' +
