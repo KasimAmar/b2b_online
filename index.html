@@ -1554,8 +1554,13 @@
             if (!code) { showNotice('Укажите код доступа для нового клиента!', 'Заполните поля', '⚠️'); return; }
             clients.push({ id: Date.now(), ...extraFields, code, codeHash: '' });
         }
-        localStorage.setItem('b2b_clients', JSON.stringify(clients)); renderClientsTable();
+               localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        renderClientsTable();
+        if (typeof renderClientCard === 'function' && window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined) {
+            renderClientCard();
+        }
         document.getElementById('editClientId').value = '';
+
         ['newClientName', 'newClientUnp', 'newClientBank', 'newClientLegalAddr', 'newClientPostalAddr', 'newClientPhone'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
         codeInput.value = ''; codeInput.placeholder = '1001'; codeInput.disabled = false; codeInput.style.backgroundColor = '';
         document.getElementById('saveClientBtn').textContent = 'Добавить';
@@ -3571,8 +3576,9 @@
                     '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn" onclick="openAdminPaymentModal(${idx})">💳 Внести платёж</button>` +
-                        `<button type="button" class="btn btn-outline" data-page="admin-clients" onclick="editClient(${idx})">⚙ Карточка / Реквизиты</button>` +
+                        `<button type="button" class="btn btn-outline" onclick="editClient(${idx})">⚙ Карточка / Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
+
                         (Number(c.balance) > 0 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx})">Возврат аванса</button>` : '') +
                     '</div>' +
                 '</div>' +
