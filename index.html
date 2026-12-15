@@ -59,9 +59,23 @@
         .btn:disabled { background: #9ca3af; cursor: not-allowed; }
         .btn-outline { background: white; color: #1764d5; border: 1px solid #cbd9ee; }
         .btn-outline:hover { background: var(--primary); color: #ffffff !important; border-color: var(--primary); }
-        .btn-danger { background: var(--danger); }
+               .btn-danger { background: var(--danger); }
         .btn-success { background: var(--success); }
+        td .btn {
+            height: 26px !important;
+            line-height: 1 !important;
+            padding: 0 10px !important;
+            font-size: 12px !important;
+            border-radius: 7px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            gap: 4px;
+            white-space: nowrap;
+            box-sizing: border-box !important;
+        }
         table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+
         th, td { text-align: left; padding: 12px 13px; border-bottom: 1px solid #edf0f5; }
         th { background: #f3f6fb; font-weight: 700; color: #65728a; border-bottom: 1px solid #e5eaf2; white-space: nowrap; }
         tbody tr:hover { background: #f8faff; }
