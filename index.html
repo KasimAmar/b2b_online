@@ -2613,8 +2613,9 @@
             '<button type="button" data-page="admin-clients" data-admin-only><span class="nav-ico">♙</span>Клиенты</button>' +
             '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
             '<button type="button" data-page="admin-journal" data-admin-only><span class="nav-ico">▧</span>Заказы</button>' +
+            '<button type="button" data-page="admin-payments" data-admin-only><span class="nav-ico">💳</span>Платежи</button>' +
+            '<button type="button" data-page="admin-supplies" data-admin-only><span class="nav-ico">🚚</span>Поставки</button>' +
             '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Компания и настройки</button></nav>' +
-
 
             '<div class="crm-sidebar-spacer"></div>' +
             '<div class="crm-side-switch"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>' +
@@ -2755,8 +2756,58 @@
         aClientCard.insertAdjacentHTML('beforeend', '<div id="adminClientCardContainer"></div>');
         const aPrice = makePage(adminPages, 'admin-price', 'Прайс-лист', 'Загрузка, редактирование товаров и остатков');
 
-        const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
+                const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
+        const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
+        aPayments.insertAdjacentHTML('beforeend',
+            '<div class="card">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
+                    '<h3 style="margin:0;">Журнал платежей</h3>' +
+                    '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
+                '</div>' +
+                '<div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">' +
+                    '<input type="text" id="paymentSearchInput" placeholder="Поиск по № счёта, п/п, клиенту или примечанию..." oninput="renderPaymentsTable()" style="flex:2; min-width:220px;">' +
+                    '<select id="paymentClientFilter" onchange="renderPaymentsTable()" style="flex:1; min-width:180px;"><option value="">Все покупатели</option></select>' +
+                    '<select id="paymentTypeFilter" onchange="renderPaymentsTable()" style="flex:1; min-width:170px;">' +
+                        '<option value="all">Все операции</option>' +
+                        '<option value="income">Приход (оплаты и авансы)</option>' +
+                        '<option value="order_pay">Оплата по счёту</option>' +
+                        '<option value="direct">Прямой аванс</option>' +
+                        '<option value="offset">Зачёт переплаты</option>' +
+                        '<option value="refund">Возвраты клиентам</option>' +
+                    '</select>' +
+                    '<select id="paymentSort" onchange="renderPaymentsTable()" style="flex:1; min-width:160px;">' +
+                        '<option value="newest">Сначала новые ↓</option>' +
+                        '<option value="oldest">Сначала старые ↑</option>' +
+                        '<option value="sum_desc">Сумма: больше ↓</option>' +
+                        '<option value="sum_asc">Сумма: меньше ↑</option>' +
+                    '</select>' +
+                '</div>' +
+                '<div style="overflow-x:auto;">' +
+                    '<table>' +
+                        '<thead><tr>' +
+                            '<th style="width:75px;">Вид</th>' +
+                            '<th>Дата</th>' +
+                            '<th>Покупатель</th>' +
+                            '<th>Счёт / Основание</th>' +
+                            '<th>Док. / п/п</th>' +
+                            '<th style="text-align:right;">Сумма (BYN)</th>' +
+                            '<th>Примечание</th>' +
+                        '</tr></thead>' +
+                        '<tbody id="paymentsTableBody"></tbody>' +
+                    '</table>' +
+                '</div>' +
+            '</div>'
+        );
+        const aSupplies = makePage(adminPages, 'admin-supplies', 'Поставки', 'Приход товара на склад и взаиморасчёты с поставщиками');
+        aSupplies.insertAdjacentHTML('beforeend',
+            '<div class="card" style="text-align:center; padding:40px 20px; color:var(--text-muted);">' +
+                '<div style="font-size:36px; margin-bottom:10px;">🚚</div>' +
+                '<h3 style="margin-bottom:6px;">Раздел «Поставки» готов к настройке</h3>' +
+                '<p style="font-size:13px; max-width:460px; margin:0 auto;">Здесь будет учёт поступления товаров на склад, приходных накладных и себестоимости.</p>' +
+            '</div>'
+        );
         const aCompany = makePage(adminPages, 'admin-company', 'Компания и настройки', 'Реквизиты, брендирование и параметры системы');
+
         const directBuyerCards = [...catalogRoot.querySelectorAll(':scope > .card')];
         if (dash) bHome.appendChild(dash);
         if (directBuyerCards[0]) directBuyerCards[0].style.display = 'none';
@@ -3063,6 +3114,8 @@
             if (page === 'admin-catalog') renderAdminCatalogView();
             if (page === 'admin-clients') { window.activeClientCardIdx = null; renderClientsTable(); }
             if (page === 'admin-client-card' && typeof renderClientCard === 'function') renderClientCard();
+            if (page === 'admin-payments' && typeof renderPaymentsTable === 'function') renderPaymentsTable();
+
 
             if (page === 'admin-journal' || page === 'admin-reserves') {
                 const isReservesTab = (page === 'admin-reserves');
@@ -3933,13 +3986,15 @@
             localStorage.setItem('b2b_clients', JSON.stringify(clients));
         }
 
-        closeEditPaymentModal();
+               closeEditPaymentModal();
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderClientCard();
         showNotice('Изменения по платёжному документу сохранены!', 'Платёж обновлён', '✅');
     }
+
 
     async function deleteEditedPayment() {
         if (!editingPaymentCtx) return;
@@ -3971,12 +4026,188 @@
             }
         }
 
-        closeEditPaymentModal();
+               closeEditPaymentModal();
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderClientCard();
         showNotice('Платёж удалён, расчёты обновлены.', 'Удалено', '🗑️');
+    }
+
+    function renderPaymentsTable() {
+        const tbody = document.getElementById('paymentsTableBody');
+        const clientSel = document.getElementById('paymentClientFilter');
+        if (!tbody) return;
+
+        if (clientSel) {
+            const prevVal = clientSel.value;
+            const names = [...new Set([...(clients || []).map(c => String(c.name || '').trim()), ...(orders || []).map(o => String(o.clientName || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
+            clientSel.innerHTML = '<option value="">Все покупатели</option>' + names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+            if (names.includes(prevVal)) clientSel.value = prevVal;
+        }
+
+        const list = [];
+        let totalIncome = 0;
+        let totalRefund = 0;
+
+        (orders || []).forEach(o => {
+            if (Array.isArray(o.payments) && o.payments.length > 0) {
+                o.payments.forEach((p, pIdx) => {
+                    const amt = +(Number(p.amount) || 0).toFixed(2);
+                    if (amt <= 0) return;
+                    const isOffset = String(p.date || '').includes('зачёт аванса');
+                    if (!isOffset) totalIncome = +(totalIncome + amt).toFixed(2);
+                    list.push({
+                        sortId: o.id + pIdx * 0.01,
+                        kind: isOffset ? 'offset' : 'order_pay',
+                        badge: isOffset ? '<span class="badge" style="background:#fef3c7; color:#92400e;">Зачёт</span>' : '<span class="badge badge-green">Плат</span>',
+                        date: p.date || o.date,
+                        clientName: o.clientName,
+                        invoiceNum: o.invoiceNum,
+                        orderId: o.id,
+                        paymentIdx: pIdx,
+                        docNum: p.docNum || 'п/п',
+                        amount: amt,
+                        isNegative: false,
+                        isOffset: isOffset,
+                        note: isOffset ? 'Зачёт переплаты в счёт' : (o.status === 'deleted' ? 'Оплата по аннулированному счёту (в аванс)' : (p.note || 'Оплата по счёту'))
+                    });
+                });
+            } else if (o.status === 'paid') {
+                const amt = +(Number(o.totalWithVat) || 0).toFixed(2);
+                totalIncome = +(totalIncome + amt).toFixed(2);
+                list.push({
+                    sortId: o.id,
+                    kind: 'order_pay',
+                    badge: '<span class="badge badge-green">Плат</span>',
+                    date: o.date,
+                    clientName: o.clientName,
+                    invoiceNum: o.invoiceNum,
+                    orderId: o.id,
+                    paymentIdx: -1,
+                    docNum: 'п/п',
+                    amount: amt,
+                    isNegative: false,
+                    isOffset: false,
+                    note: 'Оплата по счёту'
+                });
+            }
+        });
+
+        (clients || []).forEach((c, cIdx) => {
+            if (Array.isArray(c.directPayments)) {
+                c.directPayments.forEach((dp, dpIdx) => {
+                    const amt = +(Number(dp.amount) || 0).toFixed(2);
+                    if (amt <= 0) return;
+                    totalIncome = +(totalIncome + amt).toFixed(2);
+                    list.push({
+                        sortId: (Number(c.id) || Date.now()) + dpIdx * 0.01,
+                        kind: 'direct',
+                        badge: '<span class="badge" style="background:#d1fae5; color:#065f46;">Аванс</span>',
+                        date: dp.date || '',
+                        clientName: c.name,
+                        invoiceNum: null,
+                        clientIdx: cIdx,
+                        directIdx: dpIdx,
+                        docNum: dp.docNum || 'п/п',
+                        amount: amt,
+                        isNegative: false,
+                        isOffset: false,
+                        note: dp.note || 'Аванс по договору'
+                    });
+                });
+            }
+            if (Array.isArray(c.refundHistory)) {
+                c.refundHistory.forEach((r, rIdx) => {
+                    const amt = +(Number(r.amount) || 0).toFixed(2);
+                    if (amt <= 0) return;
+                    totalRefund = +(totalRefund + amt).toFixed(2);
+                    list.push({
+                        sortId: (Number(c.id) || Date.now()) + 100 + rIdx * 0.01,
+                        kind: 'refund',
+                        badge: '<span class="badge" style="background:#fee2e2; color:#991b1b;">Возвр</span>',
+                        date: r.date || '',
+                        clientName: c.name,
+                        invoiceNum: null,
+                        docNum: 'Возвр.',
+                        amount: amt,
+                        isNegative: true,
+                        isOffset: false,
+                        note: r.note || 'Возврат переплаты на счёт'
+                    });
+                });
+            }
+        });
+
+        const summaryBar = document.getElementById('paymentsSummaryBar');
+        if (summaryBar) {
+            const net = +(totalIncome - totalRefund).toFixed(2);
+            summaryBar.innerHTML =
+                `<span>Поступило: <strong style="color:var(--success);">+${totalIncome.toFixed(2)}${BYN_ICON}</strong></span>` +
+                `<span>Возвраты: <strong style="color:var(--danger);">-${totalRefund.toFixed(2)}${BYN_ICON}</strong></span>` +
+                `<span>Чистый приход: <strong style="color:var(--primary);">${net.toFixed(2)}${BYN_ICON}</strong></span>`;
+        }
+
+        const search = (document.getElementById('paymentSearchInput')?.value || '').trim().toLowerCase();
+        const clientFilter = (clientSel?.value || '').trim();
+        const typeFilter = document.getElementById('paymentTypeFilter')?.value || 'all';
+        const sortMode = document.getElementById('paymentSort')?.value || 'newest';
+
+        let filtered = list.filter(item => {
+            const matchText = !search ||
+                String(item.clientName || '').toLowerCase().includes(search) ||
+                String(item.invoiceNum || '').includes(search) ||
+                String(item.docNum || '').toLowerCase().includes(search) ||
+                String(item.note || '').toLowerCase().includes(search);
+            const matchClient = !clientFilter || String(item.clientName || '').trim() === clientFilter;
+            let matchType = true;
+            if (typeFilter === 'income') matchType = !item.isNegative && !item.isOffset;
+            else if (typeFilter === 'order_pay') matchType = item.kind === 'order_pay';
+            else if (typeFilter === 'direct') matchType = item.kind === 'direct';
+            else if (typeFilter === 'offset') matchType = item.kind === 'offset';
+            else if (typeFilter === 'refund') matchType = item.kind === 'refund';
+            return matchText && matchClient && matchType;
+        });
+
+        if (sortMode === 'oldest') filtered.sort((a, b) => a.sortId - b.sortId);
+        else if (sortMode === 'sum_desc') filtered.sort((a, b) => b.amount - a.amount);
+        else if (sortMode === 'sum_asc') filtered.sort((a, b) => a.amount - b.amount);
+        else filtered.sort((a, b) => b.sortId - a.sortId);
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">Платежи не найдены</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(item => {
+            const cIdx = clients.findIndex(c => String(c.name).trim() === String(item.clientName).trim());
+            const clientCell = cIdx >= 0
+                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left;">${item.clientName}</button>`
+                : item.clientName;
+
+            let baseCell = '—';
+            if (item.orderId) {
+                baseCell = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${item.orderId}, ${item.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">Счёт № ${item.invoiceNum}</a>`;
+            } else if (item.kind === 'direct' && item.directIdx !== undefined) {
+                baseCell = `<a href="javascript:void(0)" onclick="window.activeClientCardIdx=${item.clientIdx}; openEditDirectPaymentModal(${item.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать аванс">Аванс по договору</a>`;
+            } else if (item.kind === 'refund') {
+                baseCell = 'Возврат переплаты';
+            }
+
+            const sumColor = item.isNegative ? 'var(--danger)' : (item.isOffset ? '#92400e' : 'var(--success)');
+            const sumPrefix = item.isNegative ? '-' : (item.isOffset ? '' : '+');
+
+            return `<tr>
+                <td>${item.badge}</td>
+                <td style="font-size:12px; white-space:nowrap;">${item.date}</td>
+                <td>${clientCell}</td>
+                <td>${baseCell}</td>
+                <td style="font-size:12px;">${item.docNum}</td>
+                <td class="price-cell" style="text-align:right; color:${sumColor}; font-weight:700;">${sumPrefix}${item.amount.toFixed(2)}${BYN_ICON}</td>
+                <td style="font-size:12px; color:var(--text-muted);">${item.note}</td>
+            </tr>`;
+        }).join('');
     }
 
         document.getElementById('clientsTableBody')?.addEventListener('click', function(e) {
