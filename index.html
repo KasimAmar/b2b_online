@@ -3014,11 +3014,12 @@ async function restoreSupplyToTransit(supplyId) {
                         '<option value="desc">Сначала дороже ↓</option>' +
                     '</select>' +
                 '</div>' +
-                '<div style="overflow-x: auto;">' +
+                                '<div style="overflow-x: auto;">' +
                     '<table><thead><tr>' +
                         '<th>Артикул</th>' +
                         '<th>Наименование</th>' +
                         '<th style="text-align: center;">Свободный остаток</th>' +
+                        '<th style="text-align: center;">В пути</th>' +
                         '<th style="text-align: right;">Базовая цена EUR (с НДС)</th>' +
                         '<th style="text-align: right;">Базовая цена BYN (без НДС)</th>' +
                     '</tr></thead><tbody id="adminCatalogTableBody"></tbody></table>' +
@@ -3604,8 +3605,8 @@ async function restoreSupplyToTransit(supplyId) {
         if (sortMode === 'asc') filtered.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
         else if (sortMode === 'desc') filtered.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
 
-        if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
+                if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
             return;
         }
 
@@ -3617,6 +3618,17 @@ async function restoreSupplyToTransit(supplyId) {
             const reserved = Math.max(0, totalStock - avail);
             const u = p.unit || 'шт.';
 
+            const inTransitQty = (supplies || [])
+                .filter(s => s.status === 'in_transit')
+                .reduce((sum, s) => {
+                    const item = (s.items || []).find(it => String(it.sku).trim() === String(p.sku).trim());
+                    return sum + (item ? (Number(item.qty) || 0) : 0);
+                }, 0);
+
+            const inTransitHtml = inTransitQty > 0
+                ? `<span class="badge" style="background:#e0e7ff; color:#1e40af;">🚚 ${inTransitQty} ${u}</span>`
+                : `<span style="color:var(--text-muted);">—</span>`;
+
             let stockBadge = `<span class="badge badge-green">${avail} ${u}</span>`;
             if (avail === 0) stockBadge = `<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>`;
             else if (avail <= 10) stockBadge = `<span class="badge badge-yellow">Мало (${avail} ${u})</span>`;
@@ -3627,6 +3639,7 @@ async function restoreSupplyToTransit(supplyId) {
                 <td><strong>${p.sku}</strong></td>
                 <td>${p.name}<br><small style="color:var(--text-muted)">${p.category || ''}</small></td>
                 <td style="text-align: center;">${stockBadge}${reserveNote}</td>
+                <td style="text-align: center;">${inTransitHtml}</td>
                 <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
                 <td class="price-cell" style="text-align: right; font-weight: 700; color: var(--primary);">${baseByn}${BYN_ICON}</td>
             </tr>`;
