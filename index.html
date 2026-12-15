@@ -2098,11 +2098,13 @@
             titleEl.textContent = `${docType} № ${d.invoiceNum}`;
         }
 
-        let sumBynNoVat = 0, sumEurWithVat = 0, totalWeight = 0;
+        
+                       let sumBynNoVat = 0, sumEurWithVat = 0, totalWeight = 0;
         d.items.forEach(it => {
-            sumBynNoVat += it.priceByn * it.qty;
-            sumEurWithVat += it.baseEur * (1 - d.discount / 100) * it.qty;
-            totalWeight += (it.weight || 0) * it.qty;
+            const activeQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+            sumBynNoVat += it.priceByn * activeQty;
+            sumEurWithVat += it.baseEur * (1 - d.discount / 100) * activeQty;
+            totalWeight += (it.weight || 0) * activeQty;
         });
         sumBynNoVat = +sumBynNoVat.toFixed(2);
         const vatByn = +(sumBynNoVat * 0.20).toFixed(2);
@@ -2111,13 +2113,15 @@
 
         const isLocked = d.status === 'deleted';
         const disAttr = isLocked ? 'disabled' : '';
+        const reqDisAttr = (isLocked || d.isShipped) ? 'disabled' : '';
+        const naklDisAttr = (isLocked || !d.isShipped) ? 'disabled' : '';
 
         const statusPills =
-            `<span class="badge" style="${!d.isShipped && d.status !== 'deleted' ? 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;' : 'background:#f1f5f9; color:#94a3b8;'}">Счёт</span>` +
-            `<span class="badge" style="${d.isShipped && d.status !== 'deleted' ? 'background:#dbeafe; color:#1e40af; border:1px solid #3b82f6;' : 'background:#f1f5f9; color:#94a3b8;'}">Накладная</span>` +
-            `<span class="badge" style="${d.status === 'deleted' ? 'background:#fee2e2; color:#991b1b; border:1px solid #ef4444;' : 'background:#f1f5f9; color:#94a3b8;'}">Удалён</span>`;
+            `<span class="badge" style="${!d.isShipped && !isLocked ? 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;' : 'background:#f1f5f9; color:#94a3b8;'}">Счёт</span>` +
+            `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${d.isShipped || isLocked ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
+            `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
 
-                const origOrder = orders.find(o => o.id === d.orderId);
+        const origOrder = orders.find(o => o.id === d.orderId);
         const origWasDeducted = origOrder && (Boolean(origOrder.stockDeducted) || origOrder.status === 'paid' || Boolean(origOrder.isShipped));
         const origIsReserved = origOrder && origOrder.status === 'reserved' && !origOrder.isShipped && origOrder.expiresAt > Date.now();
 
@@ -2127,23 +2131,29 @@
                 const origIt = origOrder.items.find(x => String(x.sku).trim() === String(it.sku).trim());
                 if (origIt) lockedByThisOrder = origIt.stockQty !== undefined ? Number(origIt.stockQty) : Number(origIt.qty);
             }
-                       const baseAvail = (Number(getAvailableStock(it.sku)) || 0) + lockedByThisOrder;
-            const avail = Math.max(0, baseAvail - (Number(it.qty) || 0));
-            const rowSum = +(it.priceByn * it.qty).toFixed(2);
+            const activeQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+            const baseAvail = (Number(getAvailableStock(it.sku)) || 0) + lockedByThisOrder;
+            const avail = Math.max(0, baseAvail - activeQty);
+            const rowSum = +(it.priceByn * activeQty).toFixed(2);
             const rowVat = +(rowSum * 0.20).toFixed(2);
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
             const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
+            const reqInputStyle = d.isShipped
+                ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
+                : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#1769e8;';
+            const naklInputStyle = !d.isShipped
+                ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0;'
+                : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
             return `<tr>` +
-
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
                 `<td><strong>${it.sku}</strong></td>` +
                 `<td style="max-width:260px;">${it.name}</td>` +
                 `<td style="text-align:center;">${it.unit}</td>` +
-                `<td style="text-align:center; color:#2563eb; font-weight:600;">${it.reqQty}</td>` +
-                `<td style="text-align:center;"><input type="number" min="0" value="${it.qty}" ${disAttr} onchange="updateDraftItemQty(${i}, this.value)" style="width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700;"></td>` +
+                `<td style="text-align:center;"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" style="${reqInputStyle}"></td>` +
+                `<td style="text-align:center;"><input type="number" min="0" value="${d.isShipped ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center;"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
-                                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
@@ -2225,13 +2235,67 @@
     }
 
 
+       function updateDraftReqQty(idx, val) {
+        if (!editingOrderDraft || !editingOrderDraft.items[idx] || editingOrderDraft.isShipped) return;
+        syncDraftMetaFromInputs();
+        const q = Math.max(0, parseInt(val, 10) || 0);
+        editingOrderDraft.items[idx].reqQty = q;
+        editingOrderDraft.items[idx].qty = q;
+        renderAdminOrderEditor();
+    }
+
     function updateDraftItemQty(idx, val) {
-        if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
+        if (!editingOrderDraft || !editingOrderDraft.items[idx] || !editingOrderDraft.isShipped) return;
         syncDraftMetaFromInputs();
         const q = Math.max(0, parseInt(val, 10) || 0);
         editingOrderDraft.items[idx].qty = q;
         renderAdminOrderEditor();
     }
+
+    async function convertDraftToWaybill() {
+        if (!editingOrderDraft || editingOrderDraft.isShipped || editingOrderDraft.status === 'deleted') return;
+        syncDraftMetaFromInputs();
+        const order = orders.find(o => o.id === editingOrderDraft.orderId);
+        if (!order) return;
+
+        const isPaid = getOrderPaidInfo(order).isFull;
+        const msg = isPaid
+            ? `Провести расходную накладную по оплаченному счёту № ${order.invoiceNum}?`
+            : `Счёт № ${order.invoiceNum} ещё НЕ ОПЛАЧЕН! Провести расходную накладную со статусом «Отгружен (не оплачен)» и списать остатки со склада?`;
+
+        const ok = await showConfirm(msg, 'Проведение расходной накладной', '🚚', 'Провести накладную');
+        if (!ok) return;
+
+        editingOrderDraft.items.forEach(it => {
+            it.qty = Number(it.reqQty) || 0;
+        });
+        editingOrderDraft.isShipped = true;
+
+        saveAdminOrderChanges(true);
+        const deductedNow = deductOrderStockOnce(order);
+        order.isShipped = true;
+        order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+
+        renderOrdersTable();
+        renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderClientCard === 'function') renderClientCard();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        viewOrderDetails(order.id);
+        showNotice(`Расходная накладная по счёту № ${order.invoiceNum} проведена.${deductedNow ? ' Остатки списаны со склада.' : ''}`, 'Накладная проведена', '🚚');
+    }
+
+    async function deleteDraftOrderFromModal() {
+        if (!editingOrderDraft) return;
+        const orderId = editingOrderDraft.orderId;
+        await deleteOrderWithAdminPass(orderId);
+        const updated = orders.find(o => o.id === orderId);
+        if (updated && updated.status === 'deleted') {
+            viewOrderDetails(orderId);
+        }
+    }
+
 
     function updateDraftItemPrice(idx, val) {
         if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
@@ -2275,14 +2339,15 @@
         renderAdminOrderEditor();
     }
 
-    function saveAdminOrderChanges() {
+       function saveAdminOrderChanges(silent = false) {
         const d = editingOrderDraft;
         if (!d) return;
         syncDraftMetaFromInputs();
         const order = orders.find(o => o.id === d.orderId);
         if (!order) return;
 
-        const cleanItems = d.items.filter(it => Number(it.qty) > 0);
+        const cleanItems = d.items.filter(it => (d.isShipped ? Number(it.qty) : Number(it.reqQty)) > 0);
+
         if (cleanItems.length === 0) {
             showNotice('В документе должна остаться хотя бы одна позиция с количеством больше 0.', 'Пустой документ', '⚠️');
             return;
@@ -2334,13 +2399,15 @@
         if (wasDeducted) localStorage.setItem('b2b_products', JSON.stringify(products));
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
 
-                renderOrdersTable();
+        renderOrdersTable();
         renderAdminProducts();
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
-        viewOrderDetails(order.id);
-        showNotice(`Изменения по документу № ${order.invoiceNum} сохранены!`, 'Документ обновлён', '✅');
+        if (!silent) {
+            viewOrderDetails(order.id);
+            showNotice(`Изменения по документу № ${order.invoiceNum} сохранены!`, 'Документ обновлён', '✅');
+        }
     }
 
 
