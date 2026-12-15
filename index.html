@@ -1905,7 +1905,7 @@
     statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
         `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>${refHint}`;
     actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>` +
-        `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ В счёт</button>`;
+        `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
 }
 
 
@@ -3696,7 +3696,7 @@ async function restoreSupplyToTransit(supplyId) {
 
                         let rowBtns = '';
             if (o.status === 'deleted') {
-                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ В счёт</button>`;
+                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
             } else if (o.status !== 'cancelled') {
                 if (!isFull) {
                     rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${o.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
