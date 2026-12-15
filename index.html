@@ -2469,6 +2469,14 @@
         showNotice(`Расходная накладная по счёту № ${order.invoiceNum} проведена.${deductedNow ? ' Остатки списаны со склада.' : ''}`, 'Накладная проведена', '🚚');
     }
 
+        function updateDraftItemPrice(idx, val) {
+        if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
+        syncDraftMetaFromInputs();
+        const p = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
+        editingOrderDraft.items[idx].priceByn = +p.toFixed(2);
+        renderAdminOrderEditor();
+    }
+
     async function deleteDraftOrderFromModal() {
         if (!editingOrderDraft) return;
         const orderId = editingOrderDraft.orderId;
@@ -2479,26 +2487,8 @@
         }
     }
 
+    async function restoreDraftOrderFromModal() {
 
-    function updateDraftItemPrice(idx, val) {
-        if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
-        syncDraftMetaFromInputs();
-        const p = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
-        editingOrderDraft.items[idx].priceByn = +p.toFixed(2);
-        renderAdminOrderEditor();
-    }
-
-        async function deleteDraftOrderFromModal() {
-        if (!editingOrderDraft) return;
-        const orderId = editingOrderDraft.orderId;
-        await deleteOrderWithAdminPass(orderId);
-        const updated = orders.find(o => o.id === orderId);
-        if (updated && updated.status === 'deleted') {
-            viewOrderDetails(orderId);
-        }
-    }
-
-       async function restoreDraftOrderFromModal() {
         if (!editingOrderDraft || (editingOrderDraft.status !== 'deleted' && !editingOrderDraft.isShipped)) return;
         const orderId = editingOrderDraft.orderId;
         await restoreOrderToInvoice(orderId);
