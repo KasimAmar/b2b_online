@@ -4218,28 +4218,29 @@
         let totalRefund = 0;
 
                (orders || []).forEach(o => {
-            if (Array.isArray(o.payments) && o.payments.length > 0) {
+                       if (Array.isArray(o.payments) && o.payments.length > 0) {
                 o.payments.forEach((p, pIdx) => {
-                    const amt = +(Number(p.amount) || 0).toFixed(2);
-                    if (amt <= 0) return;
+                    const pSum = +(Number(p.amount) || 0).toFixed(2);
+                    if (pSum <= 0) return;
                     if (String(p.date || '').includes('зачёт')) return;
-                    totalIncome = +(totalIncome + amt).toFixed(2);
-                    list.push({
-                        sortId: o.id + pIdx * 0.01,
-                        kind: 'order_pay',
-                        badge: '<span class="badge badge-green">Плат</span>',
-                        date: p.date || o.date,
-                        clientName: o.clientName,
+                    totalPrihod = +(totalPrihod + pSum).toFixed(2);
+
+                    ops.push({
+                        sortId: o.id + 0.1 + pIdx * 0.01,
+                        type: 'Плат',
+                        badgeStyle: 'background:#d1fae5; color:#065f46;',
                         invoiceNum: o.invoiceNum,
                         orderId: o.id,
                         paymentIdx: pIdx,
                         docNum: p.docNum || 'п/п',
-                        amount: amt,
-                        isNegative: false,
-                        isOffset: false,
-                        note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту')
+                        date: p.date,
+                        prihod: pSum,
+                        rashod: 0,
+                        note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту'),
+                        canPay: false
                     });
                 });
+
 
             } else if (o.status === 'paid') {
                 const amt = +(Number(o.totalWithVat) || 0).toFixed(2);
