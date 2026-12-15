@@ -65,6 +65,18 @@
         th, td { text-align: left; padding: 12px 13px; border-bottom: 1px solid #edf0f5; }
         th { background: #f3f6fb; font-weight: 700; color: #65728a; border-bottom: 1px solid #e5eaf2; white-space: nowrap; }
         tbody tr:hover { background: #f8faff; }
+                table, th, td, tbody tr {
+            -webkit-user-select: text !important;
+            user-select: text !important;
+            cursor: text;
+        }
+        td a, td button, td input, td select {
+            cursor: pointer;
+        }
+        td input[type="text"], td input[type="number"] {
+            cursor: text;
+        }
+
         .qty-input { width: 88px !important; min-width: 88px !important; text-align: center !important; padding: 6px 8px !important; }
         .price-cell { white-space: nowrap; }
         .byn-sign { display: inline-block; width: 0.62em; height: 0.75em; vertical-align: -0.05em; margin-left: 3px; }
