@@ -3415,10 +3415,7 @@
                         note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту'),
                         canPay: false
                     });
-                });
-
-
-                });
+                  });
             } else if (o.status === 'paid') {
                 const pSum = +(Number(o.totalWithVat) || 0).toFixed(2);
                 totalPrihod = +(totalPrihod + pSum).toFixed(2);
