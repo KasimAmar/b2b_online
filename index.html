@@ -4402,11 +4402,12 @@
             let baseCell = '—';
             if (item.orderId) {
                 baseCell = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${item.orderId}, ${item.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">Счёт № ${item.invoiceNum}</a>`;
-            } else if (item.kind === 'direct' && item.directIdx !== undefined) {
+                        } else if (item.kind === 'direct' && item.directIdx !== undefined) {
                 baseCell = `<a href="javascript:void(0)" onclick="window.activeClientCardIdx=${item.clientIdx}; openEditDirectPaymentModal(${item.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предоплата по договору</a>`;
-            }
+            } else if (item.kind === 'refund') {
                 baseCell = 'Возврат переплаты';
             }
+
 
             const sumColor = item.isNegative ? 'var(--danger)' : (item.isOffset ? '#92400e' : 'var(--success)');
             const sumPrefix = item.isNegative ? '-' : (item.isOffset ? '' : '+');
