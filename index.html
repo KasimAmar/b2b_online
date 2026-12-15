@@ -4413,8 +4413,22 @@
 
         }).join('');
     }
+       document.getElementById('paymentsTableBody')?.addEventListener('click', function(e) {
+        const btn = e.target.closest('button.crm-link-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const clientName = btn.textContent.trim();
+        const idx = clients.findIndex(c => String(c.name).trim() === clientName);
+        if (idx >= 0) {
+            document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
+                b.classList.toggle('active', b.dataset.page === 'admin-clients');
+            });
+            openClientCard(idx);
+        }
+    });
 
-        document.getElementById('clientsTableBody')?.addEventListener('click', function(e) {
+    document.getElementById('clientsTableBody')?.addEventListener('click', function(e) {
         const link = e.target.closest('a, button.crm-link-btn');
         if (!link) return;
         e.preventDefault();
@@ -4425,6 +4439,7 @@
             openClientCard(idx);
         }
     });
+
 
 </script>
 </body>
