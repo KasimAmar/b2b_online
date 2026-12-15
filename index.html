@@ -1040,11 +1040,21 @@
         return +(eurNoVat * rate).toFixed(2);
     }
 
+        function calcClientPriceBynNoVat(basePriceEurWithVat, discountPercent, customRate = null) {
+        const eurWithVat = Number(basePriceEurWithVat) || 0;
+        const disc = Number(discountPercent) || 0;
+        const clientEurWithVat = +(eurWithVat * (1 - disc / 100)).toFixed(2);
+        const rate = customRate !== null
+            ? Number(customRate)
+            : (Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100);
+        return +((clientEurWithVat / 1.2) * rate).toFixed(2);
+    }
+
     function getClientPrice(basePriceEurWithVat) {
         const discount = currentClient ? (Number(currentClient.discount) || 0) : 0;
-        const baseBynNoVat = getBasePriceBynNoVat(basePriceEurWithVat);
-        return +(baseBynNoVat * (1 - discount / 100)).toFixed(2);
+        return calcClientPriceBynNoVat(basePriceEurWithVat, discount);
     }
+
 
     let currentPage = 1;
     const ITEMS_PER_PAGE = 20;
@@ -2196,17 +2206,17 @@
         if (noteEl) editingOrderDraft.note = noteEl.value.trim();
     }
 
-    function recalcDraftByRate() {
+        function recalcDraftByRate() {
         if (!editingOrderDraft) return;
         syncDraftMetaFromInputs();
         const r = Number(editingOrderDraft.rate) || 1;
         const disc = Number(editingOrderDraft.discount) || 0;
         editingOrderDraft.items.forEach(it => {
-            const eurNoVat = (Number(it.baseEur) || 0) / 1.2;
-            it.priceByn = +(eurNoVat * r * (1 - disc / 100)).toFixed(2);
+            it.priceByn = calcClientPriceBynNoVat(it.baseEur, disc, r);
         });
         renderAdminOrderEditor();
     }
+
 
     function updateDraftItemQty(idx, val) {
         if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
@@ -2237,16 +2247,16 @@
         const prod = products.find(p => String(p.sku) === String(sel.value));
         sel.value = '';
         if (!prod) return;
-        const existing = editingOrderDraft.items.find(it => String(it.sku) === String(prod.sku));
+               const existing = editingOrderDraft.items.find(it => String(it.sku) === String(prod.sku));
         if (existing) {
             existing.qty += 1;
             existing.reqQty += 1;
         } else {
-            const eurNoVat = (Number(prod.price) || 0) / 1.2;
-            const priceByn = +(eurNoVat * editingOrderDraft.rate * (1 - editingOrderDraft.discount / 100)).toFixed(2);
+            const priceByn = calcClientPriceBynNoVat(prod.price, editingOrderDraft.discount, editingOrderDraft.rate);
             editingOrderDraft.items.push({
                 sku: prod.sku,
                 name: prod.name,
+
                 unit: prod.unit || 'шт.',
                 reqQty: 1,
                 qty: 1,
@@ -3381,11 +3391,11 @@
         document.getElementById('adminNewOrderModal').style.display = 'none';
     }
 
-    function getAdminClientPrice(basePriceEurWithVat, clientObj) {
+        function getAdminClientPrice(basePriceEurWithVat, clientObj) {
         const discount = clientObj ? (Number(clientObj.discount) || 0) : 0;
-        const baseBynNoVat = getBasePriceBynNoVat(basePriceEurWithVat);
-        return +(baseBynNoVat * (1 - discount / 100)).toFixed(2);
+        return calcClientPriceBynNoVat(basePriceEurWithVat, discount);
     }
+
 
     function renderAdminNewOrderProducts() {
         const tbody = document.getElementById('adminOrderProductsBody');
