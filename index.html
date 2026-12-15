@@ -2491,6 +2491,26 @@
         renderAdminOrderEditor();
     }
 
+        async function deleteDraftOrderFromModal() {
+        if (!editingOrderDraft) return;
+        const orderId = editingOrderDraft.orderId;
+        await deleteOrderWithAdminPass(orderId);
+        const updated = orders.find(o => o.id === orderId);
+        if (updated && updated.status === 'deleted') {
+            viewOrderDetails(orderId);
+        }
+    }
+
+    async function restoreDraftOrderFromModal() {
+        if (!editingOrderDraft || editingOrderDraft.status !== 'deleted') return;
+        const orderId = editingOrderDraft.orderId;
+        await restoreOrderToInvoice(orderId);
+        const updated = orders.find(o => o.id === orderId);
+        if (updated && updated.status !== 'deleted') {
+            viewOrderDetails(orderId);
+        }
+    }
+
     function removeDraftItem(idx) {
         if (!editingOrderDraft) return;
         syncDraftMetaFromInputs();
