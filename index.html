@@ -663,10 +663,14 @@
             <div><label>Отсрочка платежа (дн.)</label><input type="number" id="newSupplierDelay" value="0"></div>
             <div><label>Примечание</label><input type="text" id="newSupplierNote" placeholder="Условия поставки, сроки"></div>
         </div>
-        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
-            <button type="button" class="btn btn-outline" onclick="closeSupplierFormModal()">Отмена</button>
-            <button type="button" class="btn btn-success" id="saveSupplierBtn" onclick="saveSupplier()">Добавить</button>
+               <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-danger" id="modalDeleteSupplierBtn" style="display:none;" onclick="deleteSupplierFromEditModal()">🗑️ Удалить</button>
+            <div style="display:flex; gap:10px; margin-left:auto;">
+                <button type="button" class="btn btn-outline" onclick="closeSupplierFormModal()">Отмена</button>
+                <button type="button" class="btn btn-success" id="saveSupplierBtn" onclick="saveSupplier()">Добавить</button>
+            </div>
         </div>
+
     </div>
 </div>
 <div id="adminNewSupplyModal" class="modal" style="z-index: 609;">
