@@ -3178,16 +3178,18 @@
             }
         }
 
-        function setMode(mode, targetPage = null) {
+                function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
             sidebar.querySelectorAll('[data-buyer-only]').forEach(x => x.style.display = isBuyer ? 'flex' : 'none');
             sidebar.querySelectorAll('[data-admin-only]').forEach(x => x.style.display = isBuyer ? 'none' : (x.classList.contains('crm-side-rate') ? 'block' : 'flex'));
-            document.getElementById('crmSideRole').textContent = isBuyer ? 'Кабинет покупателя' : 'Кабинет поставщика';
+            const sideRole = document.getElementById('crmSideRole');
+            if (sideRole) sideRole.textContent = isBuyer ? 'Кабинет покупателя' : 'Кабинет поставщика';
             if (modeBuyer) modeBuyer.classList.toggle('is-active', isBuyer);
             if (modeAdmin) modeAdmin.classList.toggle('is-active', !isBuyer);
             updateStats();
             navigate(targetPage || (isBuyer ? 'buyer-home' : 'admin-home'));
         }
+
 
         window.crmSetMode = setMode;
         window.crmNavigate = navigate;
