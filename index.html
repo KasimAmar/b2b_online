@@ -1856,59 +1856,12 @@
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
 
-        let { total, paid, left } = getOrderPaidInfo(order);
+                let { total, paid, left } = getOrderPaidInfo(order);
         if (left <= 0) {
             showNotice(`Счет № ${order.invoiceNum} уже полностью оплачен.`, 'Оплата не требуется', 'ℹ️');
             return;
         }
 
-        const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
-        const clientBalance = clientObj ? +(Number(clientObj.balance) || 0).toFixed(2) : 0;
-
-        if (clientObj && clientBalance > 0) {
-            const offsetSum = Math.min(left, clientBalance);
-            const useBalance = await showConfirm(
-                `У клиента «${order.clientName}» есть переплата (аванс) на балансе: ${clientBalance.toFixed(2)} BYN.\nЗачесть ${offsetSum.toFixed(2)} BYN в счёт заказа № ${order.invoiceNum}?`,
-                'Зачёт переплаты (аванса)',
-                '💰',
-                `Зачесть ${offsetSum.toFixed(2)} BYN`
-            );
-
-            if (useBalance) {
-                clientObj.balance = Math.max(0, +(clientBalance - offsetSum).toFixed(2));
-                localStorage.setItem('b2b_clients', JSON.stringify(clients));
-                if (currentClient && String(currentClient.id) === String(clientObj.id)) {
-                    currentClient.balance = clientObj.balance;
-                }
-
-                paid = Math.min(total, +(paid + offsetSum).toFixed(2));
-                left = Math.max(0, +(total - paid).toFixed(2));
-                order.paidAmount = paid;
-                if (!Array.isArray(order.payments)) order.payments = [];
-                order.payments.push({
-                    date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + ' (зачёт аванса)',
-                    amount: +offsetSum.toFixed(2)
-                });
-
-                if (left <= 0.009) {
-                    order.status = 'paid';
-                    const deductedNow = deductOrderStockOnce(order);
-                    localStorage.setItem('b2b_orders', JSON.stringify(orders));
-                    renderOrdersTable();
-                    renderAdminProducts();
-                    if (typeof renderClientsTable === 'function') renderClientsTable();
-                    if (typeof renderCatalog === 'function') renderCatalog(false);
-                    if (window.crmUpdateStats) window.crmUpdateStats();
-                    showNotice(`Счет № ${order.invoiceNum} полностью закрыт зачётом переплаты (${offsetSum.toFixed(2)} BYN)${deductedNow ? ', остатки списаны со склада' : ''}.`, 'Оплата зачтена', '✅');
-                    return;
-                } else {
-                    localStorage.setItem('b2b_orders', JSON.stringify(orders));
-                    renderOrdersTable();
-                    if (typeof renderClientsTable === 'function') renderClientsTable();
-                    if (window.crmUpdateStats) window.crmUpdateStats();
-                }
-            }
-        }
 
 
         const promptText = paid > 0
@@ -3441,14 +3394,13 @@
                 });
             }
 
-            if (Array.isArray(o.payments) && o.payments.length > 0) {
+                        if (Array.isArray(o.payments) && o.payments.length > 0) {
                 o.payments.forEach((p, pIdx) => {
                     const pSum = +(Number(p.amount) || 0).toFixed(2);
                     if (pSum <= 0) return;
-                    const isOffset = String(p.date || '').includes('зачёт аванса');
-                    if (!isOffset) {
-                        totalPrihod = +(totalPrihod + pSum).toFixed(2);
-                    }
+                    if (String(p.date || '').includes('зачёт')) return;
+                    totalPrihod = +(totalPrihod + pSum).toFixed(2);
+
                                        ops.push({
                         sortId: o.id + 0.1 + pIdx * 0.01,
                         type: isOffset ? 'Зачёт' : 'Плат',
@@ -4264,17 +4216,17 @@
         let totalIncome = 0;
         let totalRefund = 0;
 
-        (orders || []).forEach(o => {
+               (orders || []).forEach(o => {
             if (Array.isArray(o.payments) && o.payments.length > 0) {
                 o.payments.forEach((p, pIdx) => {
                     const amt = +(Number(p.amount) || 0).toFixed(2);
                     if (amt <= 0) return;
-                    const isOffset = String(p.date || '').includes('зачёт аванса');
-                    if (!isOffset) totalIncome = +(totalIncome + amt).toFixed(2);
+                    if (String(p.date || '').includes('зачёт')) return;
+                    totalIncome = +(totalIncome + amt).toFixed(2);
                     list.push({
                         sortId: o.id + pIdx * 0.01,
-                        kind: isOffset ? 'offset' : 'order_pay',
-                        badge: isOffset ? '<span class="badge" style="background:#fef3c7; color:#92400e;">Зачёт</span>' : '<span class="badge badge-green">Плат</span>',
+                        kind: 'order_pay',
+                        badge: '<span class="badge badge-green">Плат</span>',
                         date: p.date || o.date,
                         clientName: o.clientName,
                         invoiceNum: o.invoiceNum,
@@ -4283,10 +4235,11 @@
                         docNum: p.docNum || 'п/п',
                         amount: amt,
                         isNegative: false,
-                        isOffset: isOffset,
-                        note: isOffset ? 'Зачёт переплаты в счёт' : (o.status === 'deleted' ? 'Оплата по аннулированному счёту (в аванс)' : (p.note || 'Оплата по счёту'))
+                        isOffset: false,
+                        note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту')
                     });
                 });
+
             } else if (o.status === 'paid') {
                 const amt = +(Number(o.totalWithVat) || 0).toFixed(2);
                 totalIncome = +(totalIncome + amt).toFixed(2);
