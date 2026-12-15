@@ -4956,11 +4956,10 @@
             const payBtn = op.canPay
                 ? `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="openAdminSupplierPayModal(${idx}, ${op.supplyId})">Оплатить</button>`
                 : '';
-            return '<tr>' +
+                return '<tr>' +
                 `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
-                '<td>${op.docTitle}</td>
+                `<td>${op.docTitle}</td>` +
                 `<td style="font-size:12px;">${op.docNum}</td>` +
-                `<td style="font-size:12px; white-space:nowrap;">${op.date}</td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.paidSum > 0 ? '+' + op.paidSum.toFixed(2) + ' ' + curr : ''}</td>` +
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.supplySum > 0 ? (op.isRefund ? '-' : '') + op.supplySum.toFixed(2) + ' ' + curr : ''}</td>` +
                 `<td style="font-size:12px; color:var(--text-muted);">${op.note}</td>` +
