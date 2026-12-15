@@ -2789,15 +2789,16 @@
 
                 const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
                         const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
-        aPayments.insertAdjacentHTML('beforeend',
+               aPayments.insertAdjacentHTML('beforeend',
             '<div class="card">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
-                    '<div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">' +
+                    '<div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">' +
                         '<h3 style="margin:0;">Журнал платежей</h3>' +
-                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
+                        '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                     '</div>' +
-                    '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
+                    '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
                 '</div>' +
+
                 '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
 
 
