@@ -2304,10 +2304,12 @@
         const reqDisAttr = (isLocked || d.isShipped) ? 'disabled' : '';
         const naklDisAttr = (isLocked || !d.isShipped) ? 'disabled' : '';
 
-                const canReturnToInvoice = isLocked || d.isShipped;
+        const isCancelled = d.status === 'cancelled';
+        const canReturnToInvoice = isLocked || d.isShipped || isCancelled;
+        const isActiveInvoice = !d.isShipped && !isLocked && !isCancelled;
         const statusPills =
-            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="border:1px solid ${!d.isShipped && !isLocked ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${!d.isShipped && !isLocked ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${!d.isShipped && !isLocked ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
-            `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${d.isShipped || isLocked ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
+            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="border:1px solid ${isActiveInvoice ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${isActiveInvoice ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${isActiveInvoice ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
+            `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked || isCancelled ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${d.isShipped || isLocked || isCancelled ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
             `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
 
         const origOrder = orders.find(o => o.id === d.orderId);
@@ -2493,16 +2495,16 @@
         }
     }
 
-    async function restoreDraftOrderFromModal() {
-
-        if (!editingOrderDraft || (editingOrderDraft.status !== 'deleted' && !editingOrderDraft.isShipped)) return;
+        async function restoreDraftOrderFromModal() {
+        if (!editingOrderDraft || (editingOrderDraft.status !== 'deleted' && editingOrderDraft.status !== 'cancelled' && !editingOrderDraft.isShipped)) return;
         const orderId = editingOrderDraft.orderId;
         await restoreOrderToInvoice(orderId);
         const updated = orders.find(o => o.id === orderId);
-        if (updated && updated.status !== 'deleted' && !updated.isShipped) {
+        if (updated && updated.status !== 'deleted' && updated.status !== 'cancelled' && !updated.isShipped) {
             viewOrderDetails(orderId);
         }
     }
+
 
 
     function removeDraftItem(idx) {
@@ -3749,16 +3751,20 @@ async function restoreSupplyToTransit(supplyId) {
                 noteText = isPartial ? `Резерв (${hrs} ч.) • Аванс ${paid.toFixed(2)} BYN` : `Резерв (ост. ${hrs} ч.)`;
             }
 
-                        let rowBtns = '';
-            if (o.status === 'deleted') {
-                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
-            } else if (o.status !== 'cancelled') {
+                                  let rowBtns = '';
+            if (o.status === 'deleted' || o.status === 'cancelled') {
+                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ В счёт</button>`;
+                if (o.status === 'cancelled') {
+                    rowBtns += `<button type="button" class="btn btn-danger" style="padding:3px 7px; font-size:11px;" onclick="deleteOrderWithAdminPass(${o.id})">Удал.</button>`;
+                }
+            } else {
                 if (!isFull) {
                     rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${o.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
                 }
                 rowBtns += `<button type="button" class="btn" style="padding:3px 7px; font-size:11px;" onclick="shipOrder(${o.id})">Отгрузить</button>`;
                 rowBtns += `<button type="button" class="btn btn-danger" style="padding:3px 7px; font-size:11px;" onclick="deleteOrderWithAdminPass(${o.id})">Удал.</button>`;
             }
+
 
             const rowBg = o.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
 
