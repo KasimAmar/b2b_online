@@ -517,16 +517,20 @@
     </div>
 </div>
 <!-- Модальные окна -->
-<div id="orderModal" class="modal">
-    <div class="modal-content">
-        <h3>Заказ сформирован!</h3>
-        <div id="orderSummaryText" style="font-size: 14px; line-height: 1.6; margin-bottom: 20px;"></div>
-        <div style="display: flex; gap: 12px; justify-content: flex-end;">
-            <button class="btn btn-success" onclick="downloadOrderExcel()">Скачать спецификацию в Excel (.xlsx)</button>
-            <button class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>
+<div id="orderModal" class="modal" style="z-index: 602;">
+    <div class="modal-content" id="orderModalBox" style="max-width: 1080px; width: 96%; padding: 20px 24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:18px;">Состав заказа по счету</h3>
+            <button type="button" onclick="closeOrderModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div id="orderSummaryText" style="font-size: 14px; line-height: 1.5; margin-bottom: 16px;"></div>
+        <div id="orderModalFooter" style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+            <button type="button" class="btn btn-success" onclick="downloadOrderExcel()">📊 Скачать спецификацию в Excel (.xlsx)</button>
+            <button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>
         </div>
     </div>
 </div>
+
 <div id="adminNewOrderModal" class="modal" style="z-index: 605;">
     <div class="modal-content" style="max-width: 820px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
@@ -1986,61 +1990,329 @@
         showNotice(`Резерв по счету № ${order.invoiceNum} отменен.`, 'Резерв отменен', '🔄');
     }
 
-        function viewOrderDetails(orderId) {
+            let editingOrderDraft = null;
+
+    function viewOrderDetails(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
         currentOrderId = order.id;
-        const term = order.preorderTerm || settings.preorderTerm || '10–14 раб. дн.';
 
-        const itemsHtml = order.items.map((i, idx) => {
-            let noteBadge = '';
-            if (i.preorderQty > 0) {
-                noteBadge = i.stockQty > 0
-                    ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${i.stockQty} склад + ⏳ ${i.preorderQty} под заказ (${term})</span></div>`
-                    : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">⏳ Под заказ (${term})</span></div>`;
+        const isAdminMode = !document.getElementById('adminView').classList.contains('hidden');
+        const titleEl = document.querySelector('#orderModal h3');
+        const modalBox = document.getElementById('orderModalBox');
+        const footerEl = document.getElementById('orderModalFooter');
+
+        if (!isAdminMode) {
+            if (modalBox) modalBox.style.maxWidth = '740px';
+            if (titleEl) titleEl.textContent = `Состав заказа по счету № ${order.invoiceNum}`;
+            const term = order.preorderTerm || settings.preorderTerm || '10–14 раб. дн.';
+            const itemsHtml = order.items.map((i, idx) => {
+                let noteBadge = '';
+                if (i.preorderQty > 0) {
+                    noteBadge = i.stockQty > 0
+                        ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${i.stockQty} склад + ⏳ ${i.preorderQty} под заказ (${term})</span></div>`
+                        : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">⏳ Под заказ (${term})</span></div>`;
+                }
+                const rowSum = +(i.price * i.qty).toFixed(2);
+                return `<tr>
+                    <td style="text-align:center;">${idx + 1}</td>
+                    <td><strong>${i.sku}</strong></td>
+                    <td>${i.name}${noteBadge}</td>
+                    <td style="white-space:nowrap;">${i.qty} ${i.unit}</td>
+                    <td style="white-space:nowrap;">${i.price.toFixed(2)}${BYN_ICON}</td>
+                    <td style="white-space:nowrap;"><strong>${rowSum.toFixed(2)}${BYN_ICON}</strong></td>
+                </tr>`;
+            }).join('');
+
+            const { paid, left } = getOrderPaidInfo(order);
+            const shipBlock = order.isShipped ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">🚚 <strong>Отгружен:</strong> ${order.shippedAt || ''}${order.ttnNumber ? ` • <strong>ТТН:</strong> ${order.ttnNumber}` : ''}</div>` : '';
+            const paymentsBlock = paid > 0 ? `<div style="background:#f8fafc; border:1px solid var(--border); padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;"><strong>Оплачено:</strong> <span style="color:var(--success); font-weight:700;">${paid.toFixed(2)}${BYN_ICON}</span> | <strong>Остаток:</strong> <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>` : '';
+
+            document.getElementById('orderSummaryText').innerHTML =
+                `<div style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:13px; color:var(--text-muted);"><span><strong>Дата:</strong> ${order.date}</span><span><strong>Покупатель:</strong> ${order.clientName}</span></div>` +
+                shipBlock + paymentsBlock +
+                `<div style="max-height:55vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;"><table style="font-size:13px;"><thead><tr><th>№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>${itemsHtml}</tbody></table></div>` +
+                `<div style="text-align:right; font-size:16px;"><strong>Итого с НДС: <span style="color:var(--primary);">${order.totalWithVat.toFixed(2)}${BYN_ICON}</span></strong></div>`;
+
+            if (footerEl) {
+                footerEl.innerHTML = `<button type="button" class="btn btn-success" onclick="downloadOrderExcel(${order.id})">📊 Скачать спецификацию в Excel (.xlsx)</button><button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
             }
-            const rowSum = +(i.price * i.qty).toFixed(2);
-            return `<tr>
-                <td style="text-align:center;">${idx + 1}</td>
-                <td><strong>${i.sku}</strong></td>
-                <td>${i.name}${noteBadge}</td>
-                <td style="white-space:nowrap;">${i.qty} ${i.unit}</td>
-                <td style="white-space:nowrap;">${i.price.toFixed(2)}${BYN_ICON}</td>
-                <td style="white-space:nowrap;"><strong>${rowSum.toFixed(2)}${BYN_ICON}</strong></td>
-            </tr>`;
+            document.getElementById('orderModal').style.display = 'flex';
+            return;
+        }
+
+        if (modalBox) modalBox.style.maxWidth = '1120px';
+        const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+        const defaultEffRate = +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
+        const docRate = order.docRate ? Number(order.docRate) : defaultEffRate;
+        const docDiscount = order.docDiscount !== undefined ? Number(order.docDiscount) : (clientObj ? Number(clientObj.discount) || 0 : 0);
+
+        editingOrderDraft = {
+            orderId: order.id,
+            invoiceNum: order.invoiceNum,
+            date: order.date,
+            clientName: order.clientName,
+            delayDays: clientObj ? (Number(clientObj.delayDays) || 0) : 0,
+            discount: docDiscount,
+            rate: docRate,
+            ttnNumber: order.ttnNumber || '',
+            note: order.adminNote || '',
+            isShipped: Boolean(order.isShipped),
+            status: order.status,
+            items: order.items.map(it => {
+                const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
+                const baseEur = it.baseEur !== undefined ? Number(it.baseEur) : (prod ? Number(prod.price) || 0 : +((Number(it.price) * 1.2) / docRate / (1 - docDiscount / 100 || 1)).toFixed(2));
+                return {
+                    sku: it.sku,
+                    name: it.name,
+                    unit: it.unit || (prod ? prod.unit : 'шт.') || 'шт.',
+                    reqQty: it.reqQty !== undefined ? Number(it.reqQty) : Number(it.qty),
+                    qty: Number(it.qty),
+                    baseEur: baseEur,
+                    priceByn: Number(it.price),
+                    weight: prod ? (Number(prod.weight) || 0) : 0
+                };
+            })
+        };
+
+        renderAdminOrderEditor();
+        document.getElementById('orderModal').style.display = 'flex';
+    }
+    function renderAdminOrderEditor() {
+        const d = editingOrderDraft;
+        if (!d) return;
+
+        const titleEl = document.querySelector('#orderModal h3');
+        if (titleEl) {
+            const docType = d.status === 'deleted' ? 'Аннулированный документ' : (d.isShipped ? 'Расходная накладная' : 'Счёт на оплату');
+            titleEl.textContent = `${docType} № ${d.invoiceNum}`;
+        }
+
+        let sumBynNoVat = 0, sumEurWithVat = 0, totalWeight = 0;
+        d.items.forEach(it => {
+            sumBynNoVat += it.priceByn * it.qty;
+            sumEurWithVat += it.baseEur * (1 - d.discount / 100) * it.qty;
+            totalWeight += (it.weight || 0) * it.qty;
+        });
+        sumBynNoVat = +sumBynNoVat.toFixed(2);
+        const vatByn = +(sumBynNoVat * 0.20).toFixed(2);
+        const totalBynVat = +(sumBynNoVat + vatByn).toFixed(2);
+        sumEurWithVat = +sumEurWithVat.toFixed(2);
+
+        const isLocked = d.status === 'deleted';
+        const disAttr = isLocked ? 'disabled' : '';
+
+        const statusPills =
+            `<span class="badge" style="${!d.isShipped && d.status !== 'deleted' ? 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;' : 'background:#f1f5f9; color:#94a3b8;'}">Счёт</span>` +
+            `<span class="badge" style="${d.isShipped && d.status !== 'deleted' ? 'background:#dbeafe; color:#1e40af; border:1px solid #3b82f6;' : 'background:#f1f5f9; color:#94a3b8;'}">Накладная</span>` +
+            `<span class="badge" style="${d.status === 'deleted' ? 'background:#fee2e2; color:#991b1b; border:1px solid #ef4444;' : 'background:#f1f5f9; color:#94a3b8;'}">Удалён</span>`;
+
+        const rowsHtml = d.items.map((it, i) => {
+            const avail = Number(getAvailableStock(it.sku)) || 0;
+            const rowSum = +(it.priceByn * it.qty).toFixed(2);
+            const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
+            return `<tr>` +
+                `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
+                `<td><strong>${it.sku}</strong></td>` +
+                `<td style="max-width:260px;">${it.name}</td>` +
+                `<td style="text-align:center;">${it.unit}</td>` +
+                `<td style="text-align:center; color:#2563eb; font-weight:600;">${it.reqQty}</td>` +
+                `<td style="text-align:center;"><input type="number" min="0" value="${it.qty}" ${disAttr} onchange="updateDraftItemQty(${i}, this.value)" style="width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700;"></td>` +
+                `<td style="text-align:center;"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
+                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
+                `<td style="text-align:center;">${!isLocked ? `<button type="button" onclick="removeDraftItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
+            `</tr>`;
         }).join('');
 
-                const titleEl = document.querySelector('#orderModal h3');
-        if (titleEl) titleEl.textContent = `Состав заказа по счету № ${order.invoiceNum}`;
-
-        const { paid, left } = getOrderPaidInfo(order);
-        const shipBlock = order.isShipped
-            ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">🚚 <strong>Отгружен:</strong> ${order.shippedAt || ''}${order.ttnNumber ? ` • <strong>ТТН/Накладная:</strong> ${order.ttnNumber}` : ''}</div>`
-            : '';
-        const paymentsBlock = paid > 0
-            ? `<div style="background:#f8fafc; border:1px solid var(--border); padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">` +
-              `<div><strong>Оплачено:</strong> <span style="color:var(--success); font-weight:700;">${paid.toFixed(2)}${BYN_ICON}</span> | <strong>Остаток долга:</strong> <span style="color:${left > 0 ? 'var(--danger)' : 'var(--text-muted)'}; font-weight:700;">${left.toFixed(2)}${BYN_ICON}</span></div>` +
-              (Array.isArray(order.payments) && order.payments.length > 0
-                  ? `<div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Платежи: ` + order.payments.map(p => `${p.date} — ${Number(p.amount).toFixed(2)} BYN`).join('; ') + `</div>`
-                  : '') +
-              `</div>`
-            : '';
+        const addSelectOpts = '<option value="">+ Добавить товар в документ...</option>' +
+            (products || []).slice(0, 120).map(p => `<option value="${String(p.sku).replace(/"/g, '&quot;')}">${p.sku} — ${p.name} (ост: ${getAvailableStock(p.sku)})</option>`).join('');
 
         document.getElementById('orderSummaryText').innerHTML =
-            `<div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:12px; font-size:13px; color:var(--text-muted);">
-                <span><strong>Дата:</strong> ${order.date}</span>
-                <span><strong>Покупатель:</strong> ${order.clientName}</span>
-            </div>` +
-            shipBlock +
-            paymentsBlock +
-            `<div style="max-height: 55vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 12px;">
-                <table style="font-size:13px;">
-                    <thead><tr><th style="width:40px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead>
-                    <tbody>${itemsHtml}</tbody>
-                </table>
-            </div>` +
-            `<div style="text-align:right; font-size:16px;"><strong>Итого с НДС: <span style="color:var(--primary);">${order.totalWithVat.toFixed(2)}${BYN_ICON}</span></strong></div>`;
-        document.getElementById('orderModal').style.display = 'flex';
+            `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
+                `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:start;">` +
+                    `<div>` +
+                        `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Списание склада: <strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong></span></div>` +
+                        `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; font-size:12px; margin-bottom:10px;">` +
+                            `<div><span style="color:var(--text-muted);">Продавец:</span> <strong>${settings.companyName || ''}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Покупатель:</span> <strong>${d.clientName}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Дата док.:</span> <strong>${d.date}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
+                        `</div>` +
+                        `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
+                            `<span style="font-size:12px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
+                            `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:94px; min-height:30px; padding:3px 8px; font-weight:700; text-align:center;">` +
+                            (!isLocked ? `<button type="button" class="btn" style="padding:4px 10px; font-size:12px;" onclick="recalcDraftByRate()">Пересчитать цены по курсу</button>` : '') +
+                        `</div>` +
+                    `</div>` +
+                    `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Сумма EUR (с НДС):</span><strong>${sumEurWithVat.toFixed(2)} EUR</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Сумма BYN (без НДС):</span><strong>${sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">НДС (20%):</span><strong>${vatByn.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong style="color:var(--primary);">${totalBynVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:var(--text-muted);"><span>Общий вес:</span><span>${totalWeight.toFixed(2)} кг</span></div>` +
+                    `</div>` +
+                `</div>` +
+            `</div>` +
+            (!isLocked ? `<div style="margin-bottom:8px;"><select onchange="addDraftItemFromSelect(this)" style="font-size:13px; min-height:34px; padding:4px 10px;">${addSelectOpts}</select></div>` : '') +
+            `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
+                `<table style="font-size:12px;">` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th style="text-align:center;">Ед.</th><th style="text-align:center;">Заяв.</th><th style="text-align:center;">Накл.</th><th style="text-align:center;">Склад</th><th style="text-align:right;">Цена EUR</th><th style="text-align:right;">Цена BYN</th><th style="text-align:right;">Сумма BYN</th><th style="width:32px;"></th></tr></thead>` +
+                    `<tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
+                `</table>` +
+            `</div>` +
+            `<div style="display:grid; grid-template-columns: 1fr 2fr; gap:10px;">` +
+                `<div><label style="font-size:11px; margin-bottom:2px;">Номер ТТН / Накладной</label><input type="text" id="draftTtnInput" value="${d.ttnNumber}" ${disAttr} placeholder="№ ТТН" style="min-height:34px; font-size:13px;"></div>` +
+                `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к документу</label><input type="text" id="draftNoteInput" value="${d.note}" ${disAttr} placeholder="Комментарий, кто получил и т.д." style="min-height:34px; font-size:13px;"></div>` +
+            `</div>`;
+
+        const footerEl = document.getElementById('orderModalFooter');
+        if (footerEl) {
+            footerEl.innerHTML =
+                (!isLocked ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">💾 Сохранить изменения</button>` : '') +
+                `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Скачать Excel</button>` +
+                `<button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
+        }
+    }
+    function syncDraftMetaFromInputs() {
+        if (!editingOrderDraft) return;
+        const rateEl = document.getElementById('draftDocRateInput');
+        const ttnEl = document.getElementById('draftTtnInput');
+        const noteEl = document.getElementById('draftNoteInput');
+        if (rateEl && parseFloat(rateEl.value) > 0) editingOrderDraft.rate = parseFloat(rateEl.value);
+        if (ttnEl) editingOrderDraft.ttnNumber = ttnEl.value.trim();
+        if (noteEl) editingOrderDraft.note = noteEl.value.trim();
+    }
+
+    function recalcDraftByRate() {
+        if (!editingOrderDraft) return;
+        syncDraftMetaFromInputs();
+        const r = Number(editingOrderDraft.rate) || 1;
+        const disc = Number(editingOrderDraft.discount) || 0;
+        editingOrderDraft.items.forEach(it => {
+            const eurNoVat = (Number(it.baseEur) || 0) / 1.2;
+            it.priceByn = +(eurNoVat * r * (1 - disc / 100)).toFixed(2);
+        });
+        renderAdminOrderEditor();
+    }
+
+    function updateDraftItemQty(idx, val) {
+        if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
+        syncDraftMetaFromInputs();
+        const q = Math.max(0, parseInt(val, 10) || 0);
+        editingOrderDraft.items[idx].qty = q;
+        renderAdminOrderEditor();
+    }
+
+    function updateDraftItemPrice(idx, val) {
+        if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
+        syncDraftMetaFromInputs();
+        const p = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
+        editingOrderDraft.items[idx].priceByn = +p.toFixed(2);
+        renderAdminOrderEditor();
+    }
+
+    function removeDraftItem(idx) {
+        if (!editingOrderDraft) return;
+        syncDraftMetaFromInputs();
+        editingOrderDraft.items.splice(idx, 1);
+        renderAdminOrderEditor();
+    }
+
+    function addDraftItemFromSelect(sel) {
+        if (!editingOrderDraft || !sel.value) return;
+        syncDraftMetaFromInputs();
+        const prod = products.find(p => String(p.sku) === String(sel.value));
+        sel.value = '';
+        if (!prod) return;
+        const existing = editingOrderDraft.items.find(it => String(it.sku) === String(prod.sku));
+        if (existing) {
+            existing.qty += 1;
+            existing.reqQty += 1;
+        } else {
+            const eurNoVat = (Number(prod.price) || 0) / 1.2;
+            const priceByn = +(eurNoVat * editingOrderDraft.rate * (1 - editingOrderDraft.discount / 100)).toFixed(2);
+            editingOrderDraft.items.push({
+                sku: prod.sku,
+                name: prod.name,
+                unit: prod.unit || 'шт.',
+                reqQty: 1,
+                qty: 1,
+                baseEur: Number(prod.price) || 0,
+                priceByn: priceByn,
+                weight: Number(prod.weight) || 0
+            });
+        }
+        renderAdminOrderEditor();
+    }
+
+    function saveAdminOrderChanges() {
+        const d = editingOrderDraft;
+        if (!d) return;
+        syncDraftMetaFromInputs();
+        const order = orders.find(o => o.id === d.orderId);
+        if (!order) return;
+
+        const cleanItems = d.items.filter(it => Number(it.qty) > 0);
+        if (cleanItems.length === 0) {
+            showNotice('В документе должна остаться хотя бы одна позиция с количеством больше 0.', 'Пустой документ', '⚠️');
+            return;
+        }
+
+        const wasDeducted = Boolean(order.stockDeducted) || order.status === 'paid' || Boolean(order.isShipped);
+        if (wasDeducted) {
+            order.items.forEach(oldIt => {
+                const prod = products.find(p => String(p.sku).trim() === String(oldIt.sku).trim());
+                if (prod) {
+                    const oldTaken = oldIt.stockQty !== undefined ? Number(oldIt.stockQty) : Number(oldIt.qty);
+                    prod.stock = (Number(prod.stock) || 0) + oldTaken;
+                }
+            });
+        }
+
+        let sumNoVat = 0, hasPre = false;
+        order.items = cleanItems.map(it => {
+            const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
+            const avail = prod ? (wasDeducted ? Number(prod.stock) || 0 : Number(getAvailableStock(it.sku)) || 0) : 0;
+            const stockQty = Math.min(it.qty, avail);
+            const preorderQty = Math.max(0, it.qty - avail);
+            if (preorderQty > 0) hasPre = true;
+
+            if (wasDeducted && prod) {
+                prod.stock = Math.max(0, (Number(prod.stock) || 0) - stockQty);
+            }
+            sumNoVat += it.priceByn * it.qty;
+            return {
+                sku: it.sku,
+                name: it.name,
+                unit: it.unit,
+                reqQty: it.reqQty,
+                qty: it.qty,
+                stockQty: stockQty,
+                preorderQty: preorderQty,
+                baseEur: it.baseEur,
+                price: it.priceByn
+            };
+        });
+
+        order.totalWithVat = +((+sumNoVat.toFixed(2)) * 1.20).toFixed(2);
+        order.hasPreorder = hasPre;
+        order.docRate = d.rate;
+        order.docDiscount = d.discount;
+        order.ttnNumber = d.ttnNumber;
+        order.adminNote = d.note;
+
+        if (wasDeducted) localStorage.setItem('b2b_products', JSON.stringify(products));
+        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+
+        closeOrderModal();
+        renderOrdersTable();
+        renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderClientCard === 'function') renderClientCard();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showNotice(`Изменения по документу № ${order.invoiceNum} сохранены!`, 'Документ обновлён', '✅');
     }
 
 
