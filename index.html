@@ -4380,15 +4380,16 @@
             const sumColor = item.isNegative ? 'var(--danger)' : (item.isOffset ? '#92400e' : 'var(--success)');
             const sumPrefix = item.isNegative ? '-' : (item.isOffset ? '' : '+');
 
-            return `<tr>
+                       return `<tr>
                 <td>${item.badge}</td>
+                <td>${baseCell}</td>
                 <td style="font-size:12px; white-space:nowrap;">${item.date}</td>
                 <td>${clientCell}</td>
-                <td>${baseCell}</td>
                 <td style="font-size:12px;">${item.docNum}</td>
                 <td class="price-cell" style="text-align:right; color:${sumColor}; font-weight:700;">${sumPrefix}${item.amount.toFixed(2)}${BYN_ICON}</td>
                 <td style="font-size:12px; color:var(--text-muted);">${item.note}</td>
             </tr>`;
+
         }).join('');
     }
 
