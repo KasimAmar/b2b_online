@@ -2364,24 +2364,25 @@
             });
         }
 
-        let sumNoVat = 0, hasPre = false;
+               let sumNoVat = 0, hasPre = false;
         order.items = cleanItems.map(it => {
+            const finalQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
             const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
             const avail = prod ? (wasDeducted ? Number(prod.stock) || 0 : Number(getAvailableStock(it.sku)) || 0) : 0;
-            const stockQty = Math.min(it.qty, avail);
-            const preorderQty = Math.max(0, it.qty - avail);
+            const stockQty = Math.min(finalQty, avail);
+            const preorderQty = Math.max(0, finalQty - avail);
             if (preorderQty > 0) hasPre = true;
 
             if (wasDeducted && prod) {
                 prod.stock = Math.max(0, (Number(prod.stock) || 0) - stockQty);
             }
-            sumNoVat += it.priceByn * it.qty;
+            sumNoVat += it.priceByn * finalQty;
             return {
                 sku: it.sku,
                 name: it.name,
                 unit: it.unit,
                 reqQty: it.reqQty,
-                qty: it.qty,
+                qty: finalQty,
                 stockQty: stockQty,
                 preorderQty: preorderQty,
                 baseEur: it.baseEur,
