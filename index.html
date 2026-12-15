@@ -605,6 +605,41 @@
         </div>
     </div>
 </div>
+<div id="editPaymentModal" class="modal" style="z-index: 607;">
+    <div class="modal-content" style="max-width: 460px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="margin:0;">Платёжный документ <span id="editPayOrderTitle" style="color:var(--primary);"></span></h3>
+            <button type="button" onclick="closeEditPaymentModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+                <label>Сумма оплаты (BYN) *</label>
+                <input type="number" step="0.01" min="0.01" id="editPayAmount">
+            </div>
+            <div class="form-group">
+                <label>Дата и время платежа *</label>
+                <input type="text" id="editPayDate" placeholder="15.12.2026, 13:23">
+            </div>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+                <label>№ платёжного поручения</label>
+                <input type="text" id="editPayDocNum" placeholder="п/п">
+            </div>
+            <div class="form-group">
+                <label>Примечание</label>
+                <input type="text" id="editPayNote" placeholder="Оплата по счёту">
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-danger" style="padding:8px 12px; font-size:13px;" onclick="deleteEditedPayment()">🗑️ Удалить платёж</button>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-outline" onclick="closeEditPaymentModal()">Отмена</button>
+                <button type="button" class="btn btn-success" onclick="saveEditedPayment()">💾 Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div id="noticeModal" class="modal" style="z-index: 610;">
     <div class="modal-content" style="max-width: 440px; text-align: center; padding: 28px 24px;">
@@ -3253,7 +3288,8 @@
                 `<td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>` +
             `</tr>`;
         }).join('');
-        const ops = new Array();
+       
+                     const ops = new Array();
         let totalPrihod = 0;
         let totalRashod = 0;
 
@@ -3291,11 +3327,12 @@
                         badgeStyle: 'background:#d1fae5; color:#065f46;',
                         invoiceNum: o.invoiceNum,
                         orderId: o.id,
-                        docNum: 'п/п',
+                        paymentIdx: pIdx,
+                        docNum: p.docNum || 'п/п',
                         date: p.date,
                         prihod: isOffset ? 0 : pSum,
                         rashod: 0,
-                        note: isOffset ? `Зачёт аванса (${pSum.toFixed(2)} BYN)` : (o.status === 'deleted' ? 'Платёж по аннулированному счёту (в аванс)' : 'Оплата по счёту'),
+                        note: isOffset ? `Зачёт аванса (${pSum.toFixed(2)} BYN)` : (o.status === 'deleted' ? 'Платёж по аннулированному счёту (в аванс)' : (p.note || 'Оплата по счёту')),
                         canPay: false
                     });
                 });
@@ -3308,6 +3345,7 @@
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
                     invoiceNum: o.invoiceNum,
                     orderId: o.id,
+                    paymentIdx: -1,
                     docNum: 'п/п',
                     date: o.date,
                     prihod: pSum,
@@ -3318,7 +3356,7 @@
             }
         });
 
-               if (Array.isArray(c.refundHistory)) {
+        if (Array.isArray(c.refundHistory)) {
             c.refundHistory.forEach((r, rIdx) => {
                 const rSum = +(Number(r.amount) || 0).toFixed(2);
                 totalRashod = +(totalRashod + rSum).toFixed(2);
@@ -3339,7 +3377,6 @@
             });
         }
 
-
         if (Array.isArray(c.directPayments)) {
             c.directPayments.forEach((dp, dpIdx) => {
                 const dpSum = +(Number(dp.amount) || 0).toFixed(2);
@@ -3350,6 +3387,7 @@
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
                     invoiceNum: '—',
                     orderId: null,
+                    directIdx: dpIdx,
                     docNum: dp.docNum || 'п/п',
                     date: dp.date,
                     prihod: dpSum,
@@ -3363,12 +3401,18 @@
         ops.sort((a, b) => b.sortId - a.sortId);
 
         const bottomRowsHtml = ops.map(op => {
-            const invLink = op.orderId
-                ? `<a href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ${op.invoiceNum}</a>`
-                : '—';
+            let invLink = '—';
+            if (op.type === 'Плат' && op.orderId) {
+                invLink = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${op.orderId}, ${op.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Открыть и редактировать платёж">№ ${op.invoiceNum}</a>`;
+            } else if (op.type === 'Плат' && op.directIdx !== undefined) {
+                invLink = `<a href="javascript:void(0)" onclick="openEditDirectPaymentModal(${op.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать аванс">Аванс</a>`;
+            } else if (op.orderId) {
+                invLink = `<a href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав накладной">№ ${op.invoiceNum}</a>`;
+            }
             const payAction = op.canPay
                 ? `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${op.orderId})">Оплатить</button>`
                 : '';
+
             return '<tr>' +
                 `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
                 `<td>${invLink}</td>` +
@@ -3745,6 +3789,174 @@
         const extraMsg = remaining > 0.009 ? ` Из них ${remaining.toFixed(2)} BYN зачислено в переплату (аванс) клиента.` : '';
         const stockMsg = stockDeductedAny ? ' Складские остатки по закрытым счетам списаны.' : '';
         showNotice(`Платёж на сумму ${rawAmount.toFixed(2)} BYN успешно проведён.${extraMsg}${stockMsg}`, 'Платёж зачислен', '✅');
+    }
+    let editingPaymentCtx = null;
+
+    function openEditPaymentModal(orderId, paymentIdx) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+
+        if (paymentIdx === -1) {
+            order.payments = [{
+                date: order.date,
+                amount: +(Number(order.totalWithVat) || 0).toFixed(2),
+                docNum: 'п/п',
+                note: 'Оплата по счёту'
+            }];
+            paymentIdx = 0;
+        }
+
+        const p = order.payments && order.payments[paymentIdx];
+        if (!p) return;
+
+        editingPaymentCtx = { mode: 'order', orderId: order.id, paymentIdx };
+        document.getElementById('editPayOrderTitle').textContent = `по счёту № ${order.invoiceNum}`;
+        document.getElementById('editPayAmount').value = Number(p.amount).toFixed(2);
+        document.getElementById('editPayDate').value = p.date || '';
+        document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
+        document.getElementById('editPayNote').value = p.note || '';
+        document.getElementById('editPaymentModal').style.display = 'flex';
+    }
+
+    function openEditDirectPaymentModal(directIdx) {
+        const c = clients[window.activeClientCardIdx];
+        if (!c || !Array.isArray(c.directPayments) || !c.directPayments[directIdx]) return;
+        const dp = c.directPayments[directIdx];
+
+        editingPaymentCtx = { mode: 'direct', clientIdx: window.activeClientCardIdx, directIdx };
+        document.getElementById('editPayOrderTitle').textContent = '(аванс клиента)';
+        document.getElementById('editPayAmount').value = Number(dp.amount).toFixed(2);
+        document.getElementById('editPayDate').value = dp.date || '';
+        document.getElementById('editPayDocNum').value = dp.docNum || 'п/п';
+        document.getElementById('editPayNote').value = dp.note || '';
+        document.getElementById('editPaymentModal').style.display = 'flex';
+    }
+
+    function closeEditPaymentModal() {
+        document.getElementById('editPaymentModal').style.display = 'none';
+        editingPaymentCtx = null;
+    }
+
+    function recalcOrderAfterPaymentEdit(order) {
+        const sumPaid = +(order.payments || []).reduce((s, item) => s + (Number(item.amount) || 0), 0).toFixed(2);
+        const total = +(Number(order.totalWithVat) || 0).toFixed(2);
+        order.paidAmount = sumPaid;
+        if (order.status !== 'deleted' && order.status !== 'cancelled') {
+            if (sumPaid >= total - 0.009 && total > 0) {
+                order.status = 'paid';
+            } else if (order.status === 'paid') {
+                order.status = 'reserved';
+            }
+        }
+    }
+
+    function saveEditedPayment() {
+        if (!editingPaymentCtx) return;
+        const newAmt = parseFloat(String(document.getElementById('editPayAmount').value).replace(',', '.'));
+        const newDate = document.getElementById('editPayDate').value.trim();
+        const newDoc = document.getElementById('editPayDocNum').value.trim() || 'п/п';
+        const newNote = document.getElementById('editPayNote').value.trim();
+
+        if (isNaN(newAmt) || newAmt <= 0) {
+            showNotice('Укажите корректную сумму платежа больше 0.', 'Ошибка суммы', '⚠️');
+            return;
+        }
+        if (!newDate) {
+            showNotice('Укажите дату платежа.', 'Заполните дату', '⚠️');
+            return;
+        }
+
+        if (editingPaymentCtx.mode === 'order') {
+            const order = orders.find(o => o.id === editingPaymentCtx.orderId);
+            if (!order || !order.payments[editingPaymentCtx.paymentIdx]) return;
+
+            const oldAmt = Number(order.payments[editingPaymentCtx.paymentIdx].amount) || 0;
+            const total = +(Number(order.totalWithVat) || 0).toFixed(2);
+            const otherPaid = +((order.payments || []).reduce((s, it, i) => i === editingPaymentCtx.paymentIdx ? s : s + (Number(it.amount) || 0), 0)).toFixed(2);
+            const maxAllowed = Math.max(0, +(total - otherPaid).toFixed(2));
+
+            if (newAmt > maxAllowed + 0.01) {
+                showNotice(`Сумма по этому счёту не может превышать ${maxAllowed.toFixed(2)} BYN (с учётом других оплат).`, 'Превышена сумма счёта', '⚠️');
+                return;
+            }
+
+            if (order.status === 'deleted' && order.refundedToBalance > 0) {
+                const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+                const diff = +(newAmt - oldAmt).toFixed(2);
+                order.refundedToBalance = Math.max(0, +((Number(order.refundedToBalance) || 0) + diff).toFixed(2));
+                if (clientObj) {
+                    clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) + diff).toFixed(2));
+                    localStorage.setItem('b2b_clients', JSON.stringify(clients));
+                }
+            }
+
+            order.payments[editingPaymentCtx.paymentIdx] = {
+                date: newDate,
+                amount: +newAmt.toFixed(2),
+                docNum: newDoc,
+                note: newNote || 'Оплата по счёту'
+            };
+            recalcOrderAfterPaymentEdit(order);
+            localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        } else if (editingPaymentCtx.mode === 'direct') {
+            const c = clients[editingPaymentCtx.clientIdx];
+            if (!c || !c.directPayments[editingPaymentCtx.directIdx]) return;
+            const oldAmt = Number(c.directPayments[editingPaymentCtx.directIdx].amount) || 0;
+            const diff = +(newAmt - oldAmt).toFixed(2);
+            c.balance = Math.max(0, +((Number(c.balance) || 0) + diff).toFixed(2));
+            c.directPayments[editingPaymentCtx.directIdx] = {
+                date: newDate,
+                amount: +newAmt.toFixed(2),
+                docNum: newDoc,
+                note: newNote || 'Аванс по договору'
+            };
+            localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        }
+
+        closeEditPaymentModal();
+        renderOrdersTable();
+        if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        renderClientCard();
+        showNotice('Изменения по платёжному документу сохранены!', 'Платёж обновлён', '✅');
+    }
+
+    async function deleteEditedPayment() {
+        if (!editingPaymentCtx) return;
+        const ok = await showConfirm('Удалить эту запись об оплате? Статус счёта и сальдо клиента будут пересчитаны.', 'Удаление платежа', '🗑️', 'Удалить', true);
+        if (!ok) return;
+
+        if (editingPaymentCtx.mode === 'order') {
+            const order = orders.find(o => o.id === editingPaymentCtx.orderId);
+            if (order && order.payments[editingPaymentCtx.paymentIdx]) {
+                const removed = order.payments.splice(editingPaymentCtx.paymentIdx, 1)[0];
+                if (order.status === 'deleted' && order.refundedToBalance > 0) {
+                    const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+                    const rAmt = Number(removed.amount) || 0;
+                    order.refundedToBalance = Math.max(0, +((Number(order.refundedToBalance) || 0) - rAmt).toFixed(2));
+                    if (clientObj) {
+                        clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) - rAmt).toFixed(2));
+                        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+                    }
+                }
+                recalcOrderAfterPaymentEdit(order);
+                localStorage.setItem('b2b_orders', JSON.stringify(orders));
+            }
+        } else if (editingPaymentCtx.mode === 'direct') {
+            const c = clients[editingPaymentCtx.clientIdx];
+            if (c && c.directPayments[editingPaymentCtx.directIdx]) {
+                const removed = c.directPayments.splice(editingPaymentCtx.directIdx, 1)[0];
+                c.balance = Math.max(0, +((Number(c.balance) || 0) - (Number(removed.amount) || 0)).toFixed(2));
+                localStorage.setItem('b2b_clients', JSON.stringify(clients));
+            }
+        }
+
+        closeEditPaymentModal();
+        renderOrdersTable();
+        if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        renderClientCard();
+        showNotice('Платёж удалён, расчёты обновлены.', 'Удалено', '🗑️');
     }
 
         document.getElementById('clientsTableBody')?.addEventListener('click', function(e) {
