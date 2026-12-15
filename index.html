@@ -4390,11 +4390,12 @@
             return;
         }
 
-        tbody.innerHTML = filtered.map(item => {
-                       const cIdx = clients.findIndex(c => String(c.name).trim() === String(o.clientName).trim());
+                tbody.innerHTML = filtered.map(item => {
+            const cIdx = clients.findIndex(c => String(c.name).trim() === String(item.clientName).trim());
             const clientCell = cIdx >= 0
-                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left;" title="Открыть карточку клиента">${o.clientName}</button>`
-                : o.clientName;
+                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left;" title="Открыть карточку клиента">${item.clientName}</button>`
+                : item.clientName;
+
 
 
             let baseCell = '—';
