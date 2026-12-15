@@ -578,14 +578,20 @@
     </div>
 </div>
 <div id="adminPaymentModal" class="modal" style="z-index: 606;">
-    <div class="modal-content" style="max-width: 480px;">
+    <div class="modal-content" style="max-width: 540px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-            <h3 style="margin:0;">Внесение платежа: <span id="adminPayClientTitle" style="color:var(--primary);"></span></h3>
+            <h3 style="margin:0;">💳 Внесение платежа от покупателя</h3>
             <button type="button" onclick="closeAdminPaymentModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
         </div>
         <div class="form-group">
-            <label>Назначение / Счёт-основание</label>
+            <label>Покупатель *</label>
+            <select id="adminPayClientSelect" onchange="onAdminPayClientChange()"></select>
+            <div id="adminPayClientSummary" style="margin-top:6px; font-size:12px; padding:7px 10px; border-radius:8px; background:#f8fafd; border:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
+        </div>
+        <div class="form-group">
+            <label>Назначение / Неоплаченный счёт</label>
             <select id="adminPayTargetOrder" onchange="onAdminPayOrderChange()"></select>
+            <div id="adminPayOrderHint" style="margin-top:4px; font-size:11px; color:var(--text-muted);"></div>
         </div>
         <div class="grid-2" style="gap:10px;">
             <div class="form-group">
@@ -593,13 +599,27 @@
                 <input type="number" step="0.01" min="0.01" id="adminPayAmount" placeholder="0.00">
             </div>
             <div class="form-group">
-                <label>№ платёжного поручения</label>
+                <label>Дата и время платежа *</label>
+                <input type="text" id="adminPayDate" placeholder="15.12.2026, 13:54">
+            </div>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+                       <div class="form-group">
+                <label>Форма оплаты</label>
+                <select id="adminPayMethod">
+                    <option value="Безнал (р/с)">Безнал (р/с)</option>
+                    <option value="Взаимозачёт">Взаимозачёт</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>№ платёжного поручения / чека</label>
                 <input type="text" id="adminPayDocNum" placeholder="например: п/п 451">
             </div>
         </div>
         <div class="form-group">
             <label>Примечание (необязательно)</label>
-            <input type="text" id="adminPayNote" placeholder="Оплата по договору / аванс">
+            <input type="text" id="adminPayNote" placeholder="Оплата по договору / аванс за товар">
         </div>
         <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
             <button type="button" class="btn btn-outline" onclick="closeAdminPaymentModal()">Отмена</button>
@@ -607,6 +627,7 @@
         </div>
     </div>
 </div>
+
 <div id="editPaymentModal" class="modal" style="z-index: 607;">
     <div class="modal-content" style="max-width: 460px;">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
@@ -2758,12 +2779,16 @@
 
                 const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
         const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
-        aPayments.insertAdjacentHTML('beforeend',
+                aPayments.insertAdjacentHTML('beforeend',
             '<div class="card">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
-                    '<h3 style="margin:0;">Журнал платежей</h3>' +
+                    '<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">' +
+                        '<h3 style="margin:0;">Журнал платежей</h3>' +
+                        '<button type="button" class="btn btn-success" style="padding:7px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
+                    '</div>' +
                     '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                 '</div>' +
+
                 '<div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">' +
                     '<input type="text" id="paymentSearchInput" placeholder="Поиск по № счёта, п/п, клиенту или примечанию..." oninput="renderPaymentsTable()" style="flex:2; min-width:220px;">' +
                     '<select id="paymentClientFilter" onchange="renderPaymentsTable()" style="flex:1; min-width:180px;"><option value="">Все покупатели</option></select>' +
@@ -3741,36 +3766,70 @@
         XLSX.utils.book_append_sheet(wb, ws, 'Акт сверки');
         XLSX.writeFile(wb, `Sverka_${c.name.replace(/[^a-zA-Zа-яА-Я0-9]/g, '_')}.xlsx`);
     }
-        function openAdminPaymentModal(clientIdx) {
-        const c = clients[clientIdx];
-        if (!c) return;
-        window.activeClientCardIdx = clientIdx;
-        document.getElementById('adminPayClientTitle').textContent = c.name;
+           function openAdminPaymentModal(clientIdx = null) {
+        if (!clients || clients.length === 0) {
+            showNotice('Сначала добавьте хотя бы одного клиента.', 'Нет клиентов', '⚠️');
+            return;
+        }
 
-        const unpaidOrders = orders
-            .filter(o => String(o.clientName).trim() === String(c.name).trim() && o.status !== 'deleted' && o.status !== 'cancelled' && !getOrderPaidInfo(o).isFull)
-            .sort((a, b) => a.id - b.id);
+        const clientSel = document.getElementById('adminPayClientSelect');
+        clientSel.innerHTML = clients.map((c, idx) => `<option value="${idx}">${c.name}${c.unp ? ` (УНП ${c.unp})` : ''}</option>`).join('');
+
+        if (clientIdx !== null && clientIdx !== undefined && clients[clientIdx]) {
+            clientSel.value = String(clientIdx);
+        } else {
+            clientSel.value = '0';
+        }
+
+        const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        document.getElementById('adminPayDate').value = nowStr;
+        document.getElementById('adminPayMethod').value = 'Безнал (р/с)';
+        document.getElementById('adminPayDocNum').value = '';
+        document.getElementById('adminPayNote').value = '';
+
+        onAdminPayClientChange();
+        document.getElementById('adminPaymentModal').style.display = 'flex';
+        setTimeout(() => document.getElementById('adminPayAmount').focus(), 60);
+    }
+
+    function onAdminPayClientChange() {
+        const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
+        const c = clients[idx];
+        if (!c) return;
+
+        const clientOrders = orders.filter(o => String(o.clientName).trim() === String(c.name).trim() && o.status !== 'deleted' && o.status !== 'cancelled');
+        const shippedDebt = clientOrders
+            .filter(o => Boolean(o.isShipped) && !getOrderPaidInfo(o).isFull)
+            .reduce((sum, o) => sum + getOrderPaidInfo(o).left, 0);
+        const advanceBal = +(Number(c.balance) || 0).toFixed(2);
+
+        const summaryEl = document.getElementById('adminPayClientSummary');
+        if (summaryEl) {
+            summaryEl.innerHTML =
+                `<span>Долг по отгрузкам: <strong style="color:${shippedDebt > 0 ? 'var(--danger)' : 'var(--text-muted)'};">${shippedDebt.toFixed(2)}${BYN_ICON}</strong></span>` +
+                `<span>Аванс (переплата): <strong style="color:${advanceBal > 0 ? 'var(--success)' : 'var(--text-muted)'};">${advanceBal.toFixed(2)}${BYN_ICON}</strong></span>` +
+                `<span>Отсрочка: <strong>${c.delayDays || 0} дн.</strong></span>`;
+        }
+
+        const unpaidOrders = clientOrders
+            .filter(o => !getOrderPaidInfo(o).isFull)
+            .sort((a, b) => (b.isShipped ? 1 : 0) - (a.isShipped ? 1 : 0) || a.id - b.id);
 
         const sel = document.getElementById('adminPayTargetOrder');
         let opts = '<option value="auto">По договору (автозакрытие долгов + остаток в аванс)</option>';
         unpaidOrders.forEach(o => {
             const { left } = getOrderPaidInfo(o);
-            const tag = o.isShipped ? 'долг по отгрузке' : 'счёт';
-            opts += `<option value="${o.id}">Счёт № ${o.invoiceNum} от ${o.date} (${tag}: ${left.toFixed(2)} BYN)</option>`;
+            const tag = o.isShipped ? 'Накладная / долг' : (isPurePreorderOrder(o) ? 'Под заказ' : 'Счёт / резерв');
+            opts += `<option value="${o.id}">Счёт № ${o.invoiceNum} от ${o.date} — ${tag} (ост. ${left.toFixed(2)} BYN)</option>`;
         });
         sel.innerHTML = opts;
 
         if (unpaidOrders.length > 0) {
             sel.value = String(unpaidOrders[0].id);
-            document.getElementById('adminPayAmount').value = getOrderPaidInfo(unpaidOrders[0]).left.toFixed(2);
         } else {
             sel.value = 'auto';
-            document.getElementById('adminPayAmount').value = '';
         }
-        document.getElementById('adminPayDocNum').value = '';
-        document.getElementById('adminPayNote').value = '';
-        document.getElementById('adminPaymentModal').style.display = 'flex';
-        setTimeout(() => document.getElementById('adminPayAmount').focus(), 60);
+        onAdminPayOrderChange();
     }
 
     function closeAdminPaymentModal() {
@@ -3779,16 +3838,27 @@
 
     function onAdminPayOrderChange() {
         const val = document.getElementById('adminPayTargetOrder').value;
-        if (val === 'auto') return;
+        const hintEl = document.getElementById('adminPayOrderHint');
+        if (val === 'auto') {
+            document.getElementById('adminPayAmount').value = '';
+            if (hintEl) hintEl.textContent = 'Сумма сначала закроет отгруженные накладные и неоплаченные счета, а остаток ляжет на аванс клиента.';
+            return;
+        }
         const ord = orders.find(o => String(o.id) === String(val));
         if (ord) {
-            document.getElementById('adminPayAmount').value = getOrderPaidInfo(ord).left.toFixed(2);
+            const { total, paid, left } = getOrderPaidInfo(ord);
+            document.getElementById('adminPayAmount').value = left.toFixed(2);
+            if (hintEl) {
+                hintEl.innerHTML = `Сумма документа: <strong>${total.toFixed(2)} BYN</strong> • Уже оплачено: <strong>${paid.toFixed(2)} BYN</strong> • Остаток к оплате: <strong style="color:var(--primary);">${left.toFixed(2)} BYN</strong>`;
+            }
         }
     }
 
     function submitAdminPayment() {
-        const c = clients[window.activeClientCardIdx];
+        const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
+        const c = clients[idx];
         if (!c) return;
+
         const rawAmount = parseFloat(String(document.getElementById('adminPayAmount').value).replace(',', '.'));
         if (isNaN(rawAmount) || rawAmount <= 0) {
             showNotice('Укажите сумму платежа больше 0.', 'Ошибка суммы', '⚠️');
@@ -3797,9 +3867,12 @@
 
         let remaining = +rawAmount.toFixed(2);
         const targetId = document.getElementById('adminPayTargetOrder').value;
-        const docNum = (document.getElementById('adminPayDocNum').value || '').trim() || 'п/п';
+        const payMethod = document.getElementById('adminPayMethod').value || 'Безнал (р/с)';
+        const rawDocNum = (document.getElementById('adminPayDocNum').value || '').trim();
+        const docNum = rawDocNum || (payMethod === 'Наличные' ? 'ПКО' : 'п/п');
         const customNote = (document.getElementById('adminPayNote').value || '').trim();
-        const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
+            new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
         let targetList = new Array();
         if (targetId !== 'auto') {
@@ -3821,11 +3894,12 @@
             const newPaid = Math.min(total, +(paid + payForOrder).toFixed(2));
             ord.paidAmount = newPaid;
             if (!Array.isArray(ord.payments)) ord.payments = new Array();
+            const defaultOrderNote = `${payMethod}${payForOrder < left ? ' — частичная оплата' : ' — оплата по счёту'}`;
             ord.payments.push({
-                date: nowStr,
+                date: dateStr,
                 amount: +payForOrder.toFixed(2),
                 docNum: docNum,
-                note: customNote || (payForOrder < left ? 'Частичная оплата по счёту' : 'Оплата по счёту')
+                note: customNote ? `${payMethod}: ${customNote}` : defaultOrderNote
             });
 
             if (total - newPaid <= 0.009) {
@@ -3839,10 +3913,10 @@
             c.balance = +((Number(c.balance) || 0) + remaining).toFixed(2);
             if (!Array.isArray(c.directPayments)) c.directPayments = new Array();
             c.directPayments.push({
-                date: nowStr,
+                date: dateStr,
                 amount: remaining,
                 docNum: docNum,
-                note: customNote || 'Аванс / переплата по договору'
+                note: customNote ? `${payMethod}: ${customNote}` : `${payMethod}: аванс по договору`
             });
             localStorage.setItem('b2b_clients', JSON.stringify(clients));
             if (currentClient && String(currentClient.id) === String(c.id)) {
@@ -3855,15 +3929,18 @@
         renderOrdersTable();
         renderAdminProducts();
         if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (typeof renderCatalog === 'function') renderCatalog(false);
         if (window.crmUpdateStats) window.crmUpdateStats();
-        renderClientCard();
+        if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') {
+            renderClientCard();
+        }
 
-        const extraMsg = remaining > 0.009 ? ` Из них ${remaining.toFixed(2)} BYN зачислено в переплату (аванс) клиента.` : '';
+        const extraMsg = remaining > 0.009 ? ` Из них ${remaining.toFixed(2)} BYN зачислено в аванс клиента.` : '';
         const stockMsg = stockDeductedAny ? ' Складские остатки по закрытым счетам списаны.' : '';
-        showNotice(`Платёж на сумму ${rawAmount.toFixed(2)} BYN успешно проведён.${extraMsg}${stockMsg}`, 'Платёж зачислен', '✅');
+        showNotice(`Платёж от «${c.name}» на сумму ${rawAmount.toFixed(2)} BYN (${payMethod}) проведён.${extraMsg}${stockMsg}`, 'Платёж зачислен', '✅');
     }
-    let editingPaymentCtx = null;
+
 
     function openEditPaymentModal(orderId, paymentIdx) {
         const order = orders.find(o => o.id === orderId);
