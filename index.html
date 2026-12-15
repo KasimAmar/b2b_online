@@ -1562,15 +1562,15 @@
                 ? `<span class="badge badge-green">${bal.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx}, ${bal.toFixed(2)})" title="Оформить возврат предоплаты клиенту">Возврат</button>`
                 : `<span style="color: var(--text-muted); font-size: 12px;">0.00${BYN_ICON}</span>`;
 
-            const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
+                        const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
             return `<tr><td><button type="button" class="crm-link-btn" onclick="openClientCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку операций и сверку">${c.name}</button></td><td>${codeDisplay}</td><td>${c.discount}%</td><td>${c.delayDays} дн.</td><td>${balanceHtml}</td>
 
                 <td><div style="display: flex; gap: 6px; align-items: center;">${resetBtn}
                     <button class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="editClient(${idx})">Изменить</button>
-                    <button class="btn btn-danger" style="padding:4px 10px; font-size:12px;" onclick="deleteClient(${idx})">Удалить</button>
                 </div></td></tr>`;
         }).join('');
     }
+
 
         function getClientRealSaldo(c) {
         if (!c) return 0;
@@ -1722,10 +1722,28 @@
         localStorage.setItem('b2b_clients', JSON.stringify(clients)); renderClientsTable();
         showNotice(`Личный код клиента «${c.name}» сброшен. Новый временный код: ${newCode.trim()}`, 'Код сброшен', '✅');
     }
-    async function deleteClient(idx) {
-        const ok = await showConfirm(`Удалить клиента «${clients[idx].name}» из списка?`, 'Удаление клиента', '🗑️', 'Удалить', true);
-        if (!ok) return; clients.splice(idx, 1); localStorage.setItem('b2b_clients', JSON.stringify(clients)); renderClientsTable();
+        async function deleteClient(idx) {
+        const c = clients[idx];
+        if (!c) return;
+        const pass = await showPrompt(
+            `Для безвозвратного удаления клиента «${c.name}» введите пароль администратора:`,
+            'Удаление клиента',
+            'password',
+            'Введите пароль администратора'
+        );
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+            return;
+        }
+        clients.splice(idx, 1);
+        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        if (window.crmNavigate) window.crmNavigate('admin-clients');
+        else renderClientsTable();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showNotice(`Клиент «${c.name}» удалён.`, 'Удалено', '🗑️');
     }
+
 
     function handleExcelSelect(e) {
         const file = e.target.files[0]; if (!file) return;
@@ -3963,14 +3981,14 @@ async function restoreSupplyToTransit(supplyId) {
                         `<span class="badge badge-green">Скидка: ${c.discount}%</span>` +
                         `<span class="badge badge-yellow">Отсрочка: ${c.delayDays} дн.</span>` +
                     '</div>' +
-                                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn" onclick="openAdminPaymentModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" onclick="editClient(${idx})">Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
+                        `<button type="button" class="btn btn-outline" style="color:var(--danger); border-color:#fecaca;" onclick="deleteClient(${idx})">🗑️ Удалить</button>` +
                     '</div>' +
-
                 '</div>' +
             '</div>' +
 
@@ -4954,7 +4972,7 @@ async function restoreSupplyToTransit(supplyId) {
                 : `<span style="color:var(--text-muted); font-size:12px;">0.00 ${curr}</span>`;
             const contactText = [s.contact, s.phone].filter(Boolean).join(' • ') || '—';
 
-            return `<tr>
+                       return `<tr>
                 <td><button type="button" class="crm-link-btn" onclick="openSupplierCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку поставщика">${s.name}</button></td>
                 <td><span class="badge badge-yellow">${curr}</span></td>
                 <td>${s.delayDays || 0} дн.</td>
@@ -4962,11 +4980,11 @@ async function restoreSupplyToTransit(supplyId) {
                 <td>${saldoHtml}</td>
                 <td><div style="display:flex; gap:6px; align-items:center;">
                     <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="editSupplier(${idx})">Изменить</button>
-                    <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:12px;" onclick="deleteSupplier(${idx})">Удалить</button>
                 </div></td>
             </tr>`;
         }).join('');
     }
+
 
     function openNewSupplierModal() {
         document.getElementById('editSupplierId').value = '';
@@ -5035,15 +5053,28 @@ async function restoreSupplyToTransit(supplyId) {
         closeSupplierFormModal();
     }
 
-    async function deleteSupplier(idx) {
+        async function deleteSupplier(idx) {
         const s = suppliers[idx];
         if (!s) return;
-        const ok = await showConfirm(`Удалить поставщика «${s.name}» из справочника?`, 'Удаление поставщика', '🗑️', 'Удалить', true);
-        if (!ok) return;
+        const pass = await showPrompt(
+            `Для безвозвратного удаления поставщика «${s.name}» введите пароль администратора:`,
+            'Удаление поставщика',
+            'password',
+            'Введите пароль администратора'
+        );
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+            return;
+        }
         suppliers.splice(idx, 1);
         localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
-        renderSuppliersTable();
+        if (window.crmNavigate) window.crmNavigate('admin-suppliers');
+        else renderSuppliersTable();
+        showNotice(`Поставщик «${s.name}» удалён.`, 'Удалено', '🗑️');
     }
+
+    
     function openSupplierCard(idx) {
         if (!suppliers || !suppliers[idx]) return;
         window.activeSupplierCardIdx = idx;
@@ -5281,12 +5312,13 @@ async function restoreSupplyToTransit(supplyId) {
                         `<span class="badge badge-yellow">Валюта: ${curr}</span>` +
                         `<span class="badge badge-green">Отсрочка: ${s.delayDays || 0} дн.</span>` +
                     '</div>' +
-                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewSupplyModal(${idx})">+ Новая поставка</button>` +
                         `<button type="button" class="btn" onclick="openAdminSupplierPayModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" onclick="editSupplier(${idx})">Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportSupplierReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundSupplierBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
+                        `<button type="button" class="btn btn-outline" style="color:var(--danger); border-color:#fecaca;" onclick="deleteSupplier(${idx})">🗑️ Удалить</button>` +
                     '</div>' +
                 '</div>' +
             '</div>' +
