@@ -1449,9 +1449,33 @@
         }).join('');
     }
 
-    async function refundClientBalance(idx) {
+        function getClientRealSaldo(c) {
+        if (!c) return 0;
+        const clientOrders = orders.filter(o => String(o.clientName).trim() === String(c.name).trim() && o.status !== 'deleted');
+        let prihod = 0, rashod = 0;
+        clientOrders.forEach(o => {
+            if (o.isShipped) rashod += Number(o.totalWithVat) || 0;
+            if (Array.isArray(o.payments)) {
+                o.payments.forEach(p => {
+                    if (!String(p.date || '').includes('зачёт')) prihod += Number(p.amount) || 0;
+                });
+            } else if (o.status === 'paid') {
+                prihod += Number(o.totalWithVat) || 0;
+            }
+        });
+        if (Array.isArray(c.directPayments)) {
+            c.directPayments.forEach(dp => { prihod += Number(dp.amount) || 0; });
+        }
+        if (Array.isArray(c.refundHistory)) {
+            c.refundHistory.forEach(r => { rashod += Number(r.amount) || 0; });
+        }
+        return +(prihod - rashod).toFixed(2);
+    }
+
+    async function refundClientBalance(idx, maxOverride = null) {
         const c = clients[idx];
         if (!c) return;
+
         const bal = +(Number(c.balance) || 0).toFixed(2);
         if (bal <= 0) return;
 
