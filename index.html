@@ -4327,14 +4327,37 @@
             localStorage.setItem('b2b_clients', JSON.stringify(clients));
         }
 
-               closeEditPaymentModal();
+                      if (editingPaymentCtx.mode === 'sup_order') {
+            const sup = supplies.find(x => x.id === editingPaymentCtx.supplyId);
+            if (!sup || !sup.payments[editingPaymentCtx.paymentIdx]) return;
+            const total = +(Number(sup.totalAmount) || 0).toFixed(2);
+            const otherPaid = +(sup.payments.reduce((acc, it, idx) => idx === editingPaymentCtx.paymentIdx ? acc : acc + (Number(it.amount) || 0), 0)).toFixed(2);
+            const maxAllowed = Math.max(0, +(total - otherPaid).toFixed(2));
+            if (newAmt > maxAllowed + 0.01) {
+                showNotice(`Сумма оплаты по этой поставке не может превышать ${maxAllowed.toFixed(2)} ${sup.currency || 'EUR'}.`, 'Превышена сумма поставки', '⚠️');
+                return;
+            }
+            sup.payments[editingPaymentCtx.paymentIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Оплата по поставке' };
+            sup.paidAmount = Math.min(total, +(otherPaid + newAmt).toFixed(2));
+            localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+        } else if (editingPaymentCtx.mode === 'sup_direct') {
+            const s = suppliers[editingPaymentCtx.supplierIdx];
+            if (!s || !s.directPayments[editingPaymentCtx.directIdx]) return;
+            s.directPayments[editingPaymentCtx.directIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Предоплата поставщику' };
+            localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+        }
+
+        closeEditPaymentModal();
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+        if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+        if (typeof renderSupplierCard === 'function') renderSupplierCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderClientCard();
         showNotice('Изменения по платёжному документу сохранены!', 'Платёж обновлён', '✅');
     }
+
 
 
         async function deleteEditedPayment() {
@@ -4377,14 +4400,32 @@
             }
         }
 
-                       closeEditPaymentModal();
+                            if (editingPaymentCtx.mode === 'sup_order') {
+            const sup = supplies.find(x => x.id === editingPaymentCtx.supplyId);
+            if (sup && sup.payments[editingPaymentCtx.paymentIdx]) {
+                sup.payments.splice(editingPaymentCtx.paymentIdx, 1);
+                sup.paidAmount = +(sup.payments.reduce((acc, it) => acc + (Number(it.amount) || 0), 0)).toFixed(2);
+                localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+            }
+        } else if (editingPaymentCtx.mode === 'sup_direct') {
+            const s = suppliers[editingPaymentCtx.supplierIdx];
+            if (s && s.directPayments[editingPaymentCtx.directIdx]) {
+                s.directPayments.splice(editingPaymentCtx.directIdx, 1);
+                localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+            }
+        }
+
+        closeEditPaymentModal();
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+        if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+        if (typeof renderSupplierCard === 'function') renderSupplierCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderClientCard();
         showNotice('Платёж удалён, расчёты обновлены.', 'Удалено', '🗑️');
     }
+
 
     async function deleteClientRefund(refundIdx) {
         const c = clients[window.activeClientCardIdx];
@@ -4889,7 +4930,7 @@
                 });
             }
 
-            if (Array.isArray(x.payments)) {
+                       if (Array.isArray(x.payments)) {
                 x.payments.forEach((p, pIdx) => {
                     const pSum = +(Number(p.amount) || 0).toFixed(2);
                     if (pSum <= 0) return;
@@ -4898,7 +4939,7 @@
                         sortId: x.id + 0.1 + pIdx * 0.01,
                         type: 'Плат',
                         badgeStyle: 'background:#d1fae5; color:#065f46;',
-                        docTitle: `№ ${x.docNum || x.id}`,
+                        docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${x.id}, ${pIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">№ ${x.docNum || x.id}</a>`,
                         docNum: p.docNum || 'п/п',
                         date: p.date,
                         paidSum: pSum,
@@ -4919,7 +4960,7 @@
                     sortId: Date.now() + dpIdx,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
-                    docTitle: 'Предопл.',
+                    docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierDirectPayModal(${dpIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`,
                     docNum: dp.docNum || 'п/п',
                     date: dp.date,
                     paidSum: dpSum,
@@ -4939,7 +4980,7 @@
                     sortId: Date.now() + 100 + rIdx,
                     type: 'Возвр',
                     badgeStyle: 'background:#fee2e2; color:#991b1b;',
-                    docTitle: 'Возврат',
+                    docTitle: `<a href="javascript:void(0)" onclick="deleteSupplierRefund(${rIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`,
                     docNum: 'Возвр.',
                     date: r.date,
                     paidSum: 0,
@@ -5731,7 +5772,52 @@
             showNotice(`Изменения по поставке № ${sup.docNum} сохранены!`, 'Поставка обновлена', '✅');
         }
     }
- 
+     function openEditSupplierPaymentModal(supplyId, paymentIdx) {
+        const sup = supplies.find(x => x.id === supplyId);
+        if (!sup || !Array.isArray(sup.payments) || !sup.payments[paymentIdx]) return;
+        const p = sup.payments[paymentIdx];
+        const curr = sup.currency || 'EUR';
+
+        editingPaymentCtx = { mode: 'sup_order', supplyId: sup.id, paymentIdx };
+        document.getElementById('editPayOrderTitle').textContent = `по поставке № ${sup.docNum || sup.id} (${curr})`;
+        document.getElementById('editPayAmount').value = Number(p.amount).toFixed(2);
+        document.getElementById('editPayDate').value = p.date || '';
+        document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
+        document.getElementById('editPayNote').value = p.note || '';
+        document.getElementById('editPaymentModal').style.display = 'flex';
+    }
+
+    function openEditSupplierDirectPayModal(directIdx) {
+        const s = suppliers[window.activeSupplierCardIdx];
+        if (!s || !Array.isArray(s.directPayments) || !s.directPayments[directIdx]) return;
+        const dp = s.directPayments[directIdx];
+        const curr = s.currency || 'EUR';
+
+        editingPaymentCtx = { mode: 'sup_direct', supplierIdx: window.activeSupplierCardIdx, directIdx };
+        document.getElementById('editPayOrderTitle').textContent = `(предоплата поставщику, ${curr})`;
+        document.getElementById('editPayAmount').value = Number(dp.amount).toFixed(2);
+        document.getElementById('editPayDate').value = dp.date || '';
+        document.getElementById('editPayDocNum').value = dp.docNum || 'п/п';
+        document.getElementById('editPayNote').value = dp.note || '';
+        document.getElementById('editPaymentModal').style.display = 'flex';
+    }
+
+    async function deleteSupplierRefund(refundIdx) {
+        const s = suppliers[window.activeSupplierCardIdx];
+        if (!s || !Array.isArray(s.refundHistory) || !s.refundHistory[refundIdx]) return;
+        const pass = await showPrompt('Для удаления записи о возврате от поставщика введите пароль администратора:', 'Удаление возврата', 'password', 'Введите пароль администратора');
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+            return;
+        }
+        s.refundHistory.splice(refundIdx, 1);
+        localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+        renderSuppliersTable();
+        if (typeof renderSupplierCard === 'function') renderSupplierCard();
+        showNotice('Запись о возврате удалена, расчёты пересчитаны.', 'Удалено', '🗑️');
+    }
+
 
 
 </script>
