@@ -856,21 +856,24 @@
     const DEFAULT_SETTINGS = { companyName: "ООО «ТехноОпт Трейд»", phone: "", minOrder: 0, eurRate: 3.50, rateMarkup: 3, logo: "" };
     const DEFAULT_CLIENTS = [{ id: 1, name: "Клиент 1", requisites: "", code: "1001", discount: 0, delayDays: 0 }];
     const DEFAULT_PRODUCTS = [
-        { sku: "БЛ-1050", name: "Болт с шестигранной головкой М10х50 оц. (уп. 100 шт)", category: "Крепеж", price: 24.50, stock: 450, weight: 2.8 },
-        { sku: "БЛ-1260", name: "Болт с шестигранной головкой М12х60 оц. (уп. 50 шт)", category: "Крепеж", price: 19.80, stock: 310, weight: 2.4 },
-        { sku: "ГК-1000", name: "Гайка шестигранная М10 DIN 934 оц. (уп. 200 шт)", category: "Крепеж", price: 14.20, stock: 800, weight: 2.1 },
-        { sku: "ШБ-1000", name: "Шайба плоская М10 DIN 125 оц. (уп. 500 шт)", category: "Крепеж", price: 11.00, stock: 620, weight: 1.9 },
-        { sku: "СМ-4275", name: "Саморез по дереву 4.2х75 фосфатированный (уп. 500 шт)", category: "Саморезы", price: 16.40, stock: 1200, weight: 2.5 },
-        { sku: "СМ-3535", name: "Саморез по металлу 3.5х35 (уп. 1000 шт)", category: "Саморезы", price: 18.90, stock: 950, weight: 2.2 },
-        { sku: "АН-1010", name: "Анкер клиновой 10х100 с гайкой (уп. 50 шт)", category: "Анкера", price: 38.00, stock: 140, weight: 3.1 },
-        { sku: "ДБ-0860", name: "Дюбель-гвоздь 8х60 потайной бортик (уп. 100 шт)", category: "Дюбели", price: 8.50, stock: 1500, weight: 0.9 },
-        { sku: "КР-1252", name: "Круг отрезной по металлу 125х1.2х22 мм Луга", category: "Расходники", price: 1.45, stock: 2400, weight: 0.08 },
-        { sku: "КР-2302", name: "Круг отрезной по металлу 230х2.0х22 мм Луга", category: "Расходники", price: 3.80, stock: 890, weight: 0.25 },
-        { sku: "БР-0611", name: "Бур по бетону SDS-plus 6х110 мм", category: "Оснастка", price: 3.20, stock: 340, weight: 0.06 },
-        { sku: "БР-0816", name: "Бур по бетону SDS-plus 8х160 мм", category: "Оснастка", price: 4.50, stock: 280, weight: 0.09 },
-        { sku: "ПН-7500", name: "Пена монтажная профессиональная всесезонная 750 мл", category: "Химия", price: 15.60, stock: 420, weight: 0.85 },
-        { sku: "ГР-3100", name: "Герметик силиконовый универсальный прозрачный 310 мл", category: "Химия", price: 9.40, stock: 310, weight: 0.35 },
-        { sku: "ПР-1000", name: "Перчатки рабочие ХБ с ПВХ точкой (уп. 10 пар)", category: "СИЗ", price: 8.90, stock: 500, weight: 0.6 }
+          const DEFAULT_PRODUCTS = [
+        { sku: "БЛ-1050", name: "Болт с шестигранной головкой М10х50 оц. (уп. 100 шт)", category: "Крепеж", price: 24.50, stock: 100, weight: 2.8 },
+        { sku: "БЛ-1260", name: "Болт с шестигранной головкой М12х60 оц. (уп. 50 шт)", category: "Крепеж", price: 19.80, stock: 100, weight: 2.4 },
+        { sku: "ГК-1000", name: "Гайка шестигранная М10 DIN 934 оц. (уп. 200 шт)", category: "Крепеж", price: 14.20, stock: 100, weight: 2.1 },
+        { sku: "ШБ-1000", name: "Шайба плоская М10 DIN 125 оц. (уп. 500 шт)", category: "Крепеж", price: 11.00, stock: 100, weight: 1.9 },
+        { sku: "СМ-4275", name: "Саморез по дереву 4.2х75 фосфатированный (уп. 500 шт)", category: "Саморезы", price: 16.40, stock: 100, weight: 2.5 },
+        { sku: "СМ-3535", name: "Саморез по металлу 3.5х35 (уп. 1000 шт)", category: "Саморезы", price: 18.90, stock: 100, weight: 2.2 },
+        { sku: "АН-1010", name: "Анкер клиновой 10х100 с гайкой (уп. 50 шт)", category: "Анкера", price: 38.00, stock: 100, weight: 3.1 },
+        { sku: "ДБ-0860", name: "Дюбель-гвоздь 8х60 потайной бортик (уп. 100 шт)", category: "Дюбели", price: 8.50, stock: 100, weight: 0.9 },
+        { sku: "КР-1252", name: "Круг отрезной по металлу 125х1.2х22 мм Луга", category: "Расходники", price: 1.45, stock: 100, weight: 0.08 },
+        { sku: "КР-2302", name: "Круг отрезной по металлу 230х2.0х22 мм Луга", category: "Расходники", price: 3.80, stock: 100, weight: 0.25 },
+        { sku: "БР-0611", name: "Бур по бетону SDS-plus 6х110 мм", category: "Оснастка", price: 3.20, stock: 100, weight: 0.06 },
+        { sku: "БР-0816", name: "Бур по бетону SDS-plus 8х160 мм", category: "Оснастка", price: 4.50, stock: 100, weight: 0.09 },
+        { sku: "ПН-7500", name: "Пена монтажная профессиональная всесезонная 750 мл", category: "Химия", price: 15.60, stock: 100, weight: 0.85 },
+        { sku: "ГР-3100", name: "Герметик силиконовый универсальный прозрачный 310 мл", category: "Химия", price: 9.40, stock: 100, weight: 0.35 },
+        { sku: "ПР-1000", name: "Перчатки рабочие ХБ с ПВХ точкой (уп. 10 пар)", category: "СИЗ", price: 8.90, stock: 100, weight: 0.6 }
+    ];
+
     ];
     let settings = JSON.parse(localStorage.getItem('b2b_settings')) || DEFAULT_SETTINGS;
     let clients = JSON.parse(localStorage.getItem('b2b_clients')) || DEFAULT_CLIENTS;
