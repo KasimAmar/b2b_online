@@ -5730,8 +5730,8 @@ async function restoreSupplyToTransit(supplyId) {
         const reqDisAttr = (isLocked || isReceived) ? 'disabled' : '';
         const recDisAttr = (isLocked || !isReceived) ? 'disabled' : '';
 
-        const statusPills =
-            `<span class="badge" style="${!isReceived && !isLocked ? 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;' : 'background:#f1f5f9; color:#94a3b8;'}">Заказ в пути</span>` +
+               const statusPills =
+            `<button type="button" onclick="restoreDraftSupplyFromModal()" ${!isLocked ? 'disabled' : ''} style="border:1px solid ${!isReceived && !isLocked ? '#f59e0b' : (isLocked ? '#cbd9ee' : 'transparent')}; background:${!isReceived && !isLocked ? '#fef3c7' : (isLocked ? '#fff' : '#f1f5f9')}; color:${!isReceived && !isLocked ? '#92400e' : (isLocked ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'pointer' : 'default'};" title="${isLocked ? 'Восстановить аннулированную поставку в «Заказ в пути»' : ''}">Заказ в пути</button>` +
             `<button type="button" onclick="convertDraftSupplyToReceived()" ${isReceived || isLocked ? 'disabled' : ''} style="border:1px solid ${isReceived && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${isReceived && !isLocked ? '#dbeafe' : '#fff'}; color:${isReceived && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isReceived || isLocked ? 'default' : 'pointer'};" title="Оприходовать товар на склад">Приход на склад</button>` +
             `<button type="button" onclick="deleteDraftSupplyFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать поставку">Удалён</button>`;
 
@@ -5877,7 +5877,7 @@ async function restoreSupplyToTransit(supplyId) {
         viewSupplyDetails(sup.id);
     }
 
-    async function deleteDraftSupplyFromModal() {
+       async function deleteDraftSupplyFromModal() {
         if (!editingSupplyDraft) return;
         const supId = editingSupplyDraft.supplyId;
         await deleteSupplyWithAdminPass(supId);
@@ -5886,6 +5886,17 @@ async function restoreSupplyToTransit(supplyId) {
             viewSupplyDetails(supId);
         }
     }
+
+    async function restoreDraftSupplyFromModal() {
+        if (!editingSupplyDraft || editingSupplyDraft.status !== 'deleted') return;
+        const supId = editingSupplyDraft.supplyId;
+        await restoreSupplyToTransit(supId);
+        const updated = supplies.find(x => x.id === supId);
+        if (updated && updated.status !== 'deleted') {
+            viewSupplyDetails(supId);
+        }
+    }
+
 
     function saveAdminSupplyChanges(silent = false) {
         const d = editingSupplyDraft;
