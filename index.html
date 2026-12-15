@@ -2107,9 +2107,20 @@
             `<span class="badge" style="${d.isShipped && d.status !== 'deleted' ? 'background:#dbeafe; color:#1e40af; border:1px solid #3b82f6;' : 'background:#f1f5f9; color:#94a3b8;'}">Накладная</span>` +
             `<span class="badge" style="${d.status === 'deleted' ? 'background:#fee2e2; color:#991b1b; border:1px solid #ef4444;' : 'background:#f1f5f9; color:#94a3b8;'}">Удалён</span>`;
 
+                const origOrder = orders.find(o => o.id === d.orderId);
+        const origWasDeducted = origOrder && (Boolean(origOrder.stockDeducted) || origOrder.status === 'paid' || Boolean(origOrder.isShipped));
+        const origIsReserved = origOrder && origOrder.status === 'reserved' && !origOrder.isShipped && origOrder.expiresAt > Date.now();
+
         const rowsHtml = d.items.map((it, i) => {
-            const avail = Number(getAvailableStock(it.sku)) || 0;
+            let lockedByThisOrder = 0;
+            if (origOrder && (origWasDeducted || origIsReserved)) {
+                const origIt = origOrder.items.find(x => String(x.sku).trim() === String(it.sku).trim());
+                if (origIt) lockedByThisOrder = origIt.stockQty !== undefined ? Number(origIt.stockQty) : Number(origIt.qty);
+            }
+            const baseAvail = (Number(getAvailableStock(it.sku)) || 0) + lockedByThisOrder;
+            const avail = Math.max(0, baseAvail - (Number(it.qty) || 0));
             const rowSum = +(it.priceByn * it.qty).toFixed(2);
+
             const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
             return `<tr>` +
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
@@ -2306,15 +2317,14 @@
         if (wasDeducted) localStorage.setItem('b2b_products', JSON.stringify(products));
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
 
-        closeOrderModal();
-        renderOrdersTable();
+                renderOrdersTable();
         renderAdminProducts();
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
+        viewOrderDetails(order.id);
         showNotice(`Изменения по документу № ${order.invoiceNum} сохранены!`, 'Документ обновлён', '✅');
     }
-
 
 
     function renderBuyerProfile() {
