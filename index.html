@@ -3394,28 +3394,29 @@
                 });
             }
 
-                        if (Array.isArray(o.payments) && o.payments.length > 0) {
+                                   if (Array.isArray(o.payments) && o.payments.length > 0) {
                 o.payments.forEach((p, pIdx) => {
                     const pSum = +(Number(p.amount) || 0).toFixed(2);
                     if (pSum <= 0) return;
                     if (String(p.date || '').includes('зачёт')) return;
                     totalPrihod = +(totalPrihod + pSum).toFixed(2);
 
-                                       ops.push({
+                    ops.push({
                         sortId: o.id + 0.1 + pIdx * 0.01,
-                        type: isOffset ? 'Зачёт' : 'Плат',
-                        badgeStyle: isOffset ? 'background:#fef3c7; color:#92400e;' : 'background:#d1fae5; color:#065f46;',
+                        type: 'Плат',
+                        badgeStyle: 'background:#d1fae5; color:#065f46;',
                         invoiceNum: o.invoiceNum,
                         orderId: o.id,
                         paymentIdx: pIdx,
                         docNum: p.docNum || 'п/п',
-                        date: String(p.date || '').replace(' (зачёт аванса)', '').replace(' (зачёт предоплаты)', ''),
-                        prihod: isOffset ? 0 : pSum,
-                        offsetSum: isOffset ? pSum : 0,
+                        date: p.date,
+                        prihod: pSum,
                         rashod: 0,
-                        note: isOffset ? `Зачёт предоплаты в счёт № ${o.invoiceNum}` : (o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту')),
+                        note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту'),
                         canPay: false
                     });
+                });
+
 
                 });
             } else if (o.status === 'paid') {
