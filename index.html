@@ -1898,14 +1898,16 @@
             const payBtnLabel = isPartial ? 'Доплата' : 'Оплачен';
 
             let statusHtml = '', actionsHtml = '';
-                        if (o.status === 'deleted') {
-                const refHint = o.refundedToBalance > 0
-                    ? `<div style="font-size: 11px; color: #065f46; margin-top: 2px;">💰 В переплату клиента: ${Number(o.refundedToBalance).toFixed(2)}${BYN_ICON}</div>`
-                    : '';
-                statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
-                    `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>${refHint}`;
-                actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>`;
-            }
+                       if (o.status === 'deleted') {
+    const refHint = o.refundedToBalance > 0
+        ? `<div style="font-size: 11px; color: #065f46; margin-top: 2px;">💰 В переплату клиента: ${Number(o.refundedToBalance).toFixed(2)}${BYN_ICON}</div>`
+        : '';
+    statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span>` +
+        `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${o.deleteReason || 'Не указана'}</div>${refHint}`;
+    actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${o.deletedAt || ''}</span>` +
+        `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ В счёт</button>`;
+}
+
 
             else if (o.isShipped && !isFull) {
                 const unpaidBadge = isPartial
@@ -2295,13 +2297,13 @@
         const totalBynVat = +(sumBynNoVat + vatByn).toFixed(2);
         sumEurWithVat = +sumEurWithVat.toFixed(2);
 
-        const isLocked = d.status === 'deleted';
+               const isLocked = d.status === 'deleted';
         const disAttr = isLocked ? 'disabled' : '';
         const reqDisAttr = (isLocked || d.isShipped) ? 'disabled' : '';
         const naklDisAttr = (isLocked || !d.isShipped) ? 'disabled' : '';
 
         const statusPills =
-            `<span class="badge" style="${!d.isShipped && !isLocked ? 'background:#fef3c7; color:#92400e; border:1px solid #f59e0b;' : 'background:#f1f5f9; color:#94a3b8;'}">Счёт</span>` +
+            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!isLocked ? 'disabled' : ''} style="border:1px solid ${!d.isShipped && !isLocked ? '#f59e0b' : (isLocked ? '#cbd9ee' : 'transparent')}; background:${!d.isShipped && !isLocked ? '#fef3c7' : (isLocked ? '#fff' : '#f1f5f9')}; color:${!d.isShipped && !isLocked ? '#92400e' : (isLocked ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'pointer' : 'default'};" title="${isLocked ? 'Восстановить аннулированный документ в состояние «Счёт»' : ''}">Счёт</button>` +
             `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${d.isShipped || isLocked ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
             `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
 
@@ -2720,6 +2722,107 @@
             '🗑️'
         );
     }
+async function restoreOrderToInvoice(orderId) {
+    const order = orders.find(o => o.id === orderId);
+    if (!order || order.status !== 'deleted') return;
+
+    const pass = await showPrompt(
+        `Восстановить аннулированный документ № ${order.invoiceNum} в состояние «Счёт»? Товары будут зарезервированы на складе.`,
+        'Восстановление счёта',
+        'password',
+        'Введите пароль администратора'
+    );
+    if (pass === null) return;
+    if (pass !== 'zxcv') {
+        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+        return;
+    }
+
+    if (order.refundedToBalance > 0) {
+        const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+        if (clientObj) {
+            clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) - Number(order.refundedToBalance)).toFixed(2));
+            localStorage.setItem('b2b_clients', JSON.stringify(clients));
+            if (currentClient && String(currentClient.id) === String(clientObj.id)) {
+                currentClient.balance = clientObj.balance;
+            }
+        }
+        delete order.refundedToBalance;
+    }
+
+    let hasPre = false;
+    (order.items || []).forEach(it => {
+        const qty = Number(it.reqQty !== undefined ? it.reqQty : it.qty) || 0;
+        const avail = Number(getAvailableStock(it.sku)) || 0;
+        it.qty = qty;
+        it.reqQty = qty;
+        it.stockQty = Math.min(qty, avail);
+        it.preorderQty = Math.max(0, qty - avail);
+        if (it.preorderQty > 0) hasPre = true;
+    });
+
+    const hours = settings.reserveHours ?? 48;
+    const { isFull } = getOrderPaidInfo(order);
+
+    order.isShipped = false;
+    order.stockDeducted = false;
+    order.hasPreorder = hasPre;
+    delete order.shippedAt;
+    delete order.deleteReason;
+    delete order.deletedAt;
+
+    if (isFull) {
+        order.status = 'paid';
+        deductOrderStockOnce(order);
+    } else {
+        order.status = 'reserved';
+        order.expiresAt = Date.now() + hours * 3600 * 1000;
+    }
+
+    localStorage.setItem('b2b_orders', JSON.stringify(orders));
+    renderOrdersTable();
+    renderAdminProducts();
+    if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+    if (typeof renderClientsTable === 'function') renderClientsTable();
+    if (typeof renderClientCard === 'function') renderClientCard();
+    if (window.crmUpdateStats) window.crmUpdateStats();
+
+    showNotice(`Документ № ${order.invoiceNum} восстановлен в состояние «Счёт»!`, 'Счёт восстановлен', '♻️');
+}
+
+async function restoreSupplyToTransit(supplyId) {
+    const sup = supplies.find(x => x.id === supplyId);
+    if (!sup || sup.status !== 'deleted') return;
+
+    const pass = await showPrompt(
+        `Восстановить аннулированную поставку № ${sup.docNum || sup.id} в состояние «Заказ в пути»?`,
+        'Восстановление поставки',
+        'password',
+        'Введите пароль администратора'
+    );
+    if (pass === null) return;
+    if (pass !== 'zxcv') {
+        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+        return;
+    }
+
+    (sup.items || []).forEach(it => {
+        const q = Number(it.reqQty !== undefined ? it.reqQty : it.qty) || 0;
+        it.reqQty = q;
+        it.qty = q;
+    });
+
+    sup.status = 'in_transit';
+    delete sup.receivedAt;
+    delete sup.deleteReason;
+
+    localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+    renderSuppliersTable();
+    if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
+    if (typeof renderSupplierCard === 'function') renderSupplierCard();
+
+    showNotice(`Поставка № ${sup.docNum || sup.id} восстановлена в состояние «Заказ в пути»!`, 'Поставка восстановлена', '♻️');
+}
 
     (function initModernCRM() {
 
@@ -3570,8 +3673,10 @@
                 noteText = isPartial ? `Резерв (${hrs} ч.) • Аванс ${paid.toFixed(2)} BYN` : `Резерв (ост. ${hrs} ч.)`;
             }
 
-            let rowBtns = '';
-            if (o.status !== 'deleted' && o.status !== 'cancelled') {
+                        let rowBtns = '';
+            if (o.status === 'deleted') {
+                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ В счёт</button>`;
+            } else if (o.status !== 'cancelled') {
                 if (!isFull) {
                     rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${o.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
                 }
@@ -3580,6 +3685,7 @@
             }
 
             const rowBg = o.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
+
             return `<tr style="${rowBg}">` +
                 `<td>${stateBadge}</td>` +
                 `<td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ${o.invoiceNum}</a></td>` +
@@ -4927,8 +5033,10 @@
                 else if (!noteText) noteText = 'Ожидает поступления на склад';
             }
 
-            let rowBtns = '';
-            if (x.status === 'in_transit') {
+                        let rowBtns = '';
+            if (x.status === 'deleted') {
+                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть поставку в «Заказ в пути»">♻️ Восстановить</button>`;
+            } else if (x.status === 'in_transit') {
                 if (!isFull) {
                     rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="openAdminSupplierPayModal(${idx}, ${x.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
                 }
@@ -4937,6 +5045,7 @@
             }
 
             const rowBg = x.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
+
                         return `<tr style="${rowBg}">` +
                 `<td>${stateBadge}</td>` +
                 `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать поставку">№ ${x.docNum || x.id}</a></td>` +
@@ -5933,9 +6042,12 @@
             let actionsHtml = '';
 
             if (x.status === 'deleted') {
-                kindBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
-                statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${x.deleteReason || ''}</div>`;
-                actionsHtml = '<span style="color:var(--text-muted); font-size:11px;">Удалён</span>';
+    kindBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
+    statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${x.deleteReason || ''}</div>`;
+    actionsHtml = `<span style="color:var(--text-muted); font-size:11px;">Удалён</span>` +
+        `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть в заказ в пути">♻️ Восстановить</button>`;
+}
+
             } else {
                 kindBadge = x.status === 'received'
                     ? '<span class="badge" style="background:#dbeafe; color:#1e40af;">Приход</span>'
