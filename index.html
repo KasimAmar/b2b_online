@@ -2133,10 +2133,8 @@
             const rowVat = +(rowSum * 0.20).toFixed(2);
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
             const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
-
-
-            const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
             return `<tr>` +
+
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
                 `<td><strong>${it.sku}</strong></td>` +
                 `<td style="max-width:260px;">${it.name}</td>` +
