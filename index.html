@@ -563,10 +563,14 @@
             <div><label>Персональная скидка (%)</label><input type="number" id="newClientDiscount" value="0"></div>
             <div><label>Отсрочка платежа (дн.)</label><input type="number" id="newClientDelay" value="0"></div>
         </div>
-        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
-            <button type="button" class="btn btn-outline" onclick="closeClientFormModal()">Отмена</button>
-            <button type="button" class="btn btn-success" id="saveClientBtn" onclick="addClient()">Добавить</button>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-danger" id="modalDeleteClientBtn" style="display:none;" onclick="deleteClientFromEditModal()">🗑️ Удалить</button>
+            <div style="display:flex; gap:10px; margin-left:auto;">
+                <button type="button" class="btn btn-outline" onclick="closeClientFormModal()">Отмена</button>
+                <button type="button" class="btn btn-success" id="saveClientBtn" onclick="addClient()">Добавить</button>
+            </div>
         </div>
+
     </div>
 </div>
 <div id="adminNewOrderModal" class="modal" style="z-index: 605;">
@@ -1652,8 +1656,10 @@
         document.getElementById('newClientDelay').value = c.delayDays;
         document.getElementById('saveClientBtn').textContent = 'Сохранить';
 
-               const titleEl = document.getElementById('clientFormModalTitle');
+                      const titleEl = document.getElementById('clientFormModalTitle');
         if (titleEl) titleEl.textContent = `👤 Редактирование клиента: ${c.name}`;
+        const delBtn = document.getElementById('modalDeleteClientBtn');
+        if (delBtn) delBtn.style.display = 'inline-flex';
         document.getElementById('clientFormModal').style.display = 'flex';
     }
 
@@ -1673,6 +1679,8 @@
         document.getElementById('saveClientBtn').textContent = 'Добавить';
         const titleEl = document.getElementById('clientFormModalTitle');
         if (titleEl) titleEl.textContent = '👤 Новый оптовый клиент';
+        const delBtn = document.getElementById('modalDeleteClientBtn');
+        if (delBtn) delBtn.style.display = 'none';
         document.getElementById('clientFormModal').style.display = 'flex';
     }
 
@@ -1680,6 +1688,13 @@
         document.getElementById('clientFormModal').style.display = 'none';
     }
 
+    async function deleteClientFromEditModal() {
+        const editId = document.getElementById('editClientId').value;
+        const idx = clients.findIndex(c => String(c.id) === String(editId));
+        if (idx < 0) return;
+        closeClientFormModal();
+        await deleteClient(idx);
+    }
 
         function addClient() {
         const editId = document.getElementById('editClientId').value, name = document.getElementById('newClientName').value.trim();
@@ -4986,7 +5001,7 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
 
-    function openNewSupplierModal() {
+        function openNewSupplierModal() {
         document.getElementById('editSupplierId').value = '';
         ['newSupplierName', 'newSupplierUnp', 'newSupplierBank', 'newSupplierLegalAddr', 'newSupplierContact', 'newSupplierPhone', 'newSupplierNote'].forEach(id => {
             const el = document.getElementById(id);
@@ -4996,6 +5011,8 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('newSupplierDelay').value = 0;
         document.getElementById('saveSupplierBtn').textContent = 'Добавить';
         document.getElementById('supplierFormModalTitle').textContent = '🏭 Новый поставщик';
+        const delBtn = document.getElementById('modalDeleteSupplierBtn');
+        if (delBtn) delBtn.style.display = 'none';
         document.getElementById('supplierFormModal').style.display = 'flex';
     }
 
@@ -5014,11 +5031,21 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('newSupplierNote').value = s.note || '';
         document.getElementById('saveSupplierBtn').textContent = 'Сохранить';
         document.getElementById('supplierFormModalTitle').textContent = `🏭 Редактирование поставщика: ${s.name}`;
+        const delBtn = document.getElementById('modalDeleteSupplierBtn');
+        if (delBtn) delBtn.style.display = 'inline-flex';
         document.getElementById('supplierFormModal').style.display = 'flex';
     }
 
     function closeSupplierFormModal() {
         document.getElementById('supplierFormModal').style.display = 'none';
+    }
+
+    async function deleteSupplierFromEditModal() {
+        const editId = document.getElementById('editSupplierId').value;
+        const idx = suppliers.findIndex(s => String(s.id) === String(editId));
+        if (idx < 0) return;
+        closeSupplierFormModal();
+        await deleteSupplier(idx);
     }
 
     function saveSupplier() {
