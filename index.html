@@ -392,7 +392,7 @@
                 </div>
 
                                <table>
-                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Аванс / Переплата</th><th>Действие</th></tr></thead>
+                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Предоплата</th><th>Действие</th></tr></thead>
                     <tbody id="clientsTableBody"></tbody>
                 </table>
 
@@ -2695,7 +2695,7 @@
                     '</div>' +
                     '<div class="crm-reserve-box" id="crmBuyerAdvanceCard" style="display:none; border-left: 4px solid #07945e;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
-                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Доступный аванс (переплата)</h3>' +
+                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Доступная предоплата</h3>' +
                         '</div>' +
                         '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
                             '<strong id="crmBuyerAdvanceSum" style="font-size:22px; color:#07945e;">0.00</strong>' +
@@ -2913,7 +2913,7 @@
                     '</div>' +
                     '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-clients" style="border-left: 4px solid #07945e;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
-                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Авансы (переплаты) клиентов</h3>' +
+                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Предоплаты клиентов</h3>' +
                             '<span class="crm-link-btn" style="color:#07945e;">К клиентам →</span>' +
                         '</div>' +
                         '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
@@ -3520,7 +3520,7 @@
                     date: dp.date,
                     prihod: dpSum,
                     rashod: 0,
-                    note: dp.note || 'Аванс по договору',
+                    note: dp.note || 'Предоплата по договору',
                     canPay: false
                 });
             });
@@ -3931,7 +3931,7 @@
             .sort((a, b) => (b.isShipped ? 1 : 0) - (a.isShipped ? 1 : 0) || a.id - b.id);
 
               const sel = document.getElementById('adminPayTargetOrder');
-        let opts = '<option value="advance">Аванс по договору (сразу на баланс клиента)</option>' +
+        let opts = '<option value="advance">Предоплата по договору (сразу на баланс клиента)</option>' +
                    '<option value="auto">По договору (автозакрытие долгов + остаток в аванс)</option>';
         unpaidOrders.forEach(o => {
 
@@ -4039,7 +4039,7 @@
                 date: dateStr,
                 amount: remaining,
                 docNum: docNum,
-                note: customNote ? `${payMethod}: ${customNote}` : `${payMethod}: аванс по договору`
+                note: customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Предоплата по договору`
             });
             localStorage.setItem('b2b_clients', JSON.stringify(clients));
             if (currentClient && String(currentClient.id) === String(c.id)) {
@@ -4181,7 +4181,7 @@
                 date: newDate,
                 amount: +newAmt.toFixed(2),
                 docNum: newDoc,
-                note: newNote || 'Аванс по договору'
+                note: newNote || 'Предоплата по договору'
             };
             localStorage.setItem('b2b_clients', JSON.stringify(clients));
         }
@@ -4314,8 +4314,9 @@
                     list.push({
                         sortId: (Number(c.id) || Date.now()) + dpIdx * 0.01,
                         kind: 'direct',
-                        badge: '<span class="badge" style="background:#d1fae5; color:#065f46;">Аванс</span>',
+                        badge: '<span class="badge" style="background:#d1fae5; color:#065f46;">Предопл</span>',
                         date: dp.date || '',
+
                         clientName: c.name,
                         invoiceNum: null,
                         clientIdx: cIdx,
@@ -4324,7 +4325,7 @@
                         amount: amt,
                         isNegative: false,
                         isOffset: false,
-                        note: dp.note || 'Аванс по договору'
+                        note: dp.note || 'Предоплата по договору'
                     });
                 });
             }
@@ -4402,8 +4403,8 @@
             if (item.orderId) {
                 baseCell = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${item.orderId}, ${item.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">Счёт № ${item.invoiceNum}</a>`;
             } else if (item.kind === 'direct' && item.directIdx !== undefined) {
-                baseCell = `<a href="javascript:void(0)" onclick="window.activeClientCardIdx=${item.clientIdx}; openEditDirectPaymentModal(${item.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать аванс">Аванс по договору</a>`;
-            } else if (item.kind === 'refund') {
+                baseCell = `<a href="javascript:void(0)" onclick="window.activeClientCardIdx=${item.clientIdx}; openEditDirectPaymentModal(${item.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предоплата по договору</a>`;
+            }
                 baseCell = 'Возврат переплаты';
             }
 
