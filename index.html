@@ -2653,7 +2653,7 @@
             '<div class="crm-sidebar-spacer"></div>' +
             '<nav class="crm-nav" style="margin-bottom: 10px;">' +
                 '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
-                '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Компания и настройки</button>' +
+                '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Настройки</button>' +
             '</nav>' +
             '<div class="crm-side-switch" style="padding-bottom: 2px;"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>';
 
@@ -3579,7 +3579,7 @@
                     '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn" onclick="openAdminPaymentModal(${idx})">💳 Внести платёж</button>` +
-                        `<button type="button" class="btn btn-outline" onclick="editClient(${idx})">⚙ Карточка / Реквизиты</button>` +
+                        `<button type="button" class="btn btn-outline" onclick="editClient(${idx})">Реквизиты</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
 
                         (Number(c.balance) > 0 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx})">Возврат аванса</button>` : '') +
