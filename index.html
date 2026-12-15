@@ -611,6 +611,30 @@
     </div>
 </div>
 
+<div id="supplierFormModal" class="modal" style="z-index: 608;">
+    <div class="modal-content" style="max-width: 820px; width: 95%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 id="supplierFormModalTitle" style="margin:0;">🏭 Карточка поставщика</h3>
+            <button type="button" onclick="closeSupplierFormModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <input type="hidden" id="editSupplierId" value="">
+        <div class="grid-3" style="margin: 0 0 14px;">
+            <div><label>Название организации / фабрики *</label><input type="text" id="newSupplierName" placeholder="AGB / ТБМ Бел"></div>
+            <div><label>УНП / ИНН</label><input type="text" id="newSupplierUnp" placeholder="190000000"></div>
+            <div><label>Р/с / IBAN</label><input type="text" id="newSupplierBank" placeholder="BY00 XXXX 0000 0000 0000 0000"></div>
+            <div><label>Юридический адрес</label><input type="text" id="newSupplierLegalAddr" placeholder="Страна, город, улица..."></div>
+            <div><label>Контактное лицо / Менеджер</label><input type="text" id="newSupplierContact" placeholder="Иван Иванов"></div>
+            <div><label>Телефон / Email</label><input type="text" id="newSupplierPhone" placeholder="+375 29 1234567"></div>
+            <div><label>Валюта расчётов по договору</label><select id="newSupplierCurrency"><option value="EUR">EUR (€)</option><option value="BYN">BYN (руб.)</option><option value="RUB">RUB (рос. руб.)</option><option value="USD">USD ($)</option></select></div>
+            <div><label>Отсрочка платежа (дн.)</label><input type="number" id="newSupplierDelay" value="0"></div>
+            <div><label>Примечание</label><input type="text" id="newSupplierNote" placeholder="Условия поставки, сроки"></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-outline" onclick="closeSupplierFormModal()">Отмена</button>
+            <button type="button" class="btn btn-success" id="saveSupplierBtn" onclick="saveSupplier()">Добавить</button>
+        </div>
+    </div>
+</div>
 
 <div id="editPaymentModal" class="modal" style="z-index: 607;">
     <div class="modal-content" style="max-width: 460px;">
@@ -2644,7 +2668,9 @@
             '<button type="button" data-page="admin-clients" data-admin-only><span class="nav-ico">♙</span>Клиенты</button>' +
             '<button type="button" data-page="admin-journal" data-admin-only><span class="nav-ico">▧</span>Заказы</button>' +
             '<button type="button" data-page="admin-payments" data-admin-only><span class="nav-ico">💳</span>Платежи</button>' +
+            '<button type="button" data-page="admin-suppliers" data-admin-only><span class="nav-ico">🏭</span>Поставщики</button>' +
             '<button type="button" data-page="admin-supplies" data-admin-only><span class="nav-ico">🚚</span>Поставки</button></nav>' +
+
             '<div class="crm-sidebar-spacer"></div>' +
             '<nav class="crm-nav" style="margin-bottom: 10px;">' +
                 '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
@@ -2838,6 +2864,48 @@
                 '</div>' +
             '</div>'
         );
+                const aSuppliers = makePage(adminPages, 'admin-suppliers', 'Поставщики', 'Управление поставщиками, условиями закупок и взаиморасчётами');
+        aSuppliers.insertAdjacentHTML('beforeend',
+            '<div class="card">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
+                    '<h3 style="margin:0;">Справочник поставщиков</h3>' +
+                    '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openNewSupplierModal()">+ Добавить поставщика</button>' +
+                '</div>' +
+                '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
+                    '<div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">' +
+                        '<input type="text" id="supplierSearchInput" placeholder="Поиск по названию, УНП или контакту..." oninput="renderSuppliersTable()" style="flex:2; min-width:200px;">' +
+                        '<select id="supplierCurrencyFilter" onchange="renderSuppliersTable()" style="flex:1; min-width:160px;">' +
+                            '<option value="all">Все валюты</option>' +
+                            '<option value="EUR">EUR (€)</option>' +
+                            '<option value="BYN">BYN (руб.)</option>' +
+                            '<option value="RUB">RUB</option>' +
+                            '<option value="USD">USD</option>' +
+                        '</select>' +
+                        '<select id="supplierSort" onchange="renderSuppliersTable()" style="flex:1; min-width:160px;">' +
+                            '<option value="default">Без сортировки</option>' +
+                            '<option value="name_asc">По названию (А–Я)</option>' +
+                            '<option value="delay_desc">Отсрочка: больше ↓</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div style="overflow-x:auto;">' +
+                        '<table>' +
+                            '<thead><tr>' +
+                                '<th>Поставщик</th>' +
+                                '<th>Валюта</th>' +
+                                '<th>Отсрочка по договору</th>' +
+                                '<th>Контакт / Телефон</th>' +
+                                '<th>Сальдо (расчёты)</th>' +
+                                '<th>Действие</th>' +
+                            '</tr></thead>' +
+                            '<tbody id="suppliersTableBody"></tbody>' +
+                        '</table>' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
+        const aSupplierCard = makePage(adminPages, 'admin-supplier-card', 'Карточка поставщика', 'Приходные накладные, оплаты поставщику и акт сверки');
+        aSupplierCard.querySelector('.crm-page-heading').style.display = 'none';
+        aSupplierCard.insertAdjacentHTML('beforeend', '<div id="adminSupplierCardContainer"></div>');
         const aSupplies = makePage(adminPages, 'admin-supplies', 'Поставки', 'Приход товара на склад и взаиморасчёты с поставщиками');
 
         aSupplies.insertAdjacentHTML('beforeend',
@@ -3157,6 +3225,9 @@
             if (page === 'admin-clients') { window.activeClientCardIdx = null; renderClientsTable(); }
             if (page === 'admin-client-card' && typeof renderClientCard === 'function') renderClientCard();
             if (page === 'admin-payments' && typeof renderPaymentsTable === 'function') renderPaymentsTable();
+            if (page === 'admin-suppliers') { window.activeSupplierCardIdx = null; if (typeof renderSuppliersTable === 'function') renderSuppliersTable(); }
+            if (page === 'admin-supplier-card' && typeof renderSupplierCard === 'function') renderSupplierCard();
+
 
 
             if (page === 'admin-journal' || page === 'admin-reserves') {
@@ -4480,6 +4551,223 @@
             });
             openClientCard(idx);
         }
+    });
+    let suppliers = JSON.parse(localStorage.getItem('b2b_suppliers')) || [
+        { id: 1, name: "Поставщик 1", unp: "", bankAccount: "", legalAddress: "", contact: "", phone: "", currency: "EUR", delayDays: 0, note: "" }
+    ];
+    let supplies = JSON.parse(localStorage.getItem('b2b_supplies')) || [];
+    window.activeSupplierCardIdx = null;
+
+    function renderSuppliersTable() {
+        const tbody = document.getElementById('suppliersTableBody');
+        if (!tbody) return;
+        const search = (document.getElementById('supplierSearchInput')?.value || '').trim().toLowerCase();
+        const currFilter = document.getElementById('supplierCurrencyFilter')?.value || 'all';
+        const sortMode = document.getElementById('supplierSort')?.value || 'default';
+
+        let list = suppliers.map((s, idx) => ({ s, idx })).filter(({ s }) => {
+            const matchText = !search ||
+                String(s.name || '').toLowerCase().includes(search) ||
+                String(s.unp || '').toLowerCase().includes(search) ||
+                String(s.contact || '').toLowerCase().includes(search) ||
+                String(s.phone || '').toLowerCase().includes(search);
+            const matchCurr = currFilter === 'all' || (s.currency || 'EUR') === currFilter;
+            return matchText && matchCurr;
+        });
+
+        if (sortMode === 'name_asc') list.sort((a, b) => a.s.name.localeCompare(b.s.name, 'ru'));
+        else if (sortMode === 'delay_desc') list.sort((a, b) => (b.s.delayDays || 0) - (a.s.delayDays || 0));
+
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:20px;">Поставщики не найдены</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = list.map(({ s, idx }) => {
+            const supOrders = supplies.filter(x => String(x.supplierName).trim() === String(s.name).trim() && x.status !== 'deleted');
+            const totalIn = supOrders.reduce((acc, x) => acc + (Number(x.totalAmount) || 0), 0);
+            const totalPaid = supOrders.reduce((acc, x) => acc + (Number(x.paidAmount) || 0), 0);
+            const debt = +(totalIn - totalPaid).toFixed(2);
+            const curr = s.currency || 'EUR';
+            const saldoHtml = debt > 0.009
+                ? `<span class="badge" style="background:#fee2e2; color:#991b1b;">Наш долг: ${debt.toFixed(2)} ${curr}</span>`
+                : `<span style="color:var(--text-muted); font-size:12px;">0.00 ${curr}</span>`;
+            const contactText = [s.contact, s.phone].filter(Boolean).join(' • ') || '—';
+
+            return `<tr>
+                <td><button type="button" class="crm-link-btn" onclick="openSupplierCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку поставщика">${s.name}</button></td>
+                <td><span class="badge badge-yellow">${curr}</span></td>
+                <td>${s.delayDays || 0} дн.</td>
+                <td style="font-size:12px; color:var(--text-muted);">${contactText}</td>
+                <td>${saldoHtml}</td>
+                <td><div style="display:flex; gap:6px; align-items:center;">
+                    <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="editSupplier(${idx})">Изменить</button>
+                    <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:12px;" onclick="deleteSupplier(${idx})">Удалить</button>
+                </div></td>
+            </tr>`;
+        }).join('');
+    }
+
+    function openNewSupplierModal() {
+        document.getElementById('editSupplierId').value = '';
+        ['newSupplierName', 'newSupplierUnp', 'newSupplierBank', 'newSupplierLegalAddr', 'newSupplierContact', 'newSupplierPhone', 'newSupplierNote'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = '';
+        });
+        document.getElementById('newSupplierCurrency').value = 'EUR';
+        document.getElementById('newSupplierDelay').value = 0;
+        document.getElementById('saveSupplierBtn').textContent = 'Добавить';
+        document.getElementById('supplierFormModalTitle').textContent = '🏭 Новый поставщик';
+        document.getElementById('supplierFormModal').style.display = 'flex';
+    }
+
+    function editSupplier(idx) {
+        const s = suppliers[idx];
+        if (!s) return;
+        document.getElementById('editSupplierId').value = s.id;
+        document.getElementById('newSupplierName').value = s.name || '';
+        document.getElementById('newSupplierUnp').value = s.unp || '';
+        document.getElementById('newSupplierBank').value = s.bankAccount || '';
+        document.getElementById('newSupplierLegalAddr').value = s.legalAddress || '';
+        document.getElementById('newSupplierContact').value = s.contact || '';
+        document.getElementById('newSupplierPhone').value = s.phone || '';
+        document.getElementById('newSupplierCurrency').value = s.currency || 'EUR';
+        document.getElementById('newSupplierDelay').value = s.delayDays || 0;
+        document.getElementById('newSupplierNote').value = s.note || '';
+        document.getElementById('saveSupplierBtn').textContent = 'Сохранить';
+        document.getElementById('supplierFormModalTitle').textContent = `🏭 Редактирование поставщика: ${s.name}`;
+        document.getElementById('supplierFormModal').style.display = 'flex';
+    }
+
+    function closeSupplierFormModal() {
+        document.getElementById('supplierFormModal').style.display = 'none';
+    }
+
+    function saveSupplier() {
+        const editId = document.getElementById('editSupplierId').value;
+        const name = document.getElementById('newSupplierName').value.trim();
+        if (!name) {
+            showNotice('Укажите название организации или фабрики поставщика!', 'Заполните поле', '⚠️');
+            return;
+        }
+        const data = {
+            name,
+            unp: document.getElementById('newSupplierUnp').value.trim(),
+            bankAccount: document.getElementById('newSupplierBank').value.trim(),
+            legalAddress: document.getElementById('newSupplierLegalAddr').value.trim(),
+            contact: document.getElementById('newSupplierContact').value.trim(),
+            phone: document.getElementById('newSupplierPhone').value.trim(),
+            currency: document.getElementById('newSupplierCurrency').value || 'EUR',
+            delayDays: parseInt(document.getElementById('newSupplierDelay').value, 10) || 0,
+            note: document.getElementById('newSupplierNote').value.trim()
+        };
+
+        if (editId) {
+            const idx = suppliers.findIndex(x => String(x.id) === String(editId));
+            if (idx >= 0) suppliers[idx] = { ...suppliers[idx], ...data };
+        } else {
+            suppliers.push({ id: Date.now(), ...data });
+        }
+
+        localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+        renderSuppliersTable();
+        if (window.activeSupplierCardIdx !== null && window.activeSupplierCardIdx !== undefined) renderSupplierCard();
+        closeSupplierFormModal();
+    }
+
+    async function deleteSupplier(idx) {
+        const s = suppliers[idx];
+        if (!s) return;
+        const ok = await showConfirm(`Удалить поставщика «${s.name}» из справочника?`, 'Удаление поставщика', '🗑️', 'Удалить', true);
+        if (!ok) return;
+        suppliers.splice(idx, 1);
+        localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+        renderSuppliersTable();
+    }
+    function openSupplierCard(idx) {
+        if (!suppliers || !suppliers[idx]) return;
+        window.activeSupplierCardIdx = idx;
+        const adminRoot = document.getElementById('adminView');
+        const adminPages = adminRoot ? adminRoot.querySelector(':scope > .crm-pages') : null;
+        if (adminPages) {
+            adminPages.querySelectorAll('.crm-page').forEach(p => {
+                const active = p.dataset.page === 'admin-supplier-card';
+                p.classList.toggle('is-current', active);
+                p.style.display = active ? 'block' : 'none';
+            });
+        }
+        renderSupplierCard();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderSupplierCard() {
+        const container = document.getElementById('adminSupplierCardContainer');
+        const idx = window.activeSupplierCardIdx;
+        if (!container || idx === null || idx === undefined || !suppliers[idx]) return;
+        const s = suppliers[idx];
+        const curr = s.currency || 'EUR';
+        const reqParts = [
+            s.unp ? `УНП ${s.unp}` : '',
+            s.bankAccount ? `Р/с ${s.bankAccount}` : '',
+            s.legalAddress || '',
+            s.contact ? `Контакт: ${s.contact}` : '',
+            s.phone ? `Тел: ${s.phone}` : ''
+        ].filter(Boolean);
+
+        const supList = supplies.filter(x => String(x.supplierName).trim() === String(s.name).trim() && x.status !== 'deleted');
+        const totalIn = supList.reduce((acc, x) => acc + (Number(x.totalAmount) || 0), 0);
+        const totalPaid = supList.reduce((acc, x) => acc + (Number(x.paidAmount) || 0), 0);
+        const debt = +(totalIn - totalPaid).toFixed(2);
+
+        const rowsHtml = supList.map(x => `<tr>
+            <td><span class="badge" style="background:#dbeafe; color:#1e40af;">Приход</span></td>
+            <td><strong>№ ${x.docNum || x.id}</strong></td>
+            <td style="font-size:12px;">${x.date}</td>
+            <td style="font-size:12px;">${(x.items || []).length} поз.</td>
+            <td class="price-cell" style="text-align:right;"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${x.currency || curr}</strong></td>
+            <td style="font-size:12px; color:var(--text-muted);">${x.note || '—'}</td>
+        </tr>`).join('');
+
+        container.innerHTML =
+            '<div class="crm-page-heading"><div>' +
+                `<h1>${s.name}</h1>` +
+                `<p>${reqParts.join(' • ') || 'Реквизиты поставщика не заполнены'}</p>` +
+            '</div></div>' +
+            '<div class="card" style="padding:14px 20px; margin-bottom:14px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
+                    '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" data-page="admin-suppliers">← К списку</button>' +
+                        `<span class="badge badge-yellow">Валюта: ${curr}</span>` +
+                        `<span class="badge badge-green">Отсрочка: ${s.delayDays || 0} дн.</span>` +
+                    '</div>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        `<button type="button" class="btn btn-success" data-page="admin-supplies">+ Новая поставка</button>` +
+                        `<button type="button" class="btn btn-outline" onclick="editSupplier(${idx})">Реквизиты</button>` +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+            '<div class="card" style="padding:16px 20px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
+                    '<h3 style="margin:0; font-size:15px;">Поставки и взаиморасчёты с поставщиком</h3>' +
+                    `<span style="font-size:13px;">Задолженность перед поставщиком: <strong style="color:${debt > 0 ? 'var(--danger)' : 'var(--success)'};">${debt.toFixed(2)} ${curr}</strong></span>` +
+                '</div>' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
+                    '<table>' +
+                        '<thead><tr><th>Вид</th><th>№ Накладной</th><th>Дата</th><th>Позиций</th><th style="text-align:right;">Сумма</th><th>Примечание</th></tr></thead>' +
+                        `<tbody>${rowsHtml || '<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:18px;">Поставок от этого поставщика пока нет</td></tr>'}</tbody>` +
+                    '</table>' +
+                '</div>' +
+            '</div>';
+    }
+
+    document.getElementById('suppliersTableBody')?.addEventListener('click', function(e) {
+        const btn = e.target.closest('button.crm-link-btn');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const name = btn.textContent.trim();
+        const idx = suppliers.findIndex(s => String(s.name).trim() === name);
+        if (idx >= 0) openSupplierCard(idx);
     });
 
 
