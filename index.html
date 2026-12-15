@@ -2298,8 +2298,9 @@
         const reqDisAttr = (isLocked || d.isShipped) ? 'disabled' : '';
         const naklDisAttr = (isLocked || !d.isShipped) ? 'disabled' : '';
 
+                const canReturnToInvoice = isLocked || d.isShipped;
         const statusPills =
-            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!isLocked ? 'disabled' : ''} style="border:1px solid ${!d.isShipped && !isLocked ? '#f59e0b' : (isLocked ? '#cbd9ee' : 'transparent')}; background:${!d.isShipped && !isLocked ? '#fef3c7' : (isLocked ? '#fff' : '#f1f5f9')}; color:${!d.isShipped && !isLocked ? '#92400e' : (isLocked ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'pointer' : 'default'};" title="${isLocked ? 'Восстановить аннулированный документ в состояние «Счёт»' : ''}">Счёт</button>` +
+            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="border:1px solid ${!d.isShipped && !isLocked ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${!d.isShipped && !isLocked ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${!d.isShipped && !isLocked ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
             `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${d.isShipped || isLocked ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
             `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
 
@@ -2497,15 +2498,16 @@
         }
     }
 
-    async function restoreDraftOrderFromModal() {
-        if (!editingOrderDraft || editingOrderDraft.status !== 'deleted') return;
+       async function restoreDraftOrderFromModal() {
+        if (!editingOrderDraft || (editingOrderDraft.status !== 'deleted' && !editingOrderDraft.isShipped)) return;
         const orderId = editingOrderDraft.orderId;
         await restoreOrderToInvoice(orderId);
         const updated = orders.find(o => o.id === orderId);
-        if (updated && updated.status !== 'deleted') {
+        if (updated && updated.status !== 'deleted' && !updated.isShipped) {
             viewOrderDetails(orderId);
         }
     }
+
 
     function removeDraftItem(idx) {
         if (!editingOrderDraft) return;
@@ -2740,11 +2742,16 @@
     }
 async function restoreOrderToInvoice(orderId) {
     const order = orders.find(o => o.id === orderId);
-    if (!order || order.status !== 'deleted') return;
+    if (!order || (order.status !== 'deleted' && !order.isShipped)) return;
+
+    const isFromWaybill = order.status !== 'deleted' && Boolean(order.isShipped);
+    const promptMsg = isFromWaybill
+        ? `Перевести расходную накладную № ${order.invoiceNum} обратно в состояние «Счёт»? Отгрузка будет отменена.`
+        : `Восстановить аннулированный документ № ${order.invoiceNum} в состояние «Счёт»? Товары будут зарезервированы на складе.`;
 
     const pass = await showPrompt(
-        `Восстановить аннулированный документ № ${order.invoiceNum} в состояние «Счёт»? Товары будут зарезервированы на складе.`,
-        'Восстановление счёта',
+        promptMsg,
+        isFromWaybill ? 'Возврат накладной в счёт' : 'Восстановление счёта',
         'password',
         'Введите пароль администратора'
     );
@@ -2766,6 +2773,20 @@ async function restoreOrderToInvoice(orderId) {
         delete order.refundedToBalance;
     }
 
+    const { isFull } = getOrderPaidInfo(order);
+
+    // Если товар был списан при отгрузке и счёт не оплачен полностью — возвращаем остатки на склад в резерв
+    if (order.stockDeducted && !isFull && Array.isArray(order.items)) {
+        order.items.forEach(item => {
+            const prod = products.find(p => String(p.sku).trim() === String(item.sku).trim());
+            if (prod) {
+                const toReturn = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty);
+                prod.stock = (Number(prod.stock) || 0) + toReturn;
+            }
+        });
+        order.stockDeducted = false;
+    }
+
     let hasPre = false;
     (order.items || []).forEach(it => {
         const qty = Number(it.reqQty !== undefined ? it.reqQty : it.qty) || 0;
@@ -2778,12 +2799,10 @@ async function restoreOrderToInvoice(orderId) {
     });
 
     const hours = settings.reserveHours ?? 48;
-    const { isFull } = getOrderPaidInfo(order);
-
     order.isShipped = false;
-    order.stockDeducted = false;
     order.hasPreorder = hasPre;
     delete order.shippedAt;
+    delete order.ttnNumber;
     delete order.deleteReason;
     delete order.deletedAt;
 
@@ -2795,6 +2814,7 @@ async function restoreOrderToInvoice(orderId) {
         order.expiresAt = Date.now() + hours * 3600 * 1000;
     }
 
+    localStorage.setItem('b2b_products', JSON.stringify(products));
     localStorage.setItem('b2b_orders', JSON.stringify(orders));
     renderOrdersTable();
     renderAdminProducts();
@@ -2803,16 +2823,21 @@ async function restoreOrderToInvoice(orderId) {
     if (typeof renderClientCard === 'function') renderClientCard();
     if (window.crmUpdateStats) window.crmUpdateStats();
 
-    showNotice(`Документ № ${order.invoiceNum} восстановлен в состояние «Счёт»!`, 'Счёт восстановлен', '♻️');
+    showNotice(`Документ № ${order.invoiceNum} переведён в состояние «Счёт»!`, 'Переведено в счёт', '♻️');
 }
 
 async function restoreSupplyToTransit(supplyId) {
     const sup = supplies.find(x => x.id === supplyId);
-    if (!sup || sup.status !== 'deleted') return;
+    if (!sup || (sup.status !== 'deleted' && sup.status !== 'received')) return;
+
+    const isFromReceived = sup.status === 'received';
+    const promptMsg = isFromReceived
+        ? `Вернуть приходную накладную № ${sup.docNum || sup.id} в состояние «Заказ в пути»? Оприходованные остатки будут списаны со склада.`
+        : `Восстановить аннулированную поставку № ${sup.docNum || sup.id} в состояние «Заказ в пути»?`;
 
     const pass = await showPrompt(
-        `Восстановить аннулированную поставку № ${sup.docNum || sup.id} в состояние «Заказ в пути»?`,
-        'Восстановление поставки',
+        promptMsg,
+        isFromReceived ? 'Возврат в заказ в пути' : 'Восстановление поставки',
         'password',
         'Введите пароль администратора'
     );
@@ -2820,6 +2845,17 @@ async function restoreSupplyToTransit(supplyId) {
     if (pass !== 'zxcv') {
         showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
         return;
+    }
+
+    // Если поставка была оприходована — снимаем её количество со склада
+    if (isFromReceived && Array.isArray(sup.items)) {
+        sup.items.forEach(it => {
+            const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
+            if (prod) {
+                prod.stock = Math.max(0, (Number(prod.stock) || 0) - (Number(it.qty) || 0));
+            }
+        });
+        localStorage.setItem('b2b_products', JSON.stringify(products));
     }
 
     (sup.items || []).forEach(it => {
@@ -2833,11 +2869,14 @@ async function restoreSupplyToTransit(supplyId) {
     delete sup.deleteReason;
 
     localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+    renderAdminProducts();
+    if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+    if (typeof renderCatalog === 'function') renderCatalog(false);
     renderSuppliersTable();
     if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
     if (typeof renderSupplierCard === 'function') renderSupplierCard();
 
-    showNotice(`Поставка № ${sup.docNum || sup.id} восстановлена в состояние «Заказ в пути»!`, 'Поставка восстановлена', '♻️');
+    showNotice(`Поставка № ${sup.docNum || sup.id} переведена в состояние «Заказ в пути»!`, 'Переведено в пути', '♻️');
 }
 
     (function initModernCRM() {
@@ -5726,8 +5765,9 @@ async function restoreSupplyToTransit(supplyId) {
         const reqDisAttr = (isLocked || isReceived) ? 'disabled' : '';
         const recDisAttr = (isLocked || !isReceived) ? 'disabled' : '';
 
-               const statusPills =
-            `<button type="button" onclick="restoreDraftSupplyFromModal()" ${!isLocked ? 'disabled' : ''} style="border:1px solid ${!isReceived && !isLocked ? '#f59e0b' : (isLocked ? '#cbd9ee' : 'transparent')}; background:${!isReceived && !isLocked ? '#fef3c7' : (isLocked ? '#fff' : '#f1f5f9')}; color:${!isReceived && !isLocked ? '#92400e' : (isLocked ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'pointer' : 'default'};" title="${isLocked ? 'Восстановить аннулированную поставку в «Заказ в пути»' : ''}">Заказ в пути</button>` +
+                     const canReturnToTransit = isLocked || isReceived;
+        const statusPills =
+            `<button type="button" onclick="restoreDraftSupplyFromModal()" ${!canReturnToTransit ? 'disabled' : ''} style="border:1px solid ${!isReceived && !isLocked ? '#f59e0b' : (canReturnToTransit ? '#cbd9ee' : 'transparent')}; background:${!isReceived && !isLocked ? '#fef3c7' : (canReturnToTransit ? '#fff' : '#f1f5f9')}; color:${!isReceived && !isLocked ? '#92400e' : (canReturnToTransit ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToTransit ? 'pointer' : 'default'};" title="${canReturnToTransit ? 'Вернуть поставку в «Заказ в пути»' : ''}">Заказ в пути</button>` +
             `<button type="button" onclick="convertDraftSupplyToReceived()" ${isReceived || isLocked ? 'disabled' : ''} style="border:1px solid ${isReceived && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${isReceived && !isLocked ? '#dbeafe' : '#fff'}; color:${isReceived && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isReceived || isLocked ? 'default' : 'pointer'};" title="Оприходовать товар на склад">Приход на склад</button>` +
             `<button type="button" onclick="deleteDraftSupplyFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать поставку">Удалён</button>`;
 
@@ -5883,15 +5923,16 @@ async function restoreSupplyToTransit(supplyId) {
         }
     }
 
-    async function restoreDraftSupplyFromModal() {
-        if (!editingSupplyDraft || editingSupplyDraft.status !== 'deleted') return;
+       async function restoreDraftSupplyFromModal() {
+        if (!editingSupplyDraft || (editingSupplyDraft.status !== 'deleted' && editingSupplyDraft.status !== 'received')) return;
         const supId = editingSupplyDraft.supplyId;
         await restoreSupplyToTransit(supId);
         const updated = supplies.find(x => x.id === supId);
-        if (updated && updated.status !== 'deleted') {
+        if (updated && updated.status === 'in_transit') {
             viewSupplyDetails(supId);
         }
     }
+
 
 
     function saveAdminSupplyChanges(silent = false) {
