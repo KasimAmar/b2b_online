@@ -3449,20 +3449,22 @@
                     if (!isOffset) {
                         totalPrihod = +(totalPrihod + pSum).toFixed(2);
                     }
-                    ops.push({
+                                       ops.push({
                         sortId: o.id + 0.1 + pIdx * 0.01,
-                        type: 'Плат',
-                        badgeStyle: 'background:#d1fae5; color:#065f46;',
+                        type: isOffset ? 'Зачёт' : 'Плат',
+                        badgeStyle: isOffset ? 'background:#fef3c7; color:#92400e;' : 'background:#d1fae5; color:#065f46;',
                         invoiceNum: o.invoiceNum,
                         orderId: o.id,
                         paymentIdx: pIdx,
                         docNum: p.docNum || 'п/п',
-                        date: p.date,
+                        date: String(p.date || '').replace(' (зачёт аванса)', '').replace(' (зачёт предоплаты)', ''),
                         prihod: isOffset ? 0 : pSum,
+                        offsetSum: isOffset ? pSum : 0,
                         rashod: 0,
-                        note: isOffset ? `Зачёт аванса (${pSum.toFixed(2)} BYN)` : (o.status === 'deleted' ? 'Платёж по аннулированному счёту (в аванс)' : (p.note || 'Оплата по счёту')),
+                        note: isOffset ? `Зачёт предоплаты в счёт № ${o.invoiceNum}` : (o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту')),
                         canPay: false
                     });
+
                 });
             } else if (o.status === 'paid') {
                 const pSum = +(Number(o.totalWithVat) || 0).toFixed(2);
@@ -3546,7 +3548,8 @@
                 `<td>${invLink}</td>` +
                 `<td style="font-size:12px;">${op.docNum}</td>` +
                 `<td style="font-size:12px; white-space:nowrap;">${op.date}</td>` +
-                `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? '+' + op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td class="price-cell" style="text-align:right; color:${op.offsetSum > 0 ? '#92400e' : 'var(--success)'}; font-weight:700;">${op.prihod > 0 ? '+' + op.prihod.toFixed(2) + BYN_ICON : (op.offsetSum > 0 ? `<span style="font-size:12px; font-weight:600;">(${op.offsetSum.toFixed(2)}${BYN_ICON})</span>` : '')}</td>` +
+
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.rashod > 0 ? (op.isRefund ? '-' : '') + op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
 
                 `<td style="font-size:12px; color:var(--text-muted);">${op.note}</td>` +
