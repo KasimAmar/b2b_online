@@ -3641,25 +3641,20 @@
         updateAdminNewOrderTotals();
     }
 
-    function openAdminNewOrderModal(clientIdx) {
-        const c = clients[clientIdx];
-        if (!c) return;
-        window.activeClientCardIdx = clientIdx;
-        if (window.crmNavigate) window.crmNavigate('admin-journal');
-        initAdminNewOrderPanel(clientIdx);
-        const det = document.getElementById('addOrderDetails');
-        if (det) {
-            det.open = true;
-            det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+       function openAdminNewOrderModal(clientIdx = null) {
+        if (!clients || clients.length === 0) {
+            showNotice('Сначала добавьте хотя бы одного клиента.', 'Нет клиентов', '⚠️');
+            return;
         }
+        initAdminNewOrderPanel(clientIdx);
+        document.getElementById('adminNewOrderModal').style.display = 'flex';
     }
 
     function closeAdminNewOrderModal() {
-        const det = document.getElementById('addOrderDetails');
-        if (det) det.open = false;
+        document.getElementById('adminNewOrderModal').style.display = 'none';
     }
 
-    function getAdminOrderSelectedClient() {
+       function getAdminOrderSelectedClient() {
         const idx = parseInt(document.getElementById('adminOrderClientSelect')?.value, 10);
         return (!isNaN(idx) && clients[idx]) ? clients[idx] : clients[window.activeClientCardIdx];
     }
@@ -3873,20 +3868,20 @@
         onAdminPayClientChange();
     }
 
-    function openAdminPaymentModal(clientIdx = null) {
+       function openAdminPaymentModal(clientIdx = null) {
         if (!clients || clients.length === 0) {
             showNotice('Сначала добавьте хотя бы одного клиента.', 'Нет клиентов', '⚠️');
             return;
         }
-        if (window.crmNavigate) window.crmNavigate('admin-payments');
         initAdminPaymentPanel(clientIdx);
-        const det = document.getElementById('addPaymentDetails');
-        if (det) {
-            det.open = true;
-            det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }
+        document.getElementById('adminPaymentModal').style.display = 'flex';
         setTimeout(() => document.getElementById('adminPayAmount')?.focus(), 80);
     }
+
+    function closeAdminPaymentModal() {
+        document.getElementById('adminPaymentModal').style.display = 'none';
+    }
+
 
 
     function onAdminPayClientChange() {
@@ -3929,12 +3924,7 @@
         onAdminPayOrderChange();
     }
 
-       function closeAdminPaymentModal() {
-        const det = document.getElementById('addPaymentDetails');
-        if (det) det.open = false;
-    }
-
-
+     
     function onAdminPayOrderChange() {
         const val = document.getElementById('adminPayTargetOrder').value;
         const hintEl = document.getElementById('adminPayOrderHint');
