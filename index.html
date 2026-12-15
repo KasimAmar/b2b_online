@@ -1820,10 +1820,11 @@
             }
 
 
-                                 const cIdx = clients.findIndex(c => String(c.name).trim() === String(o.clientName).trim());
+            const cIdx = clients.findIndex(c => String(c.name).trim() === String(o.clientName).trim());
             const clientCell = cIdx >= 0
-                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left; color:var(--text); font-weight:600;" title="Открыть карточку клиента">${o.clientName}</button>`
+                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left;" title="Открыть карточку клиента">${o.clientName}</button>`
                 : o.clientName;
+
 
             const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>
@@ -4390,10 +4391,11 @@
         }
 
         tbody.innerHTML = filtered.map(item => {
-            const cIdx = clients.findIndex(c => String(c.name).trim() === String(item.clientName).trim());
+                       const cIdx = clients.findIndex(c => String(c.name).trim() === String(o.clientName).trim());
             const clientCell = cIdx >= 0
-                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left;">${item.clientName}</button>`
-                : item.clientName;
+                ? `<button type="button" class="crm-link-btn" onclick="openClientCard(${cIdx})" style="font-size:13px; text-align:left;" title="Открыть карточку клиента">${o.clientName}</button>`
+                : o.clientName;
+
 
             let baseCell = '—';
             if (item.orderId) {
