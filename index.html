@@ -276,17 +276,18 @@
                 </div>
             </div>
 
-            <div class="card" style="margin-top: 20px;">
+                        <div class="card" style="margin-top: 20px;">
                 <h3>Мои заказы</h3>
                 <div style="overflow-x: auto;">
                     <table>
                         <thead>
                             <tr>
+                                <th style="width:75px;">Сост.</th>
                                 <th>№ Счета</th>
                                 <th>Дата</th>
                                 <th>Состав заказа</th>
                                 <th>Сумма с НДС</th>
-                                <th>Статус / Срок резерва</th>
+                                <th>Статус / Оплата</th>
                                 <th>Документ</th>
                             </tr>
                         </thead>
@@ -490,23 +491,24 @@
                     <option value="sum_asc">Сумма: дешевле ↑</option>
                 </select>
             </div>
-            <div style="overflow-x: auto;">
-               <table>
-    <thead>
-        <tr>
-            <th>№ Счета</th>
-            <th>Дата</th>
-            <th>Покупатель</th>
-            <th>Позиции</th>
-            <th>Сумма с НДС</th>
-            <th>Статус / Таймер</th>
-            <th style="text-align: right;">Действия</th> <!-- 👈 Заменить на эту -->
-        </tr>
-    </thead>
-    <tbody id="ordersTableBody"></tbody>
-</table>
-
+                       <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:75px;">Сост.</th>
+                            <th>№ Счета</th>
+                            <th>Дата</th>
+                            <th>Покупатель</th>
+                            <th>Позиции</th>
+                            <th>Сумма с НДС</th>
+                            <th>Статус / Оплата</th>
+                            <th style="text-align: right;">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody"></tbody>
+                </table>
             </div>
+
         </div>
 
         <div style="text-align: right;">
@@ -1662,13 +1664,21 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-            function renderOrdersTable() {
+               function getOrderKindBadge(o) {
+        if (o.status === 'deleted') return '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
+        if (o.status === 'cancelled') return '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отмен</span>';
+        if (o.isShipped) return '<span class="badge" style="background:#dbeafe; color:#1e40af;">Накл</span>';
+        if (isPurePreorderOrder(o)) return '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Заказ</span>';
+        return '<span class="badge badge-yellow">Счет</span>';
+    }
+
+    function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
         const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all', sortMode = document.getElementById('orderSort')?.value || 'newest';
-                let filtered = orders.filter(o => {
+        let filtered = orders.filter(o => {
             const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
@@ -1676,7 +1686,8 @@
             const isActiveRes = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o) && !o.isShipped;
 
             let matchStatus = true;
-            if (statusFilter === 'all') matchStatus = !isActiveRes || payInfo.isPartial;
+            if (statusFilter === 'all') matchStatus = true;
+
             else if (statusFilter === 'paid') matchStatus = o.status === 'paid';
             else if (statusFilter === 'partial_paid') matchStatus = payInfo.isPartial && o.status !== 'deleted';
             else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
@@ -1696,10 +1707,11 @@
         else if (sortMode === 'sum_asc') filtered.sort((a, b) => a.totalWithVat - b.totalWithVat);
         else filtered.sort((a, b) => b.id - a.id);
 
-        if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted);">Заказы не найдены</td></tr>';
+                if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Заказы не найдены</td></tr>';
             return;
         }
+
         tbody.innerHTML = filtered.map(o => {
             const itemsSummary = o.items.map(i => {
                 if (i.preorderQty > 0) {
@@ -1772,9 +1784,10 @@
             }
 
 
-            const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
+                       const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>
-                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
+                <td>${getOrderKindBadge(o)}</td>
+                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть документ">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 12px;">${o.date}</td>
                 <td>${o.clientName}</td>
                 <td style="font-size: 12px; max-width: 260px;">${itemsSummary}${termsHint}</td>
@@ -1908,20 +1921,19 @@
         return Boolean(o.hasPreorder) && totalStock === 0;
     }
 
-            function renderBuyerOrders() {
+             function renderBuyerOrders() {
         const tbody = document.getElementById('buyerOrdersTableBody');
         if (!tbody || !currentClient) return;
         const now = Date.now();
-                const clientOrders = orders.filter(
-            o => o.clientName === currentClient.name &&
-                 o.status !== 'deleted' &&
-                 !(o.status === 'reserved' && !o.isShipped && o.expiresAt > now && !isPurePreorderOrder(o))
+        const clientOrders = orders.filter(
+            o => o.clientName === currentClient.name && o.status !== 'deleted'
         );
 
         if (clientOrders.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
             return;
         }
+
         tbody.innerHTML = clientOrders.map(o => {
                         const itemsSummary = o.items.map(i => {
                 if (i.preorderQty > 0) {
@@ -1950,13 +1962,19 @@
                     ? `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-green">Оплачен</span><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span></div>${shipNote}`
                     : '<span class="badge badge-green">Оплачен</span>';
             } else if (o.status === 'cancelled') statusHtml = '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отменен</span>';
-            else if (isPurePreorderOrder(o)) statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
-            else statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#fee2e2; color:#991b1b;">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
+                       else if (isPurePreorderOrder(o)) statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
+            else if (o.expiresAt <= now) statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#fee2e2; color:#991b1b;">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
+            else {
+                const hoursLeft = Math.max(1, Math.round((o.expiresAt - now) / 3600000));
+                const extBtn = !o.extended ? ` <button type="button" class="btn btn-outline" style="padding:2px 7px; font-size:11px; margin-left:4px;" onclick="extendBuyerReserve(${o.id})">↻ +1 дн.</button>` : '';
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">Резерв (~${hoursLeft} ч.)</span>${payBadgeHtml}${extBtn}</div>${payLeftHint}`;
+            }
 
             return `<tr>
-
+                <td>${getOrderKindBadge(o)}</td>
                 <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
                 <td style="font-size: 13px;">${o.date}</td>
+
                 <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
                 <td>${statusHtml}</td>
@@ -2582,23 +2600,21 @@
         const adminRoot = document.getElementById('adminView');
         if (!container || !buyerRoot || !adminRoot || !catalogRoot) return;
 
-        const sidebar = document.createElement('aside');
+                const sidebar = document.createElement('aside');
         sidebar.className = 'crm-sidebar';
         sidebar.innerHTML = '<div class="crm-brand"><div class="crm-brand-mark">C</div><div><strong>CRM</strong><small>B2B MANAGEMENT</small></div></div>' +
             '<div class="crm-nav-label">Рабочее пространство</div>' +
             '<nav class="crm-nav"><button type="button" data-page="buyer-home" data-buyer-only class="active"><span class="nav-ico">⌂</span>Главная</button>' +
             '<button type="button" data-page="buyer-catalog" data-buyer-only><span class="nav-ico">▦</span>Каталог</button>' +
             '<button type="button" data-page="buyer-orders" data-buyer-only><span class="nav-ico">▤</span>Мои заказы</button>' +
-            '<button type="button" data-page="buyer-reserves" data-buyer-only><span class="nav-ico">◷</span>Активные резервы</button>' +
             '<button type="button" data-page="buyer-profile" data-buyer-only><span class="nav-ico">♙</span>Профиль и реквизиты</button>' +
             '<button type="button" data-page="admin-home" data-admin-only><span class="nav-ico">▣</span>Обзор</button>' +
             '<button type="button" data-page="admin-catalog" data-admin-only><span class="nav-ico">▦</span>Каталог</button>' +
             '<button type="button" data-page="admin-clients" data-admin-only><span class="nav-ico">♙</span>Клиенты</button>' +
-
             '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
             '<button type="button" data-page="admin-journal" data-admin-only><span class="nav-ico">▧</span>Заказы</button>' +
-            '<button type="button" data-page="admin-reserves" data-admin-only><span class="nav-ico">◷</span>Активные резервы</button>' +
             '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Компания и настройки</button></nav>' +
+
 
             '<div class="crm-sidebar-spacer"></div>' +
             '<div class="crm-side-switch"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>' +
@@ -2609,19 +2625,19 @@
         dash.id = 'crmBuyerDashboard';
         dash.innerHTML =
             '<div class="crm-dashboard-banner"><div class="crm-banner-avatar">♙</div><div><h1 id="crmWelcome">Добро пожаловать!</h1><p>Ваш личный кабинет покупателя</p></div><div class="crm-banner-chip">Персональные условия сотрудничества</div></div>' +
-            '<div class="crm-home-grid">' +
+                        '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
                     '<div class="crm-home-stats-2x2">' +
                         '<div class="crm-stat crm-stat-clickable" data-page="buyer-orders"><div class="crm-stat-icon">▣</div><div><strong id="crmOrdersStat">0</strong><span>Ваши заказы</span></div></div>' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-reserves"><div class="crm-stat-icon">◷</div><div><strong id="crmReserveStat">0</strong><span>Активные резервы</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-orders"><div class="crm-stat-icon">◷</div><div><strong id="crmReserveStat">0</strong><span>Активные резервы</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="buyer-catalog" data-scroll-cart><div class="crm-stat-icon">🛒</div><div><strong id="crmCartStat">0</strong><span>Позиций в корзине</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="buyer-profile"><div class="crm-stat-icon">％</div><div><strong id="crmDiscountStat">—</strong><span>Ваша скидка</span></div></div>' +
                     '</div>' +
                     '<div class="crm-reserve-box" id="crmActiveReserveCard">' +
-
-                        '<div class="crm-reserve-head"><h3>◷ Активный резерв</h3><button type="button" class="crm-link-btn" data-page="buyer-reserves">Управление →</button></div>' +
+                        '<div class="crm-reserve-head"><h3>◷ Активный резерв</h3><button type="button" class="crm-link-btn" data-page="buyer-orders">Управление →</button></div>' +
                         '<div id="crmActiveReserveBody" style="font-size:13px; color:var(--text-muted);">Нет активных резервов</div>' +
                     '</div>' +
+
                                         '<div class="crm-reserve-box crm-stat-clickable" id="crmBuyerDebtCard" data-page="buyer-orders" style="display:none; border-left: 4px solid #dc3545;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
                             '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 К оплате за отгруженный товар</h3>' +
@@ -2772,14 +2788,15 @@
                 '</div>' +
             '</div>' +
 
-            '<div class="crm-home-grid">' +
+                       '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
                     '<div class="crm-home-stats-2x2">' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-journal"><div class="crm-stat-icon">▣</div><div><strong id="crmAdminPaidStat">0</strong><span>Оплаченные заказы</span></div></div>' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="admin-reserves"><div class="crm-stat-icon">◷</div><div><strong id="crmAdminReserveStat">0</strong><span>Активные резервы</span></div></div>' +
-                                                '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-journal" data-filter-reserves="1"><div class="crm-stat-icon">◷</div><div><strong id="crmAdminReserveStat">0</strong><span>Активные резервы</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-clients"><div class="crm-stat-icon">♙</div><div><strong id="crmAdminClientsStat">0</strong><span>Оптовых клиентов</span></div></div>' +
                     '</div>' +
+
                                         '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
                             '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 Дебиторская задолженность</h3>' +
@@ -3093,15 +3110,20 @@
             if (!b || b.closest('.crm-nav')) return;
             const page = b.dataset.page;
             if (!page) return;
-            if (page.startsWith('admin-')) {
+                       if (page.startsWith('admin-')) {
                 await window.switchMode('admin', page);
-                if (b.hasAttribute('data-filter-unpaid')) {
-                    const statusSel = document.getElementById('orderStatusFilter');
-                    if (statusSel) {
+                const statusSel = document.getElementById('orderStatusFilter');
+                if (statusSel) {
+                    if (b.hasAttribute('data-filter-unpaid')) {
                         statusSel.value = 'shipped_unpaid';
+                        renderOrdersTable();
+                    } else if (b.hasAttribute('data-filter-reserves')) {
+                        statusSel.value = 'reserved';
                         renderOrdersTable();
                     }
                 }
+            }
+
             } else {
                 await window.switchMode('buyer', page);
                 if (b.hasAttribute('data-scroll-cart')) {
