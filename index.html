@@ -2051,7 +2051,7 @@
             return;
         }
 
-        if (modalBox) modalBox.style.maxWidth = '1120px';
+        if (modalBox) modalBox.style.maxWidth = '1280px';
         const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
         const defaultEffRate = +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
         const docRate = order.docRate ? Number(order.docRate) : defaultEffRate;
