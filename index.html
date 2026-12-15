@@ -4178,10 +4178,20 @@
     }
 
 
-    async function deleteEditedPayment() {
+        async function deleteEditedPayment() {
         if (!editingPaymentCtx) return;
-        const ok = await showConfirm('Удалить эту запись об оплате? Статус счёта и сальдо клиента будут пересчитаны.', 'Удаление платежа', '🗑️', 'Удалить', true);
-        if (!ok) return;
+        const pass = await showPrompt(
+            'Для удаления записи об оплате введите пароль администратора. Статус счёта и сальдо клиента будут пересчитаны:',
+            'Удаление платежа',
+            'password',
+            'Введите пароль администратора'
+        );
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+            return;
+        }
+
 
         if (editingPaymentCtx.mode === 'order') {
             const order = orders.find(o => o.id === editingPaymentCtx.orderId);
