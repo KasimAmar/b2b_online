@@ -1841,16 +1841,26 @@
         }).join('');
     }
 
-        function getOrderPaidInfo(order) {
+           function getOrderPaidInfo(order) {
         const total = +(Number(order.totalWithVat) || 0).toFixed(2);
-        const paid = order.status === 'paid'
-            ? total
-            : Math.min(total, +(Number(order.paidAmount) || 0).toFixed(2));
+        let rawPaid = 0;
+        if (Array.isArray(order.payments)) {
+            rawPaid = order.payments.reduce((sum, p) => {
+                if (String(p.date || '').includes('зачёт')) return sum;
+                return sum + (Number(p.amount) || 0);
+            }, 0);
+        } else if (order.status === 'paid') {
+            rawPaid = total;
+        } else {
+            rawPaid = Number(order.paidAmount) || 0;
+        }
+        const paid = Math.min(total, +rawPaid.toFixed(2));
         const left = Math.max(0, +(total - paid).toFixed(2));
-        const isFull = left <= 0.009;
+        const isFull = left <= 0.009 && total > 0;
         const isPartial = paid > 0 && !isFull;
         return { total, paid, left, isFull, isPartial };
     }
+
 
        async function confirmOrderPaid(orderId) {
         const order = orders.find(o => o.id === orderId);
@@ -3436,7 +3446,7 @@
             }
         });
 
-        if (Array.isArray(c.refundHistory)) {
+                if (Array.isArray(c.refundHistory)) {
             c.refundHistory.forEach((r, rIdx) => {
                 const rSum = +(Number(r.amount) || 0).toFixed(2);
                 totalRashod = +(totalRashod + rSum).toFixed(2);
@@ -3446,6 +3456,7 @@
                     badgeStyle: 'background:#fee2e2; color:#991b1b;',
                     invoiceNum: '—',
                     orderId: null,
+                    refundIdx: rIdx,
                     docNum: 'Возвр.',
                     date: r.date,
                     prihod: 0,
@@ -3456,6 +3467,7 @@
                 });
             });
         }
+
 
         if (Array.isArray(c.directPayments)) {
             c.directPayments.forEach((dp, dpIdx) => {
@@ -3484,9 +3496,12 @@
             let invLink = '—';
             if (op.type === 'Плат' && op.orderId) {
                 invLink = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${op.orderId}, ${op.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Открыть и редактировать платёж">№ ${op.invoiceNum}</a>`;
-            } else if (op.type === 'Плат' && op.directIdx !== undefined) {
-                invLink = `<a href="javascript:void(0)" onclick="openEditDirectPaymentModal(${op.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать аванс">Аванс</a>`;
+                        } else if (op.type === 'Плат' && op.directIdx !== undefined) {
+                invLink = `<a href="javascript:void(0)" onclick="openEditDirectPaymentModal(${op.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`;
+            } else if (op.isRefund && op.refundIdx !== undefined) {
+                invLink = `<a href="javascript:void(0)" onclick="deleteClientRefund(${op.refundIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`;
             } else if (op.orderId) {
+
                 invLink = `<a href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав накладной">№ ${op.invoiceNum}</a>`;
             }
             const payAction = op.canPay
@@ -4189,7 +4204,7 @@
             }
         }
 
-               closeEditPaymentModal();
+                       closeEditPaymentModal();
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
@@ -4198,7 +4213,27 @@
         showNotice('Платёж удалён, расчёты обновлены.', 'Удалено', '🗑️');
     }
 
+    async function deleteClientRefund(refundIdx) {
+        const c = clients[window.activeClientCardIdx];
+        if (!c || !Array.isArray(c.refundHistory) || !c.refundHistory[refundIdx]) return;
+        const pass = await showPrompt('Для удаления записи о возврате введите пароль администратора:', 'Удаление возврата', 'password', 'Введите пароль администратора');
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+            return;
+        }
+        const removed = c.refundHistory.splice(refundIdx, 1)[0];
+        c.balance = +((Number(c.balance) || 0) + (Number(removed.amount) || 0)).toFixed(2);
+        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        renderClientsTable();
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        renderClientCard();
+        showNotice('Запись о возврате удалена, расчёты пересчитаны.', 'Удалено', '🗑️');
+    }
+
     function renderPaymentsTable() {
+
         const tbody = document.getElementById('paymentsTableBody');
         const clientSel = document.getElementById('paymentClientFilter');
         if (!tbody) return;
