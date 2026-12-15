@@ -577,56 +577,6 @@
         </div>
     </div>
 </div>
-<div id="adminPaymentModal" class="modal" style="z-index: 606;">
-    <div class="modal-content" style="max-width: 540px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-            <h3 style="margin:0;">💳 Внесение платежа от покупателя</h3>
-            <button type="button" onclick="closeAdminPaymentModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
-        </div>
-        <div class="form-group">
-            <label>Покупатель *</label>
-            <select id="adminPayClientSelect" onchange="onAdminPayClientChange()"></select>
-            <div id="adminPayClientSummary" style="margin-top:6px; font-size:12px; padding:7px 10px; border-radius:8px; background:#f8fafd; border:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;"></div>
-        </div>
-        <div class="form-group">
-            <label>Назначение / Неоплаченный счёт</label>
-            <select id="adminPayTargetOrder" onchange="onAdminPayOrderChange()"></select>
-            <div id="adminPayOrderHint" style="margin-top:4px; font-size:11px; color:var(--text-muted);"></div>
-        </div>
-        <div class="grid-2" style="gap:10px;">
-            <div class="form-group">
-                <label>Сумма платежа (BYN) *</label>
-                <input type="number" step="0.01" min="0.01" id="adminPayAmount" placeholder="0.00">
-            </div>
-            <div class="form-group">
-                <label>Дата и время платежа *</label>
-                <input type="text" id="adminPayDate" placeholder="15.12.2026, 13:54">
-            </div>
-        </div>
-        <div class="grid-2" style="gap:10px;">
-                       <div class="form-group">
-                <label>Форма оплаты</label>
-                <select id="adminPayMethod">
-                    <option value="Безнал (р/с)">Безнал (р/с)</option>
-                    <option value="Взаимозачёт">Взаимозачёт</option>
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label>№ платёжного поручения / чека</label>
-                <input type="text" id="adminPayDocNum" placeholder="например: п/п 451">
-            </div>
-        </div>
-        <div class="form-group">
-            <label>Примечание (необязательно)</label>
-            <input type="text" id="adminPayNote" placeholder="Оплата по договору / аванс за товар">
-        </div>
-        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
-            <button type="button" class="btn btn-outline" onclick="closeAdminPaymentModal()">Отмена</button>
-            <button type="button" class="btn btn-success" onclick="submitAdminPayment()">Зачислить платёж</button>
-        </div>
-    </div>
-</div>
 
 <div id="editPaymentModal" class="modal" style="z-index: 607;">
     <div class="modal-content" style="max-width: 460px;">
@@ -2778,16 +2728,39 @@
         const aPrice = makePage(adminPages, 'admin-price', 'Прайс-лист', 'Загрузка, редактирование товаров и остатков');
 
                 const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
-        const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
-                aPayments.insertAdjacentHTML('beforeend',
+                const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
+        aPayments.insertAdjacentHTML('beforeend',
             '<div class="card">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
-                    '<div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">' +
-                        '<h3 style="margin:0;">Журнал платежей</h3>' +
-                        '<button type="button" class="btn btn-success" style="padding:7px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
-                    '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">' +
+                    '<h3 style="margin:0;">Журнал платежей</h3>' +
                     '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                 '</div>' +
+                '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
+                    '<details id="addPaymentDetails" ontoggle="if(this.open) initAdminPaymentPanel()" style="margin-bottom: 16px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #f9fafb;">' +
+                        '<summary style="cursor: pointer; font-weight: 600; color: var(--primary, #2563eb); list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none;">' +
+                            '<span>+ Внести платёж от покупателя</span>' +
+                        '</summary>' +
+                        '<div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #e5e7eb;">' +
+                            '<div class="grid-3" style="margin: 0 0 12px;">' +
+                                '<div><label>Покупатель *</label><select id="adminPayClientSelect" onchange="onAdminPayClientChange()"></select></div>' +
+                                '<div><label>Назначение / Неоплаченный счёт</label><select id="adminPayTargetOrder" onchange="onAdminPayOrderChange()"></select></div>' +
+                                '<div><label>Сумма платежа (BYN) *</label><input type="number" step="0.01" min="0.01" id="adminPayAmount" placeholder="0.00"></div>' +
+                                '<div><label>Дата и время платежа *</label><input type="text" id="adminPayDate" placeholder="15.12.2026, 14:03"></div>' +
+                                '<div><label>Форма оплаты</label><select id="adminPayMethod"><option value="Безнал (р/с)">Безнал (р/с)</option><option value="Взаимозачёт">Взаимозачёт</option></select></div>' +
+                                '<div><label>№ платёжного поручения / акта</label><input type="text" id="adminPayDocNum" placeholder="например: п/п 451"></div>' +
+                            '</div>' +
+                            '<div id="adminPayClientSummary" style="margin-bottom: 10px; font-size: 12px; padding: 7px 12px; border-radius: 8px; background: #fff; border: 1px solid #e5e7eb; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;"></div>' +
+                            '<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; justify-content: space-between;">' +
+                                '<div style="flex: 1; min-width: 240px;">' +
+                                    '<label>Примечание (необязательно)</label>' +
+                                    '<input type="text" id="adminPayNote" placeholder="Оплата по договору / аванс за товар">' +
+                                    '<div id="adminPayOrderHint" style="margin-top: 4px; font-size: 11px; color: var(--text-muted);"></div>' +
+                                '</div>' +
+                                '<button type="button" class="btn" onclick="submitAdminPayment()">Зачислить платёж</button>' +
+                            '</div>' +
+                        '</div>' +
+                    '</details>' +
+
 
                 '<div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">' +
                     '<input type="text" id="paymentSearchInput" placeholder="Поиск по № счёта, п/п, клиенту или примечанию..." oninput="renderPaymentsTable()" style="flex:2; min-width:220px;">' +
@@ -3766,18 +3739,15 @@
         XLSX.utils.book_append_sheet(wb, ws, 'Акт сверки');
         XLSX.writeFile(wb, `Sverka_${c.name.replace(/[^a-zA-Zа-яА-Я0-9]/g, '_')}.xlsx`);
     }
-           function openAdminPaymentModal(clientIdx = null) {
-        if (!clients || clients.length === 0) {
-            showNotice('Сначала добавьте хотя бы одного клиента.', 'Нет клиентов', '⚠️');
-            return;
-        }
-
+             function initAdminPaymentPanel(clientIdx = null) {
+        if (!clients || clients.length === 0) return;
         const clientSel = document.getElementById('adminPayClientSelect');
-        clientSel.innerHTML = clients.map((c, idx) => `<option value="${idx}">${c.name}${c.unp ? ` (УНП ${c.unp})` : ''}</option>`).join('');
+        if (!clientSel) return;
 
+        clientSel.innerHTML = clients.map((c, idx) => `<option value="${idx}">${c.name}${c.unp ? ` (УНП ${c.unp})` : ''}</option>`).join('');
         if (clientIdx !== null && clientIdx !== undefined && clients[clientIdx]) {
             clientSel.value = String(clientIdx);
-        } else {
+        } else if (!clientSel.value) {
             clientSel.value = '0';
         }
 
@@ -3788,9 +3758,23 @@
         document.getElementById('adminPayNote').value = '';
 
         onAdminPayClientChange();
-        document.getElementById('adminPaymentModal').style.display = 'flex';
-        setTimeout(() => document.getElementById('adminPayAmount').focus(), 60);
     }
+
+    function openAdminPaymentModal(clientIdx = null) {
+        if (!clients || clients.length === 0) {
+            showNotice('Сначала добавьте хотя бы одного клиента.', 'Нет клиентов', '⚠️');
+            return;
+        }
+        if (window.crmNavigate) window.crmNavigate('admin-payments');
+        initAdminPaymentPanel(clientIdx);
+        const det = document.getElementById('addPaymentDetails');
+        if (det) {
+            det.open = true;
+            det.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        setTimeout(() => document.getElementById('adminPayAmount')?.focus(), 80);
+    }
+
 
     function onAdminPayClientChange() {
         const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
@@ -3832,9 +3816,11 @@
         onAdminPayOrderChange();
     }
 
-    function closeAdminPaymentModal() {
-        document.getElementById('adminPaymentModal').style.display = 'none';
+       function closeAdminPaymentModal() {
+        const det = document.getElementById('addPaymentDetails');
+        if (det) det.open = false;
     }
+
 
     function onAdminPayOrderChange() {
         const val = document.getElementById('adminPayTargetOrder').value;
