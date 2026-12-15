@@ -51,15 +51,18 @@
             border-radius: 9px; font-size: 14px; min-height: 39px; background: #fff; color: #1b2944;
         }
         input:focus, select:focus { outline: 3px solid #1769e81c; border-color: #78a9f6; }
-        .btn {
-            background: var(--primary); color: white; border: none; padding: 10px 16px;
-            border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 14px; transition: .18s;
+                .btn {
+            background: var(--primary); color: white; border: 1px solid transparent;
+            height: 36px !important; line-height: 1 !important; padding: 0 15px !important;
+            border-radius: 9px; font-weight: 700; cursor: pointer; font-size: 13px !important;
+            display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            white-space: nowrap; box-sizing: border-box !important; transition: .18s;
         }
         .btn:hover { background: var(--primary-hover); }
         .btn:disabled { background: #9ca3af; cursor: not-allowed; }
         .btn-outline { background: white; color: #1764d5; border: 1px solid #cbd9ee; }
         .btn-outline:hover { background: var(--primary); color: #ffffff !important; border-color: var(--primary); }
-               .btn-danger { background: var(--danger); }
+        .btn-danger { background: var(--danger); }
         .btn-success { background: var(--success); }
         td .btn {
             height: 26px !important;
@@ -74,6 +77,7 @@
             white-space: nowrap;
             box-sizing: border-box !important;
         }
+
         table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
 
         th, td { text-align: left; padding: 12px 13px; border-bottom: 1px solid #edf0f5; }
