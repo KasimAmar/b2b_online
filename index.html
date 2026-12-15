@@ -1762,10 +1762,11 @@
         showNotice(`Успешно загружено товаров: ${imported.length} шт.!`, 'Прайс загружен', '📊');
     }
 
-    async function resetDemoData() {
-        const ok = await showConfirm('Сбросить все настройки, клиентов, заказы и прайс к исходным примерам?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num'].forEach(k => localStorage.removeItem(k)); location.reload();
+       async function resetDemoData() {
+        const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы и прайс к исходным примерам?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_suppliers', 'b2b_supplies'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
+
 
     async function clearPriceList() {
         const ok = await showConfirm('Удалить все загруженные товары из каталога?', 'Очистка прайс-листа', '🗑️', 'Очистить', true);
