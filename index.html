@@ -2636,7 +2636,7 @@
         const adminRoot = document.getElementById('adminView');
         if (!container || !buyerRoot || !adminRoot || !catalogRoot) return;
 
-                const sidebar = document.createElement('aside');
+                        const sidebar = document.createElement('aside');
         sidebar.className = 'crm-sidebar';
         sidebar.innerHTML = '<div class="crm-brand"><div class="crm-brand-mark">C</div><div><strong>CRM</strong><small>B2B MANAGEMENT</small></div></div>' +
             '<div class="crm-nav-label">Рабочее пространство</div>' +
@@ -2647,15 +2647,16 @@
             '<button type="button" data-page="admin-home" data-admin-only><span class="nav-ico">▣</span>Обзор</button>' +
             '<button type="button" data-page="admin-catalog" data-admin-only><span class="nav-ico">▦</span>Каталог</button>' +
             '<button type="button" data-page="admin-clients" data-admin-only><span class="nav-ico">♙</span>Клиенты</button>' +
-            '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
             '<button type="button" data-page="admin-journal" data-admin-only><span class="nav-ico">▧</span>Заказы</button>' +
             '<button type="button" data-page="admin-payments" data-admin-only><span class="nav-ico">💳</span>Платежи</button>' +
-            '<button type="button" data-page="admin-supplies" data-admin-only><span class="nav-ico">🚚</span>Поставки</button>' +
-            '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Компания и настройки</button></nav>' +
-
+            '<button type="button" data-page="admin-supplies" data-admin-only><span class="nav-ico">🚚</span>Поставки</button></nav>' +
             '<div class="crm-sidebar-spacer"></div>' +
-            '<div class="crm-side-switch"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>' +
-            '<div class="crm-user"><div class="crm-avatar">U</div><div><strong id="crmSideUser">Пользователь</strong><small id="crmSideRole">Кабинет покупателя</small></div></div>';
+            '<nav class="crm-nav" style="margin-bottom: 10px;">' +
+                '<button type="button" data-page="admin-price" data-admin-only><span class="nav-ico">▤</span>Прайс-лист</button>' +
+                '<button type="button" data-page="admin-company" data-admin-only><span class="nav-ico">⚙</span>Компания и настройки</button>' +
+            '</nav>' +
+            '<div class="crm-side-switch" style="padding-bottom: 2px;"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>';
+
         document.body.insertBefore(sidebar, container);
 
         const dash = document.createElement('section');
