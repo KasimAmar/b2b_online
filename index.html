@@ -2738,23 +2738,35 @@
     }
 async function restoreOrderToInvoice(orderId) {
     const order = orders.find(o => o.id === orderId);
-    if (!order || (order.status !== 'deleted' && !order.isShipped)) return;
+    if (!order || (order.status !== 'deleted' && order.status !== 'cancelled' && !order.isShipped)) return;
 
-    const isFromWaybill = order.status !== 'deleted' && Boolean(order.isShipped);
-    const promptMsg = isFromWaybill
-        ? `Перевести расходную накладную № ${order.invoiceNum} обратно в состояние «Счёт»? Отгрузка будет отменена.`
-        : `Восстановить аннулированный документ № ${order.invoiceNum} в состояние «Счёт»? Товары будут зарезервированы на складе.`;
+    const isFromCancelled = order.status === 'cancelled' && !order.isShipped;
+    const isFromWaybill = order.status !== 'deleted' && order.status !== 'cancelled' && Boolean(order.isShipped);
 
-    const pass = await showPrompt(
-        promptMsg,
-        isFromWaybill ? 'Возврат накладной в счёт' : 'Восстановление счёта',
-        'password',
-        'Введите пароль администратора'
-    );
-    if (pass === null) return;
-    if (pass !== 'zxcv') {
-        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
-        return;
+    if (isFromCancelled) {
+        const ok = await showConfirm(
+            `Возобновить счёт № ${order.invoiceNum} и снова поставить товары в резерв на ${settings.reserveHours ?? 48} ч.?`,
+            'Возобновление счёта',
+            '♻️',
+            'Вернуть в счёт'
+        );
+        if (!ok) return;
+    } else {
+        const promptMsg = isFromWaybill
+            ? `Перевести расходную накладную № ${order.invoiceNum} обратно в состояние «Счёт»? Отгрузка будет отменена.`
+            : `Восстановить аннулированный документ № ${order.invoiceNum} в состояние «Счёт»? Товары будут зарезервированы на складе.`;
+
+        const pass = await showPrompt(
+            promptMsg,
+            isFromWaybill ? 'Возврат накладной в счёт' : 'Восстановление счёта',
+            'password',
+            'Введите пароль администратора'
+        );
+        if (pass === null) return;
+        if (pass !== 'zxcv') {
+            showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+            return;
+        }
     }
 
     if (order.refundedToBalance > 0) {
@@ -2771,7 +2783,6 @@ async function restoreOrderToInvoice(orderId) {
 
     const { isFull } = getOrderPaidInfo(order);
 
-    // Если товар был списан при отгрузке и счёт не оплачен полностью — возвращаем остатки на склад в резерв
     if (order.stockDeducted && !isFull && Array.isArray(order.items)) {
         order.items.forEach(item => {
             const prod = products.find(p => String(p.sku).trim() === String(item.sku).trim());
