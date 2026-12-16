@@ -3803,10 +3803,11 @@ async function restoreSupplyToTransit(supplyId) {
             else await window.switchMode('buyer', page);
         });
 
-                document.addEventListener('click', async e => {
+                        document.addEventListener('click', async e => {
             const b = e.target.closest('[data-page]');
-            if (!b || b.closest('.crm-nav')) return;
+            if (!b || b.closest('.crm-nav') || b.classList.contains('crm-page')) return;
             const page = b.dataset.page;
+
             if (!page) return;
                         if (page.startsWith('admin-')) {
                 await window.switchMode('admin', page);
