@@ -1642,7 +1642,7 @@
     }
 
 
-               function getClientRealSaldo(c) {
+                  function getClientRealSaldo(c) {
         if (!c) return 0;
         const clientOrders = orders.filter(o => String(o.clientName).trim() === String(c.name).trim());
         let prihod = 0, rashod = 0;
@@ -1656,9 +1656,17 @@
                 prihod += Number(o.totalWithVat) || 0;
             }
         });
+        if (Array.isArray(c.directPayments)) {
+            c.directPayments.forEach(dp => { prihod += Number(dp.amount) || 0; });
+        }
+        if (Array.isArray(c.refundHistory)) {
+            c.refundHistory.forEach(r => { rashod += Number(r.amount) || 0; });
+        }
+        return +(prihod - rashod).toFixed(2);
+    }
 
+    async function refundClientBalance(idx, maxOverride = null) {
 
-        async function refundClientBalance(idx, maxOverride = null) {
         const c = clients[idx];
         if (!c) return;
 
