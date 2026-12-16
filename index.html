@@ -503,7 +503,7 @@
                 <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
                     <option value="">Все покупатели</option>
                 </select>
-                                <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
+                                       <select id="orderStateSelect" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
                     <option value="all">Все заказы</option>
                     <option value="reserved">Счёт (активный резерв)</option>
                     <option value="preorder">Под заказ</option>
@@ -512,8 +512,6 @@
                     <option value="cancelled">Отменен</option>
                     <option value="deleted">Аннулирован</option>
                 </select>
-
-
 
                 <select id="orderSort" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
                     <option value="newest">Сначала новые ↓</option>
@@ -2021,7 +2019,8 @@
         const now = Date.now();
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
-        const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all';
+                const statusFilter = document.getElementById('orderStateSelect')?.value || 'all';
+
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
 
 
@@ -3736,13 +3735,14 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-supplier-card' && typeof renderSupplierCard === 'function') renderSupplierCard();
             if (page === 'admin-supplies' && typeof renderSuppliesTable === 'function') renderSuppliesTable();
 
-                        if (page === 'admin-journal' || page === 'admin-reserves') {
+                                   if (page === 'admin-journal' || page === 'admin-reserves') {
                 const isReservesTab = (page === 'admin-reserves');
-                const statusSel = document.getElementById('orderStatusFilter');
+                const statusSel = document.getElementById('orderStateSelect');
                 if (statusSel) {
                     statusSel.value = isReservesTab ? 'reserved' : 'all';
                     statusSel.style.display = isReservesTab ? 'none' : '';
                 }
+
                 const pageH1 = aJournal.querySelector('.crm-page-heading h1');
 
                 const cardH3 = aJournal.querySelector('.card h3');
@@ -3784,18 +3784,15 @@ async function restoreSupplyToTransit(supplyId) {
             if (!b || b.closest('.crm-nav')) return;
             const page = b.dataset.page;
             if (!page) return;
-                                 if (page.startsWith('admin-')) {
+                                           if (page.startsWith('admin-')) {
                 await window.switchMode('admin', page);
-                const statusSel = document.getElementById('orderStatusFilter');
-                if (statusSel) {
-                    if (b.hasAttribute('data-filter-unpaid')) {
-                        statusSel.value = 'shipped_unpaid';
-                        renderOrdersTable();
-                    } else if (b.hasAttribute('data-filter-reserves')) {
-                        statusSel.value = 'reserved';
-                        renderOrdersTable();
-                    }
+                const statusSel = document.getElementById('orderStateSelect');
+                if (statusSel && b.hasAttribute('data-filter-reserves')) {
+                    statusSel.value = 'reserved';
+                    renderOrdersTable();
                 }
+            }
+
             } else {
                 await window.switchMode('buyer', page);
                 if (b.hasAttribute('data-scroll-cart')) {
