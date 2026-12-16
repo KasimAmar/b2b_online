@@ -477,10 +477,11 @@
                     </select>
                 </div>
 
-                               <table>
-                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Предоплата</th><th>Действие</th></tr></thead>
+                    <table>
+                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Сальдо (баланс)</th><th>Действие</th></tr></thead>
                     <tbody id="clientsTableBody"></tbody>
                 </table>
+
 
             </div>
         </div>
@@ -1627,10 +1628,13 @@
                 if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Клиенты не найдены</td></tr>'; return; }
                tbody.innerHTML = list.map(({ c, idx }) => {
             const codeDisplay = c.codeHash ? `<span class="badge badge-green">🔒 Личный код (скрыт)</span>` : `<code>${c.code}</code>`;
-            const bal = Math.max(0, getClientRealSaldo(c));
-            const balanceHtml = bal > 0.009
-                ? `<span class="badge badge-green">${bal.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx}, ${bal.toFixed(2)})" title="Оформить возврат предоплаты клиенту">Возврат</button>`
-                : `<span style="color: var(--text-muted); font-size: 12px;">0.00${BYN_ICON}</span>`;
+                        const saldo = getClientRealSaldo(c);
+            let balanceHtml = `<span style="color: var(--text-muted); font-size: 12px;">0.00${BYN_ICON}</span>`;
+            if (saldo > 0.009) {
+                balanceHtml = `<span class="badge badge-green">+${saldo.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})" title="Оформить возврат предоплаты клиенту">Возврат</button>`;
+            } else if (saldo < -0.009) {
+                balanceHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">-${Math.abs(saldo).toFixed(2)}${BYN_ICON}</span>`;
+            }
 
                         const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
             return `<tr><td><button type="button" class="crm-link-btn" onclick="openClientCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку операций и сверку">${c.name}</button></td><td>${codeDisplay}</td><td>${c.discount}%</td><td>${c.delayDays} дн.</td><td>${balanceHtml}</td>
