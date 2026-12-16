@@ -503,18 +503,16 @@
                 <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
                     <option value="">Все покупатели</option>
                 </select>
-                    <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
+                                   <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
                     <option value="all">Все заказы</option>
-                    <option value="reserved">Активный резерв</option>
+                    <option value="reserved">Счёт (активный резерв)</option>
                     <option value="preorder">Под заказ</option>
-                    <option value="partial_paid">Частично оплачен</option>
-                    <option value="shipped_unpaid">Отгружен (не оплачен / долг)</option>
-                    <option value="shipped">Отгружен (все)</option>
-                    <option value="paid">Оплачен</option>
+                    <option value="shipped">Накладная (отгружен)</option>
                     <option value="expired">Резерв истек</option>
                     <option value="cancelled">Отменен</option>
                     <option value="deleted">Аннулирован</option>
                 </select>
+
 
 
 
@@ -2029,25 +2027,20 @@
             const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
-                       const payInfo = getOrderPaidInfo(o);
-            const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
+                                 const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
                 ((o.status === 'reserved' && (o.expiresAt > now || isPurePreorderOrder(o))) || o.status === 'paid');
-
 
             let matchStatus = true;
             if (statusFilter === 'all') matchStatus = true;
-
-            else if (statusFilter === 'paid') matchStatus = o.status === 'paid';
-            else if (statusFilter === 'partial_paid') matchStatus = payInfo.isPartial && o.status !== 'deleted';
+            else if (statusFilter === 'reserved') matchStatus = isActiveRes;
+            else if (statusFilter === 'preorder') matchStatus = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && Boolean(o.hasPreorder);
             else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
-            else if (statusFilter === 'shipped_unpaid') matchStatus = Boolean(o.isShipped) && !payInfo.isFull && o.status !== 'deleted';
+            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && !isPurePreorderOrder(o) && o.expiresAt <= now;
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
-            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && o.expiresAt <= now;
-            else if (statusFilter === 'reserved') matchStatus = isActiveRes;
-            else if (statusFilter === 'preorder') matchStatus = o.status === 'reserved' && !o.isShipped && isPurePreorderOrder(o);
 
             return matchText && matchClient && matchStatus;
+
         });
 
 
