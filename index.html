@@ -503,7 +503,7 @@
                 <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
                     <option value="">Все покупатели</option>
                 </select>
-                                  <select id="orderStatusFilter" style="flex: 1; min-width: 160px;">
+                                 <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
     <option value="all">Все заказы</option>
     <option value="reserved">Счёт (активный резерв)</option>
     <option value="preorder">Под заказ</option>
@@ -2027,32 +2027,38 @@
         const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all';
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
 
-        let filtered = orders.filter(o => {
-            const itemsText = (o.items || []).map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
-            const matchText = !search || 
-                String(o.invoiceNum).includes(search) || 
-                String(o.clientName || '').toLowerCase().includes(search) || 
-                itemsText.includes(search) || 
+                let filtered = (orders || []).filter(o => {
+            const itemsArr = Array.isArray(o.items) ? o.items : [];
+            const itemsText = itemsArr.map(i => `${i.sku || ''} ${i.name || ''}`).join(' ').toLowerCase();
+            const matchText = !search ||
+                String(o.invoiceNum || '').toLowerCase().includes(search) ||
+                String(o.clientName || '').toLowerCase().includes(search) ||
+                itemsText.includes(search) ||
                 String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
 
-            const totalStockInOrder = (o.items || []).reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
-            const hasPreItems = Boolean(o.hasPreorder) || (o.items || []).some(i => Number(i.preorderQty) > 0);
+            const totalStockInOrder = itemsArr.reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty || 0)), 0);
+            const hasPreItems = Boolean(o.hasPreorder) || itemsArr.some(i => Number(i.preorderQty || 0) > 0);
             const isPurePre = hasPreItems && totalStockInOrder === 0;
-            const isExpired = o.status === 'reserved' && !o.isShipped && !isPurePre && o.expiresAt <= now;
-            const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && !isPurePre && !isExpired;
+            const expTime = Number(o.expiresAt) || 0;
+            const isCancelled = o.status === 'cancelled';
+            const isDeleted = o.status === 'deleted';
+            const isShipped = Boolean(o.isShipped) && !isDeleted;
+            const isExpired = !isShipped && !isDeleted && !isCancelled && !isPurePre && o.status === 'reserved' && expTime <= now;
+            const isActiveRes = !isShipped && !isDeleted && !isCancelled && !isPurePre && !isExpired && (o.status === 'reserved' || o.status === 'paid');
 
             let matchStatus = true;
             if (statusFilter === 'all') matchStatus = true;
             else if (statusFilter === 'reserved') matchStatus = isActiveRes;
-            else if (statusFilter === 'preorder') matchStatus = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && hasPreItems;
-            else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
+            else if (statusFilter === 'preorder') matchStatus = !isShipped && !isDeleted && !isCancelled && hasPreItems;
+            else if (statusFilter === 'shipped') matchStatus = isShipped;
             else if (statusFilter === 'expired') matchStatus = isExpired;
-            else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
-            else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
+            else if (statusFilter === 'cancelled') matchStatus = isCancelled;
+            else if (statusFilter === 'deleted') matchStatus = isDeleted;
 
             return matchText && matchClient && matchStatus;
         });
+
 
 
         if (sortMode === 'oldest') filtered.sort((a, b) => a.id - b.id);
