@@ -143,15 +143,7 @@
         .crm-stat:nth-child(4) .crm-stat-icon { background: #fff4df; color: #d58b09; }
         .crm-stat:nth-child(5) .crm-stat-icon { background: #e0f2fe; color: #0284c7; }
         .crm-stat:nth-child(6) .crm-stat-icon { background: #fce7f3; color: #db2777; }
-        .crm-stat strong { font-size: 21px; display: block; color: #16213d; }
-        .crm-stat span { font-size: 12px; color: #7a869b; display: block; margin-top: 3px; }
-
-        .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-        .crm-admin-stats-grid .crm-stat { padding: 8px 12px; border-radius: 11px; gap: 10px; }
-        .crm-admin-stats-grid .crm-stat-icon { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 8px; font-size: 15px; }
-        .crm-admin-stats-grid .crm-stat strong { font-size: 16px; line-height: 1.1; }
-        .crm-admin-stats-grid .crm-stat span { font-size: 11px; margin-top: 1px; }
-
+      
         .crm-stat strong { font-size: 21px; display: block; color: #16213d; }
         .crm-stat span { font-size: 12px; color: #7a869b; display: block; margin-top: 3px; }
 
@@ -3469,15 +3461,6 @@ async function restoreSupplyToTransit(supplyId) {
             if (aprStat) aprStat.textContent = String(products.length);
             const acStat = document.getElementById('crmAdminClientsStat');
             if (acStat) acStat.textContent = String(clients.length);
-            const asupStat = document.getElementById('crmAdminSuppliersStat');
-            if (asupStat) asupStat.textContent = String((suppliers || []).length);
-            const asuppliesStat = document.getElementById('crmAdminSuppliesStat');
-            if (asuppliesStat) {
-                const activeSup = (supplies || []).filter(s => s.status !== 'deleted');
-                const inTransitSup = activeSup.filter(s => s.status === 'in_transit').length;
-                asuppliesStat.textContent = `${inTransitSup} / ${activeSup.length}`;
-            }
-
             const asupStat = document.getElementById('crmAdminSuppliersStat');
             if (asupStat) asupStat.textContent = String((suppliers || []).length);
             const asuppliesStat = document.getElementById('crmAdminSuppliesStat');
