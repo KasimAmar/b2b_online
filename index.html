@@ -3971,11 +3971,12 @@ async function restoreSupplyToTransit(supplyId) {
 
         document.body.insertBefore(sidebar, container);
 
-        const dash = document.createElement('section');
+        
+              const dash = document.createElement('section');
         dash.id = 'crmBuyerDashboard';
         dash.innerHTML =
-            'dash.innerHTML =
             '<div class="crm-dashboard-banner"><div class="crm-banner-avatar">♙</div><div><h1 id="crmWelcome">Добро пожаловать!</h1><p>Ваш личный кабинет покупателя</p></div><div class="crm-banner-chip">Персональные условия сотрудничества</div></div>' +
+
             '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
                     '<div class="crm-home-stats-2x2">' +
