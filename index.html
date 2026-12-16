@@ -4454,11 +4454,9 @@ async function restoreSupplyToTransit(supplyId) {
             .filter(o => !getOrderPaidInfo(o).isFull)
             .sort((a, b) => (b.isShipped ? 1 : 0) - (a.isShipped ? 1 : 0) || a.id - b.id);
 
-              const sel = document.getElementById('adminPayTargetOrder');
-        let opts = '<option value="advance">Предоплата по договору (сразу на баланс клиента)</option>' +
-                   '<option value="auto">По договору (автозакрытие долгов + остаток в аванс)</option>';
+                 const sel = document.getElementById('adminPayTargetOrder');
+        let opts = '<option value="advance">Предоплата по договору (сразу на баланс клиента)</option>';
         unpaidOrders.forEach(o => {
-
             const { left } = getOrderPaidInfo(o);
             const tag = o.isShipped ? 'Накладная / долг' : (isPurePreorderOrder(o) ? 'Под заказ' : 'Счёт / резерв');
             opts += `<option value="${o.id}">Счёт № ${o.invoiceNum} от ${o.date} — ${tag} (ост. ${left.toFixed(2)} BYN)</option>`;
@@ -4468,7 +4466,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (unpaidOrders.length > 0) {
             sel.value = String(unpaidOrders[0].id);
         } else {
-            sel.value = 'auto';
+            sel.value = 'advance';
         }
         onAdminPayOrderChange();
     }
@@ -4477,16 +4475,12 @@ async function restoreSupplyToTransit(supplyId) {
        function onAdminPayOrderChange() {
         const val = document.getElementById('adminPayTargetOrder').value;
         const hintEl = document.getElementById('adminPayOrderHint');
-        if (val === 'advance') {
+                if (val === 'advance') {
             document.getElementById('adminPayAmount').value = '';
             if (hintEl) hintEl.textContent = 'Вся сумма сразу зачислится на аванс (переплату) клиента без привязки к счетам.';
             return;
         }
-        if (val === 'auto') {
-            document.getElementById('adminPayAmount').value = '';
-            if (hintEl) hintEl.textContent = 'Сумма сначала закроет отгруженные накладные и неоплаченные счета, а остаток ляжет на аванс клиента.';
-            return;
-        }
+
 
         const ord = orders.find(o => String(o.id) === String(val));
         if (ord) {
@@ -4518,17 +4512,12 @@ async function restoreSupplyToTransit(supplyId) {
         const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-                let targetList = new Array();
-        if (targetId === 'advance') {
-            targetList = new Array();
-        } else if (targetId !== 'auto') {
+                       let targetList = [];
+        if (targetId !== 'advance') {
             const single = orders.find(o => String(o.id) === String(targetId));
             if (single) targetList.push(single);
-        } else {
-            targetList = orders
-                .filter(o => String(o.clientName).trim() === String(c.name).trim() && o.status !== 'deleted' && o.status !== 'cancelled' && !getOrderPaidInfo(o).isFull)
-                .sort((a, b) => (b.isShipped ? 1 : 0) - (a.isShipped ? 1 : 0) || a.id - b.id);
         }
+
 
 
         let stockDeductedAny = false;
