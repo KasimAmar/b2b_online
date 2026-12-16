@@ -2017,7 +2017,7 @@
     }
 
 
-    function renderOrdersTable() {
+       function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
@@ -2027,7 +2027,7 @@
             const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
-                                 const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
+            const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
                 ((o.status === 'reserved' && (o.expiresAt > now || isPurePreorderOrder(o))) || o.status === 'paid');
 
             let matchStatus = true;
@@ -2040,8 +2040,8 @@
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
 
             return matchText && matchClient && matchStatus;
-
         });
+
 
 
         if (sortMode === 'oldest') filtered.sort((a, b) => a.id - b.id);
