@@ -3358,18 +3358,7 @@ async function restoreSupplyToTransit(supplyId) {
         )
 
 
-                '<div class="crm-home-col">' +
-                    '<div class="card" style="margin-bottom:0;">' +
-                        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
-                            '<h3 style="margin:0;">▧ Последние заказы клиентов</h3>' +
-                            '<button type="button" class="crm-link-btn" data-page="admin-journal">Весь журнал →</button>' +
-                        '</div>' +
-                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
-                    '</div>' +
-                '</div>' +
-            '</div>'
-        );
-
+        
         const login = document.getElementById('loginBox');
         const modeBuyer = document.getElementById('crmSwitchBuyer');
         const modeAdmin = document.getElementById('crmSwitchAdmin');
