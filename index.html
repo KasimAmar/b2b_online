@@ -2023,25 +2023,26 @@
         const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
         const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all', sortMode = document.getElementById('orderSort')?.value || 'newest';
-        let filtered = orders.filter(o => {
-            const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
+                let filtered = orders.filter(o => {
+            const itemsText = (o.items || []).map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
+            const hasPreItems = Boolean(o.hasPreorder) || (o.items || []).some(i => Number(i.preorderQty) > 0);
+            const isPurePre = hasPreItems && (o.items || []).reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0) === 0;
             const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
-                ((o.status === 'reserved' && (o.expiresAt > now || isPurePreorderOrder(o))) || o.status === 'paid');
+                ((o.status === 'reserved' && (o.expiresAt > now || isPurePre)) || o.status === 'paid');
 
             let matchStatus = true;
             if (statusFilter === 'all') matchStatus = true;
             else if (statusFilter === 'reserved') matchStatus = isActiveRes;
-            else if (statusFilter === 'preorder') matchStatus = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && Boolean(o.hasPreorder);
+            else if (statusFilter === 'preorder') matchStatus = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && hasPreItems;
             else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
-            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && !isPurePreorderOrder(o) && o.expiresAt <= now;
+            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && !isPurePre && o.expiresAt <= now;
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
 
             return matchText && matchClient && matchStatus;
         });
-
 
 
         if (sortMode === 'oldest') filtered.sort((a, b) => a.id - b.id);
@@ -2089,16 +2090,11 @@
         `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
 }
 
-
-                                   else if (o.isShipped && !isFull) {
-                const unpaidBadge = isPartial
-                    ? payBadgeHtml
-                    : `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>`;
-                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">` +
-                    `<span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span>` +
-                    `${unpaidBadge}</div>${payLeftHint}${shipMeta}`;
+            else if (o.isShipped) {
+                statusHtml = `<span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span>${shipMeta}`;
                 actionsHtml = '';
             } else if (o.status === 'paid' || isFull) {
+
                 statusHtml = o.isShipped
                     ? `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-green">Оплачен</span><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span></div>${shipMeta}`
                     : `<span class="badge badge-green">Оплачен</span><div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Ожидает отгрузки</div>`;
