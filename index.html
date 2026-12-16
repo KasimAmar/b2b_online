@@ -2017,27 +2017,36 @@
     }
 
 
-       function renderOrdersTable() {
+           function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
-        const now = Date.now(), search = (document.getElementById('orderSearchInput')?.value || '').toLowerCase();
+        const now = Date.now();
+        const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
-        const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all', sortMode = document.getElementById('orderSort')?.value || 'newest';
-                let filtered = orders.filter(o => {
+        const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all';
+        const sortMode = document.getElementById('orderSort')?.value || 'newest';
+
+        let filtered = orders.filter(o => {
             const itemsText = (o.items || []).map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
-            const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
+            const matchText = !search || 
+                String(o.invoiceNum).includes(search) || 
+                String(o.clientName || '').toLowerCase().includes(search) || 
+                itemsText.includes(search) || 
+                String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
+
+            const totalStockInOrder = (o.items || []).reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
             const hasPreItems = Boolean(o.hasPreorder) || (o.items || []).some(i => Number(i.preorderQty) > 0);
-            const isPurePre = hasPreItems && (o.items || []).reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0) === 0;
-            const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
-                ((o.status === 'reserved' && (o.expiresAt > now || isPurePre)) || o.status === 'paid');
+            const isPurePre = hasPreItems && totalStockInOrder === 0;
+            const isExpired = o.status === 'reserved' && !o.isShipped && !isPurePre && o.expiresAt <= now;
+            const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && !isPurePre && !isExpired;
 
             let matchStatus = true;
             if (statusFilter === 'all') matchStatus = true;
             else if (statusFilter === 'reserved') matchStatus = isActiveRes;
             else if (statusFilter === 'preorder') matchStatus = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && hasPreItems;
             else if (statusFilter === 'shipped') matchStatus = Boolean(o.isShipped) && o.status !== 'deleted';
-            else if (statusFilter === 'expired') matchStatus = o.status === 'reserved' && !o.isShipped && !isPurePre && o.expiresAt <= now;
+            else if (statusFilter === 'expired') matchStatus = isExpired;
             else if (statusFilter === 'cancelled') matchStatus = o.status === 'cancelled';
             else if (statusFilter === 'deleted') matchStatus = o.status === 'deleted';
 
