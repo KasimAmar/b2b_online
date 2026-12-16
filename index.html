@@ -1665,12 +1665,19 @@
         return +(prihod - rashod).toFixed(2);
     }
 
-    async function refundClientBalance(idx, maxOverride = null) {
+        async function refundClientBalance(idx, maxOverride = null) {
         const c = clients[idx];
         if (!c) return;
 
-        const bal = +(Number(c.balance) || 0).toFixed(2);
-        if (bal <= 0) return;
+        const realSaldo = Math.max(0, getClientRealSaldo(c));
+        c.balance = realSaldo;
+        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+
+        const bal = realSaldo;
+        if (bal <= 0.009) {
+            showNotice('У клиента нет доступной переплаты для возврата.', 'Нет переплаты', 'ℹ️');
+            return;
+        }
 
         const rawVal = await showPrompt(
             `У клиента «${c.name}» числится переплата ${bal.toFixed(2)} BYN. Укажите сумму возврата на расчётный счёт (или оставьте ${bal.toFixed(2)} для полного возврата):`,
@@ -1687,7 +1694,7 @@
             return;
         }
 
-                c.balance = Math.max(0, +(bal - refSum).toFixed(2));
+        c.balance = Math.max(0, +(bal - refSum).toFixed(2));
         if (!Array.isArray(c.refundHistory)) c.refundHistory = [];
         c.refundHistory.push({
             date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
@@ -1704,7 +1711,6 @@
         if (window.crmUpdateStats) window.crmUpdateStats();
         showNotice(`Возврат ${refSum.toFixed(2)} BYN зафиксирован. Остаток аванса клиента «${c.name}»: ${c.balance.toFixed(2)} BYN.`, 'Возврат выполнен', '✅');
     }
-
 
        function editClient(idx) {
         const c = clients[idx];
