@@ -4483,7 +4483,7 @@ async function restoreSupplyToTransit(supplyId) {
 
 
 
-    function onAdminPayClientChange() {
+        function onAdminPayClientChange() {
         const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
         const c = clients[idx];
         if (!c) return;
@@ -4492,7 +4492,7 @@ async function restoreSupplyToTransit(supplyId) {
         const shippedDebt = clientOrders
             .filter(o => Boolean(o.isShipped) && !getOrderPaidInfo(o).isFull)
             .reduce((sum, o) => sum + getOrderPaidInfo(o).left, 0);
-        const advanceBal = +(Number(c.balance) || 0).toFixed(2);
+        const advanceBal = Math.max(0, getClientRealSaldo(c));
 
         const summaryEl = document.getElementById('adminPayClientSummary');
         if (summaryEl) {
@@ -4506,33 +4506,31 @@ async function restoreSupplyToTransit(supplyId) {
             .filter(o => !getOrderPaidInfo(o).isFull)
             .sort((a, b) => (b.isShipped ? 1 : 0) - (a.isShipped ? 1 : 0) || a.id - b.id);
 
-                 const sel = document.getElementById('adminPayTargetOrder');
-        let opts = '<option value="advance">Предоплата по договору (сразу на баланс клиента)</option>';
+        const sel = document.getElementById('adminPayTargetOrder');
+        let opts = '<option value="contract">По договору (одной суммой на счёт клиента)</option>';
         unpaidOrders.forEach(o => {
             const { left } = getOrderPaidInfo(o);
-            const tag = o.isShipped ? 'Накладная / долг' : (isPurePreorderOrder(o) ? 'Под заказ' : 'Счёт / резерв');
-            opts += `<option value="${o.id}">Счёт № ${o.invoiceNum} от ${o.date} — ${tag} (ост. ${left.toFixed(2)} BYN)</option>`;
+            const tag = o.isShipped ? 'Накладная / долг' : 'Счёт / резерв';
+            opts += `<option value="${o.id}">По счёту № ${o.invoiceNum} от ${o.date} — ${tag} (ост. ${left.toFixed(2)} BYN)</option>`;
         });
         sel.innerHTML = opts;
 
         if (unpaidOrders.length > 0) {
             sel.value = String(unpaidOrders[0].id);
         } else {
-            sel.value = 'advance';
+            sel.value = 'contract';
         }
         onAdminPayOrderChange();
     }
 
-     
-       function onAdminPayOrderChange() {
+    function onAdminPayOrderChange() {
         const val = document.getElementById('adminPayTargetOrder').value;
         const hintEl = document.getElementById('adminPayOrderHint');
-                if (val === 'advance') {
+        if (val === 'contract') {
             document.getElementById('adminPayAmount').value = '';
-            if (hintEl) hintEl.textContent = 'Вся сумма сразу зачислится на аванс (переплату) клиента без привязки к счетам.';
+            if (hintEl) hintEl.textContent = 'Платёж не привязывается к конкретному счёту — зачисляется одной суммой на общий счёт клиента с примечанием «По договору».';
             return;
         }
-
 
         const ord = orders.find(o => String(o.id) === String(val));
         if (ord) {
@@ -4544,7 +4542,7 @@ async function restoreSupplyToTransit(supplyId) {
         }
     }
 
-    function submitAdminPayment() {
+        function submitAdminPayment() {
         const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
         const c = clients[idx];
         if (!c) return;
@@ -4555,7 +4553,7 @@ async function restoreSupplyToTransit(supplyId) {
             return;
         }
 
-        let remaining = +rawAmount.toFixed(2);
+        const paySum = +rawAmount.toFixed(2);
         const targetId = document.getElementById('adminPayTargetOrder').value;
         const payMethod = document.getElementById('adminPayMethod').value || 'Безнал (р/с)';
         const rawDocNum = (document.getElementById('adminPayDocNum').value || '').trim();
@@ -4564,55 +4562,50 @@ async function restoreSupplyToTransit(supplyId) {
         const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-                       let targetList = [];
-        if (targetId !== 'advance') {
-            const single = orders.find(o => String(o.id) === String(targetId));
-            if (single) targetList.push(single);
-        }
+        let stockDeductedNow = false;
 
-
-
-        let stockDeductedAny = false;
-        targetList.forEach(ord => {
-            if (remaining <= 0.009) return;
+        if (targetId === 'contract') {
+            // Оплата по договору — без привязки к счёту, одной суммой на общий баланс клиента
+            c.balance = +((Number(c.balance) || 0) + paySum).toFixed(2);
+            if (!Array.isArray(c.directPayments)) c.directPayments = [];
+            c.directPayments.push({
+                date: dateStr,
+                amount: paySum,
+                docNum: docNum,
+                note: customNote ? `По договору (${customNote})` : 'По договору'
+            });
+            localStorage.setItem('b2b_clients', JSON.stringify(clients));
+            if (currentClient && String(currentClient.id) === String(c.id)) {
+                currentClient.balance = c.balance;
+            }
+        } else {
+            // Оплата по конкретному счёту / накладной
+            const ord = orders.find(o => String(o.id) === String(targetId));
+            if (!ord) return;
             const { total, paid, left } = getOrderPaidInfo(ord);
-            if (left <= 0) return;
+            if (paySum > left + 0.01) {
+                showNotice(`Сумма оплаты (${paySum.toFixed(2)} BYN) превышает остаток по счёту № ${ord.invoiceNum} (${left.toFixed(2)} BYN). Если хотите внести аванс, выберите «По договору».`, 'Превышен остаток по счёту', '⚠️');
+                return;
+            }
 
-            const payForOrder = Math.min(remaining, left);
-            const newPaid = Math.min(total, +(paid + payForOrder).toFixed(2));
+            const newPaid = Math.min(total, +(paid + paySum).toFixed(2));
             ord.paidAmount = newPaid;
-            if (!Array.isArray(ord.payments)) ord.payments = new Array();
-            const defaultOrderNote = `${payMethod}${payForOrder < left ? ' — частичная оплата' : ' — оплата по счёту'}`;
+            if (!Array.isArray(ord.payments)) ord.payments = [];
+            const defaultOrderNote = `${payMethod}${paySum < left - 0.009 ? ' — частичная оплата' : ' — оплата по счёту'}`;
             ord.payments.push({
                 date: dateStr,
-                amount: +payForOrder.toFixed(2),
+                amount: paySum,
                 docNum: docNum,
                 note: customNote ? `${payMethod}: ${customNote}` : defaultOrderNote
             });
 
             if (total - newPaid <= 0.009) {
                 ord.status = 'paid';
-                if (deductOrderStockOnce(ord)) stockDeductedAny = true;
+                if (deductOrderStockOnce(ord)) stockDeductedNow = true;
             }
-            remaining = +(remaining - payForOrder).toFixed(2);
-        });
-
-        if (remaining > 0.009) {
-            c.balance = +((Number(c.balance) || 0) + remaining).toFixed(2);
-            if (!Array.isArray(c.directPayments)) c.directPayments = new Array();
-            c.directPayments.push({
-                date: dateStr,
-                amount: remaining,
-                docNum: docNum,
-                note: customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Предоплата по договору`
-            });
-            localStorage.setItem('b2b_clients', JSON.stringify(clients));
-            if (currentClient && String(currentClient.id) === String(c.id)) {
-                currentClient.balance = c.balance;
-            }
+            localStorage.setItem('b2b_orders', JSON.stringify(orders));
         }
 
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
         closeAdminPaymentModal();
         renderOrdersTable();
         renderAdminProducts();
@@ -4624,9 +4617,10 @@ async function restoreSupplyToTransit(supplyId) {
             renderClientCard();
         }
 
-        const extraMsg = remaining > 0.009 ? ` Из них ${remaining.toFixed(2)} BYN зачислено в аванс клиента.` : '';
-        const stockMsg = stockDeductedAny ? ' Складские остатки по закрытым счетам списаны.' : '';
-        showNotice(`Платёж от «${c.name}» на сумму ${rawAmount.toFixed(2)} BYN (${payMethod}) проведён.${extraMsg}${stockMsg}`, 'Платёж зачислен', '✅');
+        const modeMsg = targetId === 'contract'
+            ? 'зачислен на счёт клиента с примечанием «По договору»'
+            : `проведён по счёту${stockDeductedNow ? ' (остатки списаны со склада)' : ''}`;
+        showNotice(`Платёж от «${c.name}» на сумму ${paySum.toFixed(2)} BYN ${modeMsg}.`, 'Платёж зачислен', '✅');
     }
 
 
