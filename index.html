@@ -2018,16 +2018,17 @@
     }
 
 
-           function renderOrdersTable() {
+              function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now();
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
-        const statusFilter = document.getElementById('orderStatusFilter')?.value || 'all';
+        const statusSel = document.getElementById('orderStatusFilter');
+        const statusFilter = statusSel ? statusSel.value : 'all';
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
 
-                let filtered = (orders || []).filter(o => {
+        let filtered = (orders || []).filter(o => {
             const itemsArr = Array.isArray(o.items) ? o.items : [];
             const itemsText = itemsArr.map(i => `${i.sku || ''} ${i.name || ''}`).join(' ').toLowerCase();
             const matchText = !search ||
@@ -2048,7 +2049,7 @@
             const isActiveRes = !isShipped && !isDeleted && !isCancelled && !isPurePre && !isExpired && (o.status === 'reserved' || o.status === 'paid');
 
             let matchStatus = true;
-            if (statusFilter === 'all') matchStatus = true;
+            if (statusFilter === 'all' || !statusFilter) matchStatus = true;
             else if (statusFilter === 'reserved') matchStatus = isActiveRes;
             else if (statusFilter === 'preorder') matchStatus = !isShipped && !isDeleted && !isCancelled && hasPreItems;
             else if (statusFilter === 'shipped') matchStatus = isShipped;
@@ -2059,17 +2060,16 @@
             return matchText && matchClient && matchStatus;
         });
 
+        if (sortMode === 'oldest') filtered.sort((a, b) => Number(a.id) - Number(b.id));
+        else if (sortMode === 'sum_desc') filtered.sort((a, b) => (Number(b.totalWithVat) || 0) - (Number(a.totalWithVat) || 0));
+        else if (sortMode === 'sum_asc') filtered.sort((a, b) => (Number(a.totalWithVat) || 0) - (Number(b.totalWithVat) || 0));
+        else filtered.sort((a, b) => Number(b.id) - Number(a.id));
 
-
-        if (sortMode === 'oldest') filtered.sort((a, b) => a.id - b.id);
-        else if (sortMode === 'sum_desc') filtered.sort((a, b) => b.totalWithVat - a.totalWithVat);
-        else if (sortMode === 'sum_asc') filtered.sort((a, b) => a.totalWithVat - b.totalWithVat);
-        else filtered.sort((a, b) => b.id - a.id);
-
-                if (filtered.length === 0) {
+        if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Заказы не найдены</td></tr>';
             return;
         }
+
 
         tbody.innerHTML = filtered.map(o => {
             const itemsSummary = o.items.map(i => {
@@ -6295,19 +6295,12 @@ async function restoreSupplyToTransit(supplyId) {
             openSupplierCard(idx);
         }
     });
-(function fixOrderStatusFilter() {
-    const sel = document.getElementById('orderStatusFilter');
-    if (!sel) return;
-    sel.onchange = null;
-    sel.addEventListener('change', function () {
-        const val = this.value;
-        const tbody = document.getElementById('ordersTableBody');
-        if (!tbody) return;
-        renderOrdersTable();
+    let editingPaymentCtx = null;
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.id === 'orderStatusFilter') {
+            renderOrdersTable();
+        }
     });
-})();
-
-
 </script>
 </body>
 </html>
