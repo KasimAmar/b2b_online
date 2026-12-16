@@ -2569,13 +2569,16 @@
                 `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к документу</label><input type="text" id="draftNoteInput" value="${d.note}" ${disAttr} placeholder="Комментарий, кто получил и т.д." style="min-height:34px; font-size:13px;"></div>` +
             `</div>`;
 
+                const isPendingWaybill = d.isShipped && origOrder && !origOrder.isShipped;
+        const saveBtnLabel = isPendingWaybill ? '🚚 Провести накладную' : '💾 Сохранить изменения';
         const footerEl = document.getElementById('orderModalFooter');
         if (footerEl) {
             footerEl.innerHTML =
-                (!isLocked ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">💾 Сохранить изменения</button>` : '') +
+                (!isLocked ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
                 `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Скачать Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
         }
+
     }
     function syncDraftMetaFromInputs() {
         if (!editingOrderDraft) return;
@@ -2616,39 +2619,16 @@
         renderAdminOrderEditor();
     }
 
-    async function convertDraftToWaybill() {
+        function convertDraftToWaybill() {
         if (!editingOrderDraft || editingOrderDraft.isShipped || editingOrderDraft.status === 'deleted') return;
         syncDraftMetaFromInputs();
-        const order = orders.find(o => o.id === editingOrderDraft.orderId);
-        if (!order) return;
-
-        const isPaid = getOrderPaidInfo(order).isFull;
-        const msg = isPaid
-            ? `Провести расходную накладную по оплаченному счёту № ${order.invoiceNum}?`
-            : `Счёт № ${order.invoiceNum} ещё НЕ ОПЛАЧЕН! Провести расходную накладную со статусом «Отгружен (не оплачен)» и списать остатки со склада?`;
-
-        const ok = await showConfirm(msg, 'Проведение расходной накладной', '🚚', 'Провести накладную');
-        if (!ok) return;
-
         editingOrderDraft.items.forEach(it => {
             it.qty = Number(it.reqQty) || 0;
         });
         editingOrderDraft.isShipped = true;
-
-        saveAdminOrderChanges(true);
-        const deductedNow = deductOrderStockOnce(order);
-        order.isShipped = true;
-        order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
-
-        renderOrdersTable();
-        renderAdminProducts();
-        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
-        if (typeof renderClientCard === 'function') renderClientCard();
-        if (window.crmUpdateStats) window.crmUpdateStats();
-        viewOrderDetails(order.id);
-        showNotice(`Расходная накладная по счёту № ${order.invoiceNum} проведена.${deductedNow ? ' Остатки списаны со склада.' : ''}`, 'Накладная проведена', '🚚');
+        renderAdminOrderEditor();
     }
+
 
         function updateDraftItemPrice(idx, val) {
         if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
@@ -2728,7 +2708,10 @@
             return;
         }
 
+                const justConvertedToWaybill = d.isShipped && !order.isShipped;
         const wasDeducted = Boolean(order.stockDeducted) || order.status === 'paid' || Boolean(order.isShipped);
+        const shouldDeductNow = wasDeducted || d.isShipped;
+
         if (wasDeducted) {
             order.items.forEach(oldIt => {
                 const prod = products.find(p => String(p.sku).trim() === String(oldIt.sku).trim());
@@ -2739,7 +2722,7 @@
             });
         }
 
-               let sumNoVat = 0, hasPre = false;
+        let sumNoVat = 0, hasPre = false;
         order.items = cleanItems.map(it => {
             const finalQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
             const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
@@ -2748,7 +2731,7 @@
             const preorderQty = Math.max(0, finalQty - avail);
             if (preorderQty > 0) hasPre = true;
 
-            if (wasDeducted && prod) {
+            if (shouldDeductNow && prod) {
                 prod.stock = Math.max(0, (Number(prod.stock) || 0) - stockQty);
             }
             sumNoVat += it.priceByn * finalQty;
@@ -2772,7 +2755,15 @@
         order.ttnNumber = d.ttnNumber;
         order.adminNote = d.note;
 
-        if (wasDeducted) localStorage.setItem('b2b_products', JSON.stringify(products));
+        if (justConvertedToWaybill) {
+            order.isShipped = true;
+            order.stockDeducted = true;
+            order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        } else if (shouldDeductNow) {
+            order.stockDeducted = true;
+        }
+
+        if (shouldDeductNow) localStorage.setItem('b2b_products', JSON.stringify(products));
         localStorage.setItem('b2b_orders', JSON.stringify(orders));
 
         renderOrdersTable();
@@ -2782,9 +2773,14 @@
         if (window.crmUpdateStats) window.crmUpdateStats();
         if (!silent) {
             viewOrderDetails(order.id);
-            showNotice(`Изменения по документу № ${order.invoiceNum} сохранены!`, 'Документ обновлён', '✅');
+            showNotice(
+                justConvertedToWaybill
+                    ? `Расходная накладная № ${order.invoiceNum} проведена, остатки списаны со склада!`
+                    : `Изменения по документу № ${order.invoiceNum} сохранены!`,
+                justConvertedToWaybill ? 'Накладная проведена' : 'Документ обновлён',
+                justConvertedToWaybill ? '🚚' : '✅'
+            );
         }
-    }
 
 
     function renderBuyerProfile() {
