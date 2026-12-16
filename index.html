@@ -2007,7 +2007,7 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-                         function getOrderKindBadge(o) {
+                            function getOrderKindBadge(o) {
         if (o.status === 'deleted') return '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
         if (o.status === 'cancelled') return '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отмен</span>';
         if (o.isShipped) return '<span class="badge" style="background:#dbeafe; color:#1e40af;">Накл</span>';
@@ -2017,9 +2017,8 @@
     let activeJournalStatus = 'all';
     function setJournalStatusFilter(st) {
         activeJournalStatus = st || 'all';
-        document.querySelectorAll('#journalStatusTabs button[data-st]').forEach(btn => {
-            const isAct = btn.dataset.st === activeJournalStatus;
-            btn.className = isAct ? 'btn' : 'btn btn-outline';
+        document.querySelectorAll('#journalStatusTabs button').forEach(btn => {
+            btn.className = (btn.getAttribute('data-st') === activeJournalStatus) ? 'btn' : 'btn btn-outline';
         });
         renderOrdersTable();
     }
@@ -2031,10 +2030,7 @@
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
         const statusFilter = activeJournalStatus;
-
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
-
-
 
 
                 let filtered = (orders || []).filter(o => {
