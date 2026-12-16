@@ -3760,14 +3760,15 @@ async function restoreSupplyToTransit(supplyId) {
                     statusSel.value = currentOrderStatusFilter;
                     statusSel.style.display = isReservesTab ? 'none' : '';
                 }
-                const pageH1 = aJournal.querySelector('.crm-page-heading h1');
+                                             const pageH1 = aJournal.querySelector('.crm-page-heading h1');
                 const cardH3 = aJournal.querySelector('.card h3');
                 if (pageH1) pageH1.textContent = isReservesTab ? 'Активные резервы' : 'Заказы';
                 if (cardH3) cardH3.textContent = isReservesTab ? 'Действующие резервы клиентов' : 'Журнал заказов';
                 renderOrdersTable();
             }
+        }
 
-                function setMode(mode, targetPage = null) {
+        function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
             sidebar.querySelectorAll('[data-buyer-only]').forEach(x => x.style.display = isBuyer ? 'flex' : 'none');
             sidebar.querySelectorAll('[data-admin-only]').forEach(x => x.style.display = isBuyer ? 'none' : (x.classList.contains('crm-side-rate') ? 'block' : 'flex'));
@@ -3778,7 +3779,6 @@ async function restoreSupplyToTransit(supplyId) {
             updateStats();
             navigate(targetPage || (isBuyer ? 'buyer-home' : 'admin-home'));
         }
- }
 
         window.crmSetMode = setMode;
         window.crmNavigate = navigate;
