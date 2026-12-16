@@ -4544,12 +4544,10 @@ async function restoreSupplyToTransit(supplyId) {
             renderClientCard();
         }
 
-        showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена.`, 'Платёж зачислен', '✅');
+               showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена.`, 'Платёж зачислен', '✅');
     }
 
-   
-
-        function submitAdminPayment() {
+    function openEditPaymentModal(orderId, paymentIdx) {
         const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
         const c = clients[idx];
         if (!c) return;
