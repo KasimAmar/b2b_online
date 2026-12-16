@@ -2013,15 +2013,16 @@
         return '<span class="badge badge-yellow">Счет</span>';
     }
 
-        function renderOrdersTable() {
+            function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now();
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
-                const statusFilter = document.getElementById('orderStateSelect')?.value || 'all';
-
+        const stateEl = document.getElementById('orderStateSelect');
+        const statusFilter = stateEl ? stateEl.value : 'all';
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
+
 
 
 
@@ -6291,7 +6292,11 @@ async function restoreSupplyToTransit(supplyId) {
         }
     });
     let editingPaymentCtx = null;
-    
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.id === 'orderStateSelect') {
+            renderOrdersTable();
+        }
+    });
 </script>
 </body>
 </html>
