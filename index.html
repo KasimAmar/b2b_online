@@ -2895,10 +2895,41 @@ async function restoreOrderToInvoice(orderId) {
         }
     }
 
-    if (order.refundedToBalance > 0) {
+       if (order.refundedToBalance > 0) {
         const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+        const refundedAmt = Number(order.refundedToBalance) || 0;
         if (clientObj) {
-            clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) - Number(order.refundedToBalance)).toFixed(2));
+            const realSaldo = Math.max(0, getClientRealSaldo(clientObj));
+            const alreadyReturnedToBank = Math.max(0, +(refundedAmt - realSaldo).toFixed(2));
+
+            if (alreadyReturnedToBank > 0.009 && Array.isArray(order.payments)) {
+                let toDetach = alreadyReturnedToBank;
+                if (!Array.isArray(clientObj.directPayments)) clientObj.directPayments = [];
+                const keptPayments = [];
+                order.payments.forEach(p => {
+                    const amt = +(Number(p.amount) || 0).toFixed(2);
+                    if (toDetach > 0.009 && amt > 0) {
+                        const moveAmt = Math.min(amt, toDetach);
+                        clientObj.directPayments.push({
+                            date: p.date,
+                            amount: moveAmt,
+                            docNum: p.docNum || 'п/п',
+                            note: `${p.note || 'Оплата'} (ранее по сч. № ${order.invoiceNum})`
+                        });
+                        const remAmt = +(amt - moveAmt).toFixed(2);
+                        if (remAmt > 0.009) {
+                            keptPayments.push({ ...p, amount: remAmt });
+                        }
+                        toDetach = +(toDetach - moveAmt).toFixed(2);
+                    } else {
+                        keptPayments.push(p);
+                    }
+                });
+                order.payments = keptPayments;
+                order.paidAmount = +(keptPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0)).toFixed(2);
+            }
+
+            clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) - Math.min(refundedAmt, realSaldo)).toFixed(2));
             localStorage.setItem('b2b_clients', JSON.stringify(clients));
             if (currentClient && String(currentClient.id) === String(clientObj.id)) {
                 currentClient.balance = clientObj.balance;
@@ -2906,6 +2937,7 @@ async function restoreOrderToInvoice(orderId) {
         }
         delete order.refundedToBalance;
     }
+
 
     const { isFull } = getOrderPaidInfo(order);
 
