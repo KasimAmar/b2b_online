@@ -1665,8 +1665,7 @@
         return +(prihod - rashod).toFixed(2);
     }
 
-    async function refundClientBalance(idx, maxOverride = null) {
-
+        async function refundClientBalance(idx, maxOverride = null) {
         const c = clients[idx];
         if (!c) return;
 
@@ -1695,6 +1694,57 @@
             return;
         }
 
+        // Отвязываем возвращаемую сумму от оплаченных заказов/накладных (если они не закрыты свободным авансом)
+        let toUnpay = +refSum.toFixed(2);
+        const freeAdvance = Array.isArray(c.directPayments)
+            ? c.directPayments.reduce((s, dp) => s + (Number(dp.amount) || 0), 0)
+            : 0;
+        const alreadyRefunded = Array.isArray(c.refundHistory)
+            ? c.refundHistory.reduce((s, r) => s + (Number(r.amount) || 0), 0)
+            : 0;
+        const netFreeAdvance = Math.max(0, +(freeAdvance - alreadyRefunded).toFixed(2));
+        toUnpay = Math.max(0, +(toUnpay - netFreeAdvance).toFixed(2));
+
+        if (toUnpay > 0.009) {
+            if (!Array.isArray(c.directPayments)) c.directPayments = [];
+            const clientOrders = orders
+                .filter(o => String(o.clientName).trim() === String(c.name).trim())
+                .sort((a, b) => b.id - a.id);
+
+            clientOrders.forEach(o => {
+                if (toUnpay <= 0.009) return;
+                if (!Array.isArray(o.payments) || o.payments.length === 0) return;
+
+                const keptPayments = [];
+                o.payments.forEach(p => {
+                    const pAmt = +(Number(p.amount) || 0).toFixed(2);
+                    if (toUnpay > 0.009 && pAmt > 0 && !String(p.date || '').includes('зачёт')) {
+                        const detachAmt = Math.min(pAmt, toUnpay);
+                        c.directPayments.push({
+                            date: p.date,
+                            amount: detachAmt,
+                            docNum: p.docNum || 'п/п',
+                            note: `${p.note || 'Оплата'} (по сч. № ${o.invoiceNum})`
+                        });
+                        const leftOnOrder = +(pAmt - detachAmt).toFixed(2);
+                        if (leftOnOrder > 0.009) {
+                            keptPayments.push({ ...p, amount: leftOnOrder });
+                        }
+                        toUnpay = +(toUnpay - detachAmt).toFixed(2);
+                    } else {
+                        keptPayments.push(p);
+                    }
+                });
+
+                o.payments = keptPayments;
+                o.paidAmount = +(keptPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0)).toFixed(2);
+                if (o.status === 'paid' && o.paidAmount < (Number(o.totalWithVat) || 0) - 0.009) {
+                    o.status = 'reserved';
+                }
+            });
+            localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        }
+
         c.balance = Math.max(0, +(bal - refSum).toFixed(2));
         if (!Array.isArray(c.refundHistory)) c.refundHistory = [];
         c.refundHistory.push({
@@ -1709,6 +1759,8 @@
             currentClient.balance = c.balance;
         }
         renderClientsTable();
+        renderOrdersTable();
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (window.crmUpdateStats) window.crmUpdateStats();
         showNotice(`Возврат ${refSum.toFixed(2)} BYN зафиксирован. Остаток аванса клиента «${c.name}»: ${c.balance.toFixed(2)} BYN.`, 'Возврат выполнен', '✅');
     }
