@@ -2029,8 +2029,10 @@
             const itemsText = o.items.map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
             const matchText = String(o.invoiceNum).includes(search) || o.clientName.toLowerCase().includes(search) || itemsText.includes(search) || String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
-            const payInfo = getOrderPaidInfo(o);
-            const isActiveRes = o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o) && !o.isShipped;
+                       const payInfo = getOrderPaidInfo(o);
+            const isActiveRes = !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
+                ((o.status === 'reserved' && (o.expiresAt > now || isPurePreorderOrder(o))) || o.status === 'paid');
+
 
             let matchStatus = true;
             if (statusFilter === 'all') matchStatus = true;
@@ -3587,8 +3589,10 @@ async function restoreSupplyToTransit(supplyId) {
                 adminRateChip.textContent = `Курс расчета: ${effRate} BYN/EUR`;
             }
 
-            const paidOrders = orders.filter(o => o.status === 'paid');
-            const activeAllReserves = orders.filter(o => o.status === 'reserved' && o.expiresAt > now && !isPurePreorderOrder(o));
+                        const paidOrders = orders.filter(o => o.status === 'paid');
+            const activeAllReserves = orders.filter(o => !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' &&
+                ((o.status === 'reserved' && (o.expiresAt > now || isPurePreorderOrder(o))) || o.status === 'paid'));
+
 
             const apStat = document.getElementById('crmAdminPaidStat');
             if (apStat) apStat.textContent = String(paidOrders.length);
