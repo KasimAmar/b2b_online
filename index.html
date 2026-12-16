@@ -3439,7 +3439,8 @@ async function restoreSupplyToTransit(supplyId) {
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-suppliers"><div class="crm-stat-icon">⌂</div><div><strong id="crmAdminSuppliersStat">0</strong><span>Поставщиков</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-supplies"><div class="crm-stat-icon">⇄</div><div><strong id="crmAdminSuppliesStat">0 / 0</strong><span>Поставок (в пути / всего)</span></div></div>' +
                     '</div>' +
-                    '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
+                                        '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-clients" style="border-left: 4px solid #dc3545;">' +
+
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
                             '<h3 style="margin:0; font-size:15px; color:#991b1b;">Дебиторская задолженность</h3>' +
                             '<span class="crm-link-btn" style="color:#dc3545;">К списку →</span>' +
@@ -3602,19 +3603,20 @@ async function restoreSupplyToTransit(supplyId) {
                 asuppliesStat.textContent = `${inTransitSup} / ${activeSup.length}`;
             }
 
-            const unpaidShipped = orders.filter(o => Boolean(o.isShipped) && !getOrderPaidInfo(o).isFull && o.status !== 'deleted');
-            const debtTotal = unpaidShipped.reduce((sum, o) => sum + getOrderPaidInfo(o).left, 0);
+                       const clientsWithDebt = (clients || []).filter(c => getClientRealSaldo(c) < -0.009);
+            const debtTotal = clientsWithDebt.reduce((sum, c) => sum + Math.abs(getClientRealSaldo(c)), 0);
             const debtSumEl = document.getElementById('crmAdminDebtSum');
-
             const debtCountEl = document.getElementById('crmAdminDebtCount');
             if (debtSumEl) debtSumEl.innerHTML = `${debtTotal.toFixed(2)}${BYN_ICON}`;
             if (debtCountEl) {
-                debtCountEl.textContent = unpaidShipped.length > 0
-                    ? `Не оплачено счетов: ${unpaidShipped.length} шт.`
-                    : 'Все отгрузки оплачены';
+                debtCountEl.textContent = clientsWithDebt.length > 0
+                    ? `Клиентов с долгом: ${clientsWithDebt.length}`
+                    : 'Задолженностей нет';
             }
-                        const clientsWithAdvance = (clients || []).filter(c => getClientRealSaldo(c) > 0.009);
+
+            const clientsWithAdvance = (clients || []).filter(c => getClientRealSaldo(c) > 0.009);
             const totalAdvanceSum = clientsWithAdvance.reduce((sum, c) => sum + getClientRealSaldo(c), 0);
+
 
             const adminAdvSumEl = document.getElementById('crmAdminAdvanceSum');
             const adminAdvCountEl = document.getElementById('crmAdminAdvanceCount');
