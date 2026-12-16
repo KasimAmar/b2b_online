@@ -2091,14 +2091,14 @@
 }
 
 
-                        else if (o.isShipped && !isFull) {
+                                   else if (o.isShipped && !isFull) {
                 const unpaidBadge = isPartial
                     ? payBadgeHtml
                     : `<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>`;
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">` +
                     `<span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span>` +
                     `${unpaidBadge}</div>${payLeftHint}${shipMeta}`;
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>`;
+                actionsHtml = '';
             } else if (o.status === 'paid' || isFull) {
                 statusHtml = o.isShipped
                     ? `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-green">Оплачен</span><span class="badge" style="background:#dbeafe; color:#1e40af;">Отгружен</span></div>${shipMeta}`
@@ -2109,19 +2109,16 @@
                 actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>';
             } else if (isPurePreorder) {
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
-                    `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
+                actionsHtml = `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Отменить</button>`;
             } else if (o.expiresAt <= now) {
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge" style="background:#fee2e2; color:#991b1b;">Резерв истек</span>${payBadgeHtml}</div>${payLeftHint}`;
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
-                    `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
+                actionsHtml = `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">В архив</button>`;
             } else {
                 const hoursLeft = Math.max(1, Math.round((o.expiresAt - now) / 3600000));
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;"><span class="badge badge-yellow">Резерв (ост. ~${hoursLeft} ч.)</span>${payBadgeHtml}</div>${payLeftHint}`;
-                actionsHtml = `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmOrderPaid(${o.id})">${payBtnLabel}</button>` +
-                    `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
+                actionsHtml = `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger" style="padding:4px 8px; font-size:12px;" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
             }
 
@@ -3967,15 +3964,13 @@ async function restoreSupplyToTransit(supplyId) {
                 noteText = isPartial ? `Резерв (${hrs} ч.) • Аванс ${paid.toFixed(2)} BYN` : `Резерв (ост. ${hrs} ч.)`;
             }
 
-                                            let rowBtns = '';
+             let rowBtns = '';
             if (o.status === 'deleted' || o.status === 'cancelled') {
                 rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
             } else {
-                if (!isFull) {
-                    rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${o.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
-                }
                 rowBtns += `<button type="button" class="btn" style="padding:3px 7px; font-size:11px;" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
+
 
             const rowBg = o.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
 
@@ -4110,15 +4105,13 @@ async function restoreSupplyToTransit(supplyId) {
                 invLink = `<a href="javascript:void(0)" onclick="openEditDirectPaymentModal(${op.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`;
             } else if (op.isRefund && op.refundIdx !== undefined) {
                 invLink = `<a href="javascript:void(0)" onclick="deleteClientRefund(${op.refundIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`;
-            } else if (op.orderId) {
-
+                      } else if (op.orderId) {
                 invLink = `<a href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав накладной">№ ${op.invoiceNum}</a>`;
             }
-            const payAction = op.canPay
-                ? `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmOrderPaid(${op.orderId})">Оплатить</button>`
-                : '';
+            const payAction = '';
 
             return '<tr>' +
+
                 `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
                 `<td>${invLink}</td>` +
                 `<td style="font-size:12px;">${op.docNum}</td>` +
@@ -5328,15 +5321,13 @@ async function restoreSupplyToTransit(supplyId) {
                 else if (!noteText) noteText = 'Ожидает поступления на склад';
             }
 
-                let rowBtns = '';
+                          let rowBtns = '';
             if (x.status === 'deleted') {
                 rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть поставку в «Заказ в пути»">♻️ Восстановить</button>`;
             } else if (x.status === 'in_transit') {
-                if (!isFull) {
-                    rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="openAdminSupplierPayModal(${idx}, ${x.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
-                }
                 rowBtns += `<button type="button" class="btn" style="padding:3px 7px; font-size:11px;" onclick="receiveSupplyToStock(${x.id})">Оприходовать</button>`;
             }
+
 
 
             const rowBg = x.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
@@ -5438,12 +5429,11 @@ async function restoreSupplyToTransit(supplyId) {
             });
         }
 
-        ops.sort((a, b) => b.sortId - a.sortId);
+               ops.sort((a, b) => b.sortId - a.sortId);
         const bottomRowsHtml = ops.map(op => {
-            const payBtn = op.canPay
-                ? `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="openAdminSupplierPayModal(${idx}, ${op.supplyId})">Оплатить</button>`
-                : '';
+            const payBtn = '';
                 return '<tr>' +
+
                 `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
                 `<td>${op.docTitle}</td>` +
                 `<td style="font-size:12px;">${op.docNum}</td>` +
@@ -6375,15 +6365,13 @@ async function restoreSupplyToTransit(supplyId) {
                     payPill = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>';
                 }
 
-                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">${stPill}${payPill}</div>${leftHint}`;
+                                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">${stPill}${payPill}</div>${leftHint}`;
 
-                               if (!isFull && sIdx >= 0) {
-                    actionsHtml += `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="openAdminSupplierPayModal(${sIdx}, ${x.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
-                }
                 if (x.status === 'in_transit') {
                     actionsHtml += `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="receiveSupplyToStock(${x.id})">Оприходовать</button>`;
                 }
             }
+
 
 
             const rowStyle = x.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
