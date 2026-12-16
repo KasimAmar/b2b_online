@@ -917,6 +917,12 @@
     let clients = JSON.parse(localStorage.getItem('b2b_clients')) || DEFAULT_CLIENTS;
     let products = JSON.parse(localStorage.getItem('b2b_products')) || DEFAULT_PRODUCTS;
     let currentClient = null, cart = {}, rawExcelRows = [], orders = JSON.parse(localStorage.getItem('b2b_orders')) || [];
+    let suppliers = JSON.parse(localStorage.getItem('b2b_suppliers')) || [
+        { id: 1, name: "Поставщик 1", unp: "", bankAccount: "", legalAddress: "", contact: "", phone: "", currency: "EUR", delayDays: 0, note: "" }
+    ];
+    let supplies = JSON.parse(localStorage.getItem('b2b_supplies')) || [];
+    window.activeSupplierCardIdx = null;
+
           function getAvailableStock(sku) {
         const prod = products.find(p => p.sku === sku);
         if (!prod) return 0;
