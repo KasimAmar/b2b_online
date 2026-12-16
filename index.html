@@ -4977,11 +4977,7 @@ async function restoreSupplyToTransit(supplyId) {
             openClientCard(idx);
         }
     });
-    let suppliers = JSON.parse(localStorage.getItem('b2b_suppliers')) || [
-        { id: 1, name: "Поставщик 1", unp: "", bankAccount: "", legalAddress: "", contact: "", phone: "", currency: "EUR", delayDays: 0, note: "" }
-    ];
-    let supplies = JSON.parse(localStorage.getItem('b2b_supplies')) || [];
-    window.activeSupplierCardIdx = null;
+   
 
     function renderSuppliersTable() {
         const tbody = document.getElementById('suppliersTableBody');
