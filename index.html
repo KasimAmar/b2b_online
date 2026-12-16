@@ -147,11 +147,20 @@
         .crm-stat strong { font-size: 21px; display: block; color: #16213d; }
         .crm-stat span { font-size: 12px; color: #7a869b; display: block; margin-top: 3px; }
 
-        .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-        .crm-admin-stats-grid .crm-stat { padding: 8px 12px; border-radius: 11px; gap: 10px; }
-        .crm-admin-stats-grid .crm-stat-icon { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 8px; font-size: 15px; }
-        .crm-admin-stats-grid .crm-stat strong { font-size: 16px; line-height: 1.1; }
-        .crm-admin-stats-grid .crm-stat span { font-size: 11px; margin-top: 1px; }
+                .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+        .crm-admin-stats-grid .crm-stat {
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: space-between;
+            min-height: 118px;
+            padding: 16px 18px;
+            border-radius: 16px;
+            gap: 12px;
+        }
+        .crm-admin-stats-grid .crm-stat-icon { width: 42px; height: 42px; flex: 0 0 42px; border-radius: 11px; font-size: 19px; }
+        .crm-admin-stats-grid .crm-stat strong { font-size: 22px; line-height: 1.15; }
+        .crm-admin-stats-grid .crm-stat span { font-size: 12px; margin-top: 4px; }
+
 
         .crm-pages { display: block; width: 100%; }
         .crm-page { display: none; }
