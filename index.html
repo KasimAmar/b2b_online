@@ -3,71 +3,61 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>B2B Portal — CRM v2.0</title>
+<title>B2B Portal — CRM</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
-body { background: #f0f4f8; color: #1a202c; min-height: 100vh; }
+body { background: #f0f4f8; color: #2d3748; min-height: 100vh; }
 
 /* === ЭКРАН ВХОДА === */
 .login-screen { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px; }
 .login-card { background: white; border-radius: 20px; padding: 40px; max-width: 480px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
 .login-card h1 { color: #2d3748; margin-bottom: 8px; font-size: 28px; }
-.login-card .subtitle { color: #718096; margin-bottom: 30px; }
+.login-card .subtitle { color: #718096; margin-bottom: 24px; }
 .login-tabs { display: flex; gap: 8px; margin-bottom: 24px; background: #edf2f7; padding: 4px; border-radius: 10px; }
 .login-tab { flex: 1; padding: 10px; border: none; background: transparent; cursor: pointer; border-radius: 8px; font-weight: 600; color: #718096; transition: all 0.2s; }
 .login-tab.active { background: white; color: #4c51bf; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
-.login-input { width: 100%; padding: 14px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 16px; margin-bottom: 16px; transition: border 0.2s; }
+.login-input { width: 100%; padding: 14px 16px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 16px; margin-bottom: 16px; }
 .login-input:focus { outline: none; border-color: #667eea; }
-.login-btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; transition: transform 0.2s; }
-.login-btn:hover { transform: translateY(-2px); }
+.login-btn { width: 100%; padding: 14px; background: linear-gradient(135deg, #667eea, #764ba2); color: white; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; }
+.login-btn:hover { opacity: 0.95; }
 .login-hint { margin-top: 16px; padding: 12px; background: #edf2f7; border-radius: 8px; font-size: 13px; color: #4a5568; }
 .login-hint code { background: white; padding: 2px 6px; border-radius: 4px; font-family: monospace; color: #4c51bf; }
 
-/* === ОСНОВНОЙ LAYOUT === */
+/* === LAYOUT === */
 .app-container { display: none; min-height: 100vh; }
-.app-container.active { display: flex; }
+.app-container.active { display: block; }
+.topbar { background: white; padding: 16px 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; position: sticky; top: 0; z-index: 50; }
+.topbar-left { display: flex; align-items: center; gap: 16px; }
+.topbar-logo { font-size: 20px; font-weight: 700; color: #4c51bf; }
+.topbar-company { font-size: 13px; color: #718096; }
+.topbar-user { display: flex; align-items: center; gap: 12px; }
+.topbar-user .badge { background: #edf2f7; padding: 6px 12px; border-radius: 20px; font-size: 13px; color: #4a5568; }
+.main-content { padding: 24px; max-width: 1400px; margin: 0 auto; }
 
-/* === БОКОВОЕ МЕНЮ (АДМИН) === */
-.sidebar { width: 260px; background: #1a202c; color: white; padding: 20px 0; position: fixed; height: 100vh; overflow-y: auto; z-index: 100; transition: transform 0.3s; }
-.sidebar-header { padding: 0 20px 20px; border-bottom: 1px solid #2d3748; margin-bottom: 16px; }
-.sidebar-header h2 { font-size: 18px; margin-bottom: 4px; }
-.sidebar-header .company { font-size: 12px; color: #a0aec0; }
-.sidebar-role { margin: 12px 20px; padding: 8px 12px; background: #2d3748; border-radius: 8px; font-size: 12px; }
-.sidebar-role select { width: 100%; background: transparent; color: white; border: none; margin-top: 4px; font-size: 13px; cursor: pointer; }
-.sidebar-role select option { background: #1a202c; }
-.menu-item { padding: 12px 20px; cursor: pointer; display: flex; align-items: center; gap: 12px; transition: all 0.2s; border-left: 3px solid transparent; font-size: 14px; }
-.menu-item:hover { background: #2d3748; }
-.menu-item.active { background: #2d3748; border-left-color: #667eea; color: #a3bffa; }
-.menu-item .icon { font-size: 18px; }
-.menu-item .badge { margin-left: auto; background: #e53e3e; color: white; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
-.menu-divider { height: 1px; background: #2d3748; margin: 12px 0; }
-.sidebar-footer { padding: 16px 20px; border-top: 1px solid #2d3748; margin-top: 16px; }
-.logout-btn { width: 100%; padding: 10px; background: #2d3748; color: white; border: none; border-radius: 8px; cursor: pointer; transition: background 0.2s; }
-.logout-btn:hover { background: #e53e3e; }
-
-/* === КОНТЕНТ === */
-.main-content { margin-left: 260px; flex: 1; padding: 24px; min-height: 100vh; }
-.page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 12px; }
-.page-title { font-size: 24px; color: #2d3748; }
-.page-subtitle { color: #718096; font-size: 14px; margin-top: 4px; }
+/* === TABS (админ) === */
+.admin-tabs { display: flex; gap: 4px; background: white; padding: 8px; border-radius: 12px; margin-bottom: 20px; overflow-x: auto; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+.admin-tab { padding: 10px 18px; border: none; background: transparent; cursor: pointer; border-radius: 8px; font-weight: 500; color: #4a5568; white-space: nowrap; transition: all 0.2s; font-size: 14px; }
+.admin-tab:hover { background: #f7fafc; }
+.admin-tab.active { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
 
 /* === КНОПКИ === */
 .btn { padding: 10px 18px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
 .btn-primary { background: linear-gradient(135deg, #667eea, #764ba2); color: white; }
-.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,0.4); }
+.btn-primary:hover { opacity: 0.92; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(102,126,234,0.3); }
 .btn-secondary { background: #edf2f7; color: #2d3748; }
 .btn-secondary:hover { background: #e2e8f0; }
 .btn-success { background: #48bb78; color: white; }
 .btn-success:hover { background: #38a169; }
+.btn-warning { background: #ed8936; color: white; }
+.btn-warning:hover { background: #dd6b20; }
 .btn-danger { background: #e53e3e; color: white; }
 .btn-danger:hover { background: #c53030; }
 .btn-sm { padding: 6px 12px; font-size: 12px; }
-.btn-icon { padding: 8px; background: transparent; color: #4a5568; }
-.btn-icon:hover { background: #edf2f7; }
 
 /* === КАРТОЧКИ === */
 .card { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 16px; }
 .card-title { font-size: 16px; font-weight: 600; color: #2d3748; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+.card-subtitle { font-size: 13px; color: #718096; margin-bottom: 16px; }
 
 /* === ТАБЛИЦЫ === */
 .table-wrapper { overflow-x: auto; background: white; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
@@ -80,7 +70,7 @@ tr:last-child td { border-bottom: none; }
 /* === ФОРМЫ === */
 .form-group { margin-bottom: 16px; }
 .form-label { display: block; font-size: 13px; font-weight: 500; color: #4a5568; margin-bottom: 6px; }
-.form-input, .form-select, .form-textarea { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; transition: border 0.2s; }
+.form-input, .form-select, .form-textarea { width: 100%; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; }
 .form-input:focus, .form-select:focus, .form-textarea:focus { outline: none; border-color: #667eea; }
 .form-textarea { resize: vertical; min-height: 80px; }
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -94,27 +84,15 @@ tr:last-child td { border-bottom: none; }
 .modal-close { background: none; border: none; font-size: 24px; cursor: pointer; color: #718096; padding: 4px 8px; border-radius: 6px; }
 .modal-close:hover { background: #edf2f7; }
 .modal-body { padding: 24px; }
-.modal-footer { padding: 16px 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; background: white; border-radius: 0 0 16px 16px; }
+.modal-footer { padding: 16px 24px; border-top: 1px solid #e2e8f0; display: flex; justify-content: flex-end; gap: 8px; position: sticky; bottom: 0; background: white; border-radius: 0 0 16px 16px; flex-wrap: wrap; }
 
-/* === TOAST УВЕДОМЛЕНИЯ === */
+/* === TOAST === */
 .toast-container { position: fixed; top: 20px; right: 20px; z-index: 2000; display: flex; flex-direction: column; gap: 8px; }
 .toast { background: white; padding: 14px 20px; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.15); display: flex; align-items: center; gap: 12px; min-width: 280px; animation: slideIn 0.3s ease; border-left: 4px solid #48bb78; }
 .toast.error { border-left-color: #e53e3e; }
 .toast.warning { border-left-color: #ed8936; }
 .toast.info { border-left-color: #4299e1; }
-.toast-icon { font-size: 20px; }
-.toast-content { flex: 1; }
-.toast-title { font-weight: 600; font-size: 14px; color: #2d3748; }
-.toast-message { font-size: 13px; color: #718096; margin-top: 2px; }
 @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-@keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
-
-/* === АЛЕРТЫ === */
-.alerts-panel { background: white; border-radius: 12px; padding: 16px; margin-bottom: 16px; border-left: 4px solid #ed8936; }
-.alerts-panel.critical { border-left-color: #e53e3e; }
-.alert-item { padding: 10px; background: #fffaf0; border-radius: 8px; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; font-size: 13px; }
-.alert-item.critical { background: #fff5f5; }
-.alert-item:last-child { margin-bottom: 0; }
 
 /* === СТАТУСЫ === */
 .status { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
@@ -126,10 +104,9 @@ tr:last-child td { border-bottom: none; }
 .status-expired { background: #fed7d7; color: #742a2a; }
 .status-cancelled { background: #e2e8f0; color: #4a5568; }
 
-/* === КОРЗИНА ПОКУПАТЕЛЯ === */
-.cart-panel { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); position: sticky; top: 20px; }
+/* === КОРЗИНА === */
+.cart-panel { background: white; border-radius: 12px; padding: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); position: sticky; top: 80px; }
 .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #edf2f7; font-size: 13px; }
-.cart-item:last-child { border-bottom: none; }
 .cart-total { margin-top: 12px; padding-top: 12px; border-top: 2px solid #e2e8f0; }
 .cart-total-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
 .cart-total-row.grand { font-size: 18px; font-weight: 700; color: #2d3748; margin-top: 8px; }
@@ -138,66 +115,38 @@ tr:last-child td { border-bottom: none; }
 .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
 .filter-chip { padding: 6px 14px; background: white; border: 1px solid #e2e8f0; border-radius: 20px; font-size: 13px; cursor: pointer; transition: all 0.2s; }
 .filter-chip:hover { background: #edf2f7; }
-.filter-chip.active { background: #667eea; color: white; border-color: #667eea; }
-
-/* === АУДИТ ЛОГ === */
-.audit-item { padding: 12px; border-left: 3px solid #667eea; background: #f7fafc; border-radius: 0 8px 8px 0; margin-bottom: 8px; font-size: 13px; }
-.audit-item .time { color: #718096; font-size: 11px; }
-.audit-item .user { font-weight: 600; color: #4c51bf; }
-.audit-item .action { color: #2d3748; }
-
-/* === АДАПТИВ === */
-.mobile-menu-toggle { display: none; position: fixed; top: 16px; left: 16px; z-index: 150; background: #1a202c; color: white; border: none; padding: 10px 14px; border-radius: 8px; cursor: pointer; }
-
-@media (max-width: 768px) {
-    .mobile-menu-toggle { display: block; }
-    .sidebar { transform: translateX(-100%); z-index: 200; }
-    .sidebar.open { transform: translateX(0); }
-    .main-content { margin-left: 0; padding: 60px 12px 12px; }
-    .form-row { grid-template-columns: 1fr; }
-    .page-header { flex-direction: column; align-items: flex-start; }
-    
-    /* Мобильные таблицы -> карточки */
-    .mobile-cards table { display: block; }
-    .mobile-cards thead { display: none; }
-    .mobile-cards tbody { display: block; }
-    .mobile-cards tr { display: block; background: white; border-radius: 10px; margin-bottom: 10px; padding: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
-    .mobile-cards td { display: flex; justify-content: space-between; padding: 6px 0; border: none; font-size: 13px; }
-    .mobile-cards td::before { content: attr(data-label); font-weight: 600; color: #718096; margin-right: 12px; }
-}
+.filter-chip.active { background: #4c51bf; color: white; border-color: #4c51bf; }
 
 /* === ПРОЧЕЕ === */
+.grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
 .empty-state { text-align: center; padding: 40px 20px; color: #a0aec0; }
 .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
 .chip { display: inline-block; padding: 3px 8px; background: #edf2f7; border-radius: 6px; font-size: 11px; color: #4a5568; margin-right: 4px; }
 .chip.green { background: #c6f6d5; color: #22543d; }
 .chip.red { background: #fed7d7; color: #742a2a; }
 .chip.blue { background: #bee3f8; color: #2c5282; }
-.search-input { padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; min-width: 240px; }
-.search-input:focus { outline: none; border-color: #667eea; }
-.grid-2 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
-.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-@media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
-.stat-card { background: white; padding: 16px; border-radius: 10px; border-left: 4px solid #667eea; }
-.stat-card .value { font-size: 24px; font-weight: 700; color: #2d3748; }
-.stat-card .label { font-size: 12px; color: #718096; margin-top: 4px; }
+.chip.yellow { background: #fefcbf; color: #744210; }
+.search-input { padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 14px; width: 100%; }
 .hidden { display: none !important; }
 .text-right { text-align: right; }
 .text-center { text-align: center; }
 .text-muted { color: #718096; }
 .mt-2 { margin-top: 8px; }
 .mt-4 { margin-top: 16px; }
-.mb-2 { margin-bottom: 8px; }
 .mb-4 { margin-bottom: 16px; }
+.info-box { background: #ebf8ff; border-left: 4px solid #4299e1; padding: 12px 16px; border-radius: 8px; font-size: 13px; color: #2c5282; margin-bottom: 16px; }
+.warning-box { background: #fffaf0; border-left: 4px solid #ed8936; padding: 12px 16px; border-radius: 8px; font-size: 13px; color: #744210; margin-bottom: 16px; }
+
+@media (max-width: 900px) {
+    .grid-2 { grid-template-columns: 1fr; }
+    .form-row { grid-template-columns: 1fr; }
+    .cart-panel { position: static; }
+}
 </style>
 </head>
 <body>
 
-<!-- TOAST КОНТЕЙНЕР -->
 <div class="toast-container" id="toastContainer"></div>
-
-<!-- МОБИЛЬНОЕ МЕНЮ -->
-<button class="mobile-menu-toggle" onclick="toggleSidebar()">☰ Меню</button>
 
 <!-- === ЭКРАН ВХОДА === -->
 <div class="login-screen" id="loginScreen">
@@ -205,49 +154,46 @@ tr:last-child td { border-bottom: none; }
         <h1>B2B Portal</h1>
         <p class="subtitle">CRM-система для оптовой торговли</p>
         <div class="login-tabs">
-            <button class="login-tab active" onclick="switchLoginTab('client', this)">👤 Покупатель</button>
-            <button class="login-tab" onclick="switchLoginTab('admin', this)">🔐 Поставщик</button>
+            <button class="login-tab active" onclick="switchLoginTab('client', this)">Кабинет Покупателя</button>
+            <button class="login-tab" onclick="switchLoginTab('admin', this)">Кабинет Поставщика</button>
         </div>
         
         <div id="clientLoginForm">
             <p style="margin-bottom: 12px; color: #4a5568; font-size: 14px;">Вход для оптовых клиентов</p>
             <input type="text" class="login-input" id="clientCode" placeholder="Персональный код доступа" value="DEMO001">
             <button class="login-btn" onclick="loginClient()">Войти в прайс-лист</button>
-            <div class="login-hint">
-                💡 Демо-код: <code>DEMO001</code> (скидка 10%, отсрочка 14 дней)
-            </div>
+            <div class="login-hint">💡 Демо-код: <code>DEMO001</code> (скидка 10%, отсрочка 14 дней)</div>
         </div>
         
         <div id="adminLoginForm" class="hidden">
             <p style="margin-bottom: 12px; color: #4a5568; font-size: 14px;">Вход для администратора</p>
-            <input type="password" class="login-input" id="adminPassword" placeholder="Пароль администратора" value="admin">
+            <input type="password" class="login-input" id="adminPassword" placeholder="Пароль" value="admin">
             <button class="login-btn" onclick="loginAdmin()">Войти в панель управления</button>
-            <div class="login-hint">
-                💡 Демо-пароль: <code>admin</code>
-            </div>
+            <div class="login-hint">💡 Демо-пароль: <code>admin</code></div>
         </div>
     </div>
 </div>
 
 <!-- === КАБИНЕТ ПОКУПАТЕЛЯ === -->
 <div class="app-container" id="clientApp">
-    <div class="main-content" style="margin-left: 0;">
-        <div class="page-header">
+    <div class="topbar">
+        <div class="topbar-left">
             <div>
-                <div class="page-title">📋 Прайс-лист</div>
-                <div class="page-subtitle">Вы вошли как: <strong id="clientName">—</strong> | Персональные цены в <span id="clientCurrency">BYN</span> (без НДС)</div>
-            </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-                <button class="btn btn-secondary" onclick="exportClientPriceExcel()">📊 Прайс Excel</button>
-                <button class="btn btn-secondary" onclick="exportClientPricePDF()">🖨️ Прайс PDF</button>
-                <button class="btn btn-secondary" onclick="openModal('changeCodeModal')">🔑 Сменить код</button>
-                <button class="btn btn-danger" onclick="logout()">Выйти</button>
+                <div class="topbar-logo">📋 Прайс-лист</div>
+                <div class="topbar-company">Вы вошли как: <strong id="clientName">—</strong> | <span id="clientCurrency">BYN</span></div>
             </div>
         </div>
-        
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <button class="btn btn-secondary" onclick="exportClientPriceExcel()">📊 Прайс Excel</button>
+            <button class="btn btn-secondary" onclick="exportClientPricePDF()">🖨️ Прайс PDF</button>
+            <button class="btn btn-secondary" onclick="openModal('changeCodeModal')">🔑 Сменить код</button>
+            <button class="btn btn-danger" onclick="logout()">Выйти</button>
+        </div>
+    </div>
+    
+    <div class="main-content">
         <div class="grid-2">
             <div>
-                <!-- Фильтры -->
                 <div class="card">
                     <div class="filters">
                         <button class="filter-chip active" onclick="filterProducts('all', this)">Все товары</button>
@@ -257,18 +203,18 @@ tr:last-child td { border-bottom: none; }
                         <button class="filter-chip" onclick="sortProducts('asc', this)">Сначала дешевле ↑</button>
                         <button class="filter-chip" onclick="sortProducts('desc', this)">Сначала дороже ↓</button>
                     </div>
-                    <input type="text" class="search-input" style="width: 100%;" placeholder="🔍 Поиск по артикулу или названию..." oninput="searchProducts(this.value)">
+                    <input type="text" class="search-input" placeholder="🔍 Поиск по артикулу или названию..." oninput="searchProducts(this.value)">
                 </div>
                 
-                <!-- Таблица товаров -->
-                <div class="table-wrapper mobile-cards">
+                <div class="table-wrapper">
                     <table>
                         <thead>
                             <tr>
                                 <th>Артикул</th>
                                 <th>Наименование</th>
                                 <th>Остаток</th>
-                                <th class="text-right">Ваша цена</th>
+                                <th>Базовая цена<br><small>(без НДС)</small></th>
+                                <th>Ваша цена<br><small>(без НДС)</small></th>
                                 <th style="width: 120px;">Заказ (шт.)</th>
                             </tr>
                         </thead>
@@ -277,12 +223,11 @@ tr:last-child td { border-bottom: none; }
                 </div>
             </div>
             
-            <!-- Корзина -->
             <div>
                 <div class="cart-panel">
                     <div class="card-title">🛒 Ваш заказ</div>
                     <div id="cartItems">
-                        <div class="empty-state"><div class="icon">🛒</div>Корзина пуста</div>
+                        <div class="empty-state"><div class="icon">🛒</div>Корзина пока пуста</div>
                     </div>
                     <div class="cart-total" id="cartTotal" style="display: none;">
                         <div class="cart-total-row"><span>Позиций:</span><strong id="cartCount">0</strong></div>
@@ -313,10 +258,9 @@ tr:last-child td { border-bottom: none; }
             </div>
         </div>
         
-        <!-- Мои заказы -->
         <div class="card mt-4">
             <div class="card-title">📦 Мои заказы</div>
-            <div class="table-wrapper mobile-cards">
+            <div class="table-wrapper">
                 <table>
                     <thead>
                         <tr>
@@ -337,124 +281,35 @@ tr:last-child td { border-bottom: none; }
 
 <!-- === КАБИНЕТ АДМИНА === -->
 <div class="app-container" id="adminApp">
-    <aside class="sidebar" id="sidebar">
-        <div class="sidebar-header">
-            <h2>🏢 B2B Portal</h2>
-            <div class="company" id="sidebarCompany">ООО «ТехноОпт Трейд»</div>
-        </div>
-        
-        <div class="sidebar-role">
-            <div>👤 Текущая роль:</div>
-            <select id="roleSelect" onchange="changeRole(this.value)">
-                <option value="admin">👑 Администратор</option>
-                <option value="manager">💼 Менеджер</option>
-                <option value="warehouse">📦 Кладовщик</option>
-                <option value="accountant">💰 Бухгалтер</option>
-            </select>
-        </div>
-        
-        <div id="menuItems">
-            <div class="menu-item active" data-section="dashboard" data-roles="admin,manager,warehouse,accountant" onclick="showSection('dashboard', this)">
-                <span class="icon">📊</span><span>Дашборд</span>
-            </div>
-            <div class="menu-item" data-section="alerts" data-roles="admin,manager,accountant" onclick="showSection('alerts', this)">
-                <span class="icon">⚠️</span><span>Алерты</span><span class="badge" id="alertsBadge">0</span>
-            </div>
-            <div class="menu-divider"></div>
-            <div class="menu-item" data-section="settings" data-roles="admin" onclick="showSection('settings', this)">
-                <span class="icon">⚙️</span><span>Настройки компании</span>
-            </div>
-            <div class="menu-item" data-section="products" data-roles="admin,manager" onclick="showSection('products', this)">
-                <span class="icon">📦</span><span>Прайс-лист</span>
-            </div>
-            <div class="menu-item" data-section="clients" data-roles="admin,manager" onclick="showSection('clients', this)">
-                <span class="icon">👥</span><span>Клиенты</span>
-            </div>
-            <div class="menu-item" data-section="orders" data-roles="admin,manager,warehouse,accountant" onclick="showSection('orders', this)">
-                <span class="icon">🧾</span><span>Журнал заказов</span>
-            </div>
-            <div class="menu-divider"></div>
-            <div class="menu-item" data-section="suppliers" data-roles="admin" onclick="showSection('suppliers', this)">
-                <span class="icon">🏭</span><span>Поставщики</span>
-            </div>
-            <div class="menu-item" data-section="supply" data-roles="admin,warehouse" onclick="showSection('supply', this)">
-                <span class="icon">🚚</span><span>Поставки</span>
-            </div>
-            <div class="menu-item" data-section="payments" data-roles="admin,accountant" onclick="showSection('payments', this)">
-                <span class="icon">💳</span><span>Платежи</span>
-            </div>
-            <div class="menu-divider"></div>
-            <div class="menu-item" data-section="audit" data-roles="admin" onclick="showSection('audit', this)">
-                <span class="icon">📜</span><span>Журнал аудита</span>
-            </div>
-            <div class="menu-item" data-section="currency" data-roles="admin,accountant" onclick="showSection('currency', this)">
-                <span class="icon">💱</span><span>Курсы валют</span>
+    <div class="topbar">
+        <div class="topbar-left">
+            <div>
+                <div class="topbar-logo">🏢 B2B Portal</div>
+                <div class="topbar-company" id="sidebarCompany">ООО «ТехноОпт Трейд»</div>
             </div>
         </div>
-        
-        <div class="sidebar-footer">
-            <button class="logout-btn" onclick="logout()">🚪 Выйти</button>
+        <div class="topbar-user">
+            <span class="badge">👑 Администратор</span>
+            <button class="btn btn-danger btn-sm" onclick="logout()">Выйти</button>
         </div>
-    </aside>
+    </div>
     
-    <main class="main-content">
-        <!-- ДАШБОРД -->
-        <section id="section-dashboard" class="section">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">📊 Дашборд</div>
-                    <div class="page-subtitle">Общая статистика бизнеса</div>
-                </div>
-                <div>
-                    <button class="btn btn-secondary" onclick="exportBackup()">💾 Экспорт базы</button>
-                    <button class="btn btn-secondary" onclick="document.getElementById('importBackup').click()">📥 Импорт бэкапа</button>
-                    <input type="file" id="importBackup" accept=".json" style="display:none" onchange="importBackup(event)">
-                </div>
-            </div>
-            
-            <div class="grid-3 mb-4">
-                <div class="stat-card"><div class="value" id="statProducts">0</div><div class="label">Товаров в прайсе</div></div>
-                <div class="stat-card"><div class="value" id="statClients">0</div><div class="label">Оптовых клиентов</div></div>
-                <div class="stat-card"><div class="value" id="statOrders">0</div><div class="label">Активных заказов</div></div>
-                <div class="stat-card"><div class="value" id="statReserves">0</div><div class="label">Активных резервов</div></div>
-                <div class="stat-card"><div class="value" id="statDebt">0 BYN</div><div class="label">Дебиторская задолж.</div></div>
-                <div class="stat-card"><div class="value" id="statRevenue">0 BYN</div><div class="label">Выручка (месяц)</div></div>
-            </div>
-            
-            <div id="dashboardAlerts"></div>
-            
-            <div class="grid-2">
-                <div class="card">
-                    <div class="card-title">🕐 Последние действия</div>
-                    <div id="recentAudit"></div>
-                </div>
-                <div class="card">
-                    <div class="card-title">📦 Товары с низким остатком</div>
-                    <div id="lowStockList"></div>
-                </div>
-            </div>
-        </section>
+    <div class="main-content">
+        <div class="admin-tabs">
+            <button class="admin-tab active" onclick="showSection('settings', this)">⚙️ 1. Настройки компании</button>
+            <button class="admin-tab" onclick="showSection('products', this)">📦 2. Прайс-лист</button>
+            <button class="admin-tab" onclick="showSection('clients', this)">👥 3. Клиенты</button>
+            <button class="admin-tab" onclick="showSection('orders', this)">🧾 4. Журнал заказов</button>
+            <button class="admin-tab" onclick="showSection('suppliers', this)">🏭 5. Поставщики</button>
+            <button class="admin-tab" onclick="showSection('supply', this)">🚚 6. Поставки</button>
+            <button class="admin-tab" onclick="showSection('payments', this)">💳 7. Платежи</button>
+        </div>
         
-        <!-- АЛЕРТЫ -->
-        <section id="section-alerts" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">⚠️ Алерты и уведомления</div>
-                    <div class="page-subtitle">Критические события, требующие внимания</div>
-                </div>
-            </div>
-            <div id="alertsList"></div>
-        </section>
-        
-        <!-- НАСТРОЙКИ -->
-        <section id="section-settings" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">⚙️ Настройки компании</div>
-                    <div class="page-subtitle">Реквизиты, брендирование и параметры</div>
-                </div>
-            </div>
+        <!-- 1. НАСТРОЙКИ -->
+        <section id="section-settings">
             <div class="card">
+                <div class="card-title">⚙️ 1. Настройки компании и брендирование</div>
+                <div class="card-subtitle">Редактировать реквизиты, логотип и параметры</div>
                 <div class="form-row">
                     <div class="form-group">
                         <label class="form-label">Название компании *</label>
@@ -466,7 +321,7 @@ tr:last-child td { border-bottom: none; }
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Расчётный счёт</label>
+                    <label class="form-label">Р/с</label>
                     <input type="text" class="form-input" id="settAccount" value="BY12AKBB30120190234567890000">
                 </div>
                 <div class="form-group">
@@ -489,7 +344,7 @@ tr:last-child td { border-bottom: none; }
                         <input type="number" class="form-input" id="settReserveHours" value="48">
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Мин. сумма оптового заказа (BYN)</label>
+                        <label class="form-label">Мин. сумма заказа (BYN)</label>
                         <input type="number" class="form-input" id="settMinOrder" value="500">
                     </div>
                 </div>
@@ -505,249 +360,194 @@ tr:last-child td { border-bottom: none; }
             </div>
         </section>
         
-        <!-- ПРАЙС-ЛИСТ -->
-        <section id="section-products" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">📦 Прайс-лист</div>
-                    <div class="page-subtitle">Управление товарами и остатками</div>
-                </div>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <!-- 2. ПРАЙС-ЛИСТ -->
+        <section id="section-products" class="hidden">
+            <div class="card">
+                <div class="card-title">📦 2. Загрузка и редактирование прайс-листа</div>
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
                     <button class="btn btn-primary" onclick="openModal('importExcelModal')">📥 Загрузить Excel</button>
                     <button class="btn btn-secondary" onclick="openProductModal()">+ Добавить товар</button>
+                    <select class="form-select" style="width: auto;" onchange="changeAdminCurrency(this.value)">
+                        <option value="EUR">💶 EUR</option>
+                        <option value="BYN">💵 BYN</option>
+                        <option value="RUB">💴 RUB</option>
+                        <option value="USD">💵 USD</option>
+                    </select>
                 </div>
-            </div>
-            
-            <div class="filters mb-4">
-                <button class="filter-chip active" onclick="filterAdminProducts('all', this)">Все</button>
-                <button class="filter-chip" onclick="filterAdminProducts('instock', this)">В наличии</button>
-                <button class="filter-chip" onclick="filterAdminProducts('low', this)">Мало</button>
-                <button class="filter-chip" onclick="filterAdminProducts('out', this)">Нет в наличии</button>
-                <select class="form-select" style="width: auto;" onchange="changeAdminCurrency(this.value)">
-                    <option value="EUR">💶 EUR</option>
-                    <option value="BYN">💵 BYN</option>
-                    <option value="RUB">💴 RUB</option>
-                    <option value="USD">💵 USD</option>
-                </select>
-            </div>
-            
-            <div class="table-wrapper mobile-cards">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Артикул</th>
-                            <th>Наименование</th>
-                            <th>Категория</th>
-                            <th>Остаток</th>
-                            <th class="text-right">Цена</th>
-                            <th>Действия</th>
-                        </tr>
-                    </thead>
-                    <tbody id="adminProductsTable"></tbody>
-                </table>
+                <div class="filters">
+                    <button class="filter-chip active" onclick="filterAdminProducts('all', this)">Все</button>
+                    <button class="filter-chip" onclick="filterAdminProducts('instock', this)">В наличии</button>
+                    <button class="filter-chip" onclick="filterAdminProducts('low', this)">Мало</button>
+                    <button class="filter-chip" onclick="filterAdminProducts('out', this)">Нет в наличии</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Артикул</th>
+                                <th>Наименование</th>
+                                <th>Цена</th>
+                                <th>Остаток</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminProductsTable"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
         
-        <!-- КЛИЕНТЫ -->
-        <section id="section-clients" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">👥 Оптовые клиенты</div>
-                    <div class="page-subtitle">Управление клиентами, скидками и отсрочками</div>
+        <!-- 3. КЛИЕНТЫ -->
+        <section id="section-clients" class="hidden">
+            <div class="card">
+                <div class="card-title">👥 3. Оптовые клиенты и уровни скидок</div>
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+                    <button class="btn btn-primary" onclick="openClientModal()">+ Добавить клиента</button>
                 </div>
-                <button class="btn btn-primary" onclick="openClientModal()">+ Добавить клиента</button>
-            </div>
-            
-            <div class="filters mb-4">
-                <button class="filter-chip active" onclick="filterClients('all', this)">Все</button>
-                <button class="filter-chip" onclick="filterClients('discount', this)">Со скидкой</button>
-                <button class="filter-chip" onclick="filterClients('deferred', this)">С отсрочкой</button>
-                <button class="filter-chip" onclick="filterClients('debt', this)">С долгом</button>
-            </div>
-            
-            <div class="table-wrapper mobile-cards">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Клиент</th>
-                            <th>Код доступа</th>
-                            <th>Скидка</th>
-                            <th>Отсрочка</th>
-                            <th>Сальдо</th>
-                            <th>Действия</th>
-                        </tr>
-                    </thead>
-                    <tbody id="clientsTable"></tbody>
-                </table>
+                <div class="filters">
+                    <button class="filter-chip active" onclick="filterClients('all', this)">Все клиенты</button>
+                    <button class="filter-chip" onclick="filterClients('discount', this)">Со скидкой</button>
+                    <button class="filter-chip" onclick="filterClients('deferred', this)">С отсрочкой</button>
+                    <button class="filter-chip" onclick="filterClients('debt', this)">С долгом</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Клиент</th>
+                                <th>Код доступа</th>
+                                <th>Скидка</th>
+                                <th>Отсрочка</th>
+                                <th>Сальдо</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody id="clientsTable"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
         
-        <!-- ЗАКАЗЫ -->
-        <section id="section-orders" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">🧾 Журнал заказов</div>
-                    <div class="page-subtitle">Счета, резервы и отгрузки</div>
+        <!-- 4. ЗАКАЗЫ -->
+        <section id="section-orders" class="hidden">
+            <div class="card">
+                <div class="card-title">🧾 4. Журнал заказов и резервов</div>
+                <div class="info-box">💡 Активные резервы автоматически уменьшают доступный остаток для других клиентов до истечения срока или оплаты.</div>
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+                    <button class="btn btn-primary" onclick="openNewOrderModal()">+ Новый счёт</button>
+                    <button class="btn btn-warning btn-sm" onclick="releaseExpiredReserves()">🔄 Освободить просроченные резервы</button>
                 </div>
-                <button class="btn btn-primary" onclick="openNewOrderModal()">+ Новый счёт</button>
-            </div>
-            
-            <div class="filters mb-4">
-                <button class="filter-chip active" onclick="filterOrders('all', this)">Все</button>
-                <button class="filter-chip" onclick="filterOrders('active', this)">Активные</button>
-                <button class="filter-chip" onclick="filterOrders('reserved', this)">Резерв</button>
-                <button class="filter-chip" onclick="filterOrders('shipped', this)">Отгружен</button>
-                <button class="filter-chip" onclick="filterOrders('done', this)">Закрыт</button>
-                <button class="filter-chip" onclick="filterOrders('expired', this)">Просрочен</button>
-                <button class="btn btn-sm btn-secondary" onclick="releaseExpiredReserves()">🔄 Освободить просроченные</button>
-            </div>
-            
-            <div class="table-wrapper mobile-cards">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>№ Счета</th>
-                            <th>Дата</th>
-                            <th>Покупатель</th>
-                            <th>Позиций</th>
-                            <th class="text-right">Сумма</th>
-                            <th>Статус</th>
-                            <th>Действия</th>
-                        </tr>
-                    </thead>
-                    <tbody id="ordersTable"></tbody>
-                </table>
+                <div class="filters">
+                    <button class="filter-chip active" onclick="filterOrders('all', this)">Все</button>
+                    <button class="filter-chip" onclick="filterOrders('active', this)">Активные</button>
+                    <button class="filter-chip" onclick="filterOrders('reserved', this)">Резерв</button>
+                    <button class="filter-chip" onclick="filterOrders('paid', this)">Оплачен</button>
+                    <button class="filter-chip" onclick="filterOrders('shipped', this)">Отгружен</button>
+                    <button class="filter-chip" onclick="filterOrders('done', this)">Закрыт</button>
+                    <button class="filter-chip" onclick="filterOrders('cancelled', this)">Отменён</button>
+                </div>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>№ Счета</th>
+                                <th>Дата</th>
+                                <th>Покупатель</th>
+                                <th>Позиций</th>
+                                <th class="text-right">Сумма</th>
+                                <th>Статус</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ordersTable"></tbody>
+                    </table>
+                </div>
+                <div class="mt-4" style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-secondary btn-sm" onclick="exportBackup()">💾 Экспорт базы (.json)</button>
+                    <button class="btn btn-secondary btn-sm" onclick="document.getElementById('importBackup').click()">📥 Восстановить из бэкапа</button>
+                    <input type="file" id="importBackup" accept=".json" style="display:none" onchange="importBackup(event)">
+                    <button class="btn btn-danger btn-sm" onclick="resetDemo()">🗑️ Сбросить к демо</button>
+                </div>
             </div>
         </section>
         
-        <!-- ПОСТАВЩИКИ -->
-        <section id="section-suppliers" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">🏭 Поставщики</div>
-                    <div class="page-subtitle">База поставщиков и фабрик</div>
+        <!-- 5. ПОСТАВЩИКИ -->
+        <section id="section-suppliers" class="hidden">
+            <div class="card">
+                <div class="card-title">🏭 5. Поставщики</div>
+                <button class="btn btn-primary mb-4" onclick="openSupplierModal()">+ Добавить поставщика</button>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Название</th>
+                                <th>Контакт</th>
+                                <th>Валюта</th>
+                                <th>Отсрочка</th>
+                                <th>Сальдо</th>
+                                <th>Действие</th>
+                            </tr>
+                        </thead>
+                        <tbody id="suppliersTable"></tbody>
+                    </table>
                 </div>
-                <button class="btn btn-primary" onclick="openSupplierModal()">+ Добавить поставщика</button>
-            </div>
-            <div class="table-wrapper mobile-cards">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Название</th>
-                            <th>Контакт</th>
-                            <th>Валюта</th>
-                            <th>Отсрочка</th>
-                            <th>Сальдо</th>
-                            <th>Действия</th>
-                        </tr>
-                    </thead>
-                    <tbody id="suppliersTable"></tbody>
-                </table>
             </div>
         </section>
         
-        <!-- ПОСТАВКИ -->
-        <section id="section-supply" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">🚚 Поставки от поставщиков</div>
-                    <div class="page-subtitle">Приходные накладные и заказы в пути</div>
+        <!-- 6. ПОСТАВКИ -->
+        <section id="section-supply" class="hidden">
+            <div class="card">
+                <div class="card-title">🚚 6. Поставки от поставщиков</div>
+                <button class="btn btn-primary mb-4" onclick="openSupplyModal()">+ Новая поставка</button>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>№ Документа</th>
+                                <th>Дата</th>
+                                <th>Поставщик</th>
+                                <th>Позиций</th>
+                                <th class="text-right">Сумма</th>
+                                <th>Статус</th>
+                                <th>Действия</th>
+                            </tr>
+                        </thead>
+                        <tbody id="supplyTable"></tbody>
+                    </table>
                 </div>
-                <button class="btn btn-primary" onclick="openSupplyModal()">+ Новая поставка</button>
-            </div>
-            <div class="table-wrapper mobile-cards">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>№ Документа</th>
-                            <th>Дата</th>
-                            <th>Поставщик</th>
-                            <th>Позиций</th>
-                            <th class="text-right">Сумма</th>
-                            <th>Статус</th>
-                            <th>Действия</th>
-                        </tr>
-                    </thead>
-                    <tbody id="supplyTable"></tbody>
-                </table>
             </div>
         </section>
         
-        <!-- ПЛАТЕЖИ -->
-        <section id="section-payments" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">💳 Платежи</div>
-                    <div class="page-subtitle">Оплаты от покупателей и поставщикам</div>
-                </div>
-                <div style="display: flex; gap: 8px;">
+        <!-- 7. ПЛАТЕЖИ -->
+        <section id="section-payments" class="hidden">
+            <div class="card">
+                <div class="card-title">💳 7. Платежи</div>
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
                     <button class="btn btn-primary" onclick="openClientPaymentModal()">+ Оплата от клиента</button>
                     <button class="btn btn-secondary" onclick="openSupplierPaymentModal()">+ Оплата поставщику</button>
                 </div>
-            </div>
-            <div class="table-wrapper mobile-cards">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Дата</th>
-                            <th>Тип</th>
-                            <th>Контрагент</th>
-                            <th class="text-right">Сумма</th>
-                            <th>Документ</th>
-                        </tr>
-                    </thead>
-                    <tbody id="paymentsTable"></tbody>
-                </table>
+                <div class="table-wrapper">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Дата</th>
+                                <th>Тип</th>
+                                <th>Контрагент</th>
+                                <th class="text-right">Сумма</th>
+                                <th>Документ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentsTable"></tbody>
+                    </table>
+                </div>
             </div>
         </section>
-        
-        <!-- АУДИТ -->
-        <section id="section-audit" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">📜 Журнал аудита</div>
-                    <div class="page-subtitle">История всех действий в системе</div>
-                </div>
-                <button class="btn btn-secondary" onclick="clearAudit()">🗑️ Очистить журнал</button>
-            </div>
-            <div id="auditLog"></div>
-        </section>
-        
-        <!-- ВАЛЮТЫ -->
-        <section id="section-currency" class="section hidden">
-            <div class="page-header">
-                <div>
-                    <div class="page-title">💱 Курсы валют</div>
-                    <div class="page-subtitle">Автоматическая загрузка с Нацбанка</div>
-                </div>
-                <button class="btn btn-primary" onclick="fetchCurrencyRates()">🔄 Загрузить с Нацбанка РБ</button>
-            </div>
-            <div class="card">
-                <div class="card-title">Текущие курсы (официальные)</div>
-                <div id="currencyRates"></div>
-                <div class="form-row mt-4">
-                    <div class="form-group">
-                        <label class="form-label">Курс EUR/BYN (ручной)</label>
-                        <input type="number" step="0.0001" class="form-input" id="rateEUR" value="3.25">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Курс USD/BYN (ручной)</label>
-                        <input type="number" step="0.0001" class="form-input" id="rateUSD" value="3.15">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Курс RUB/BYN (ручной)</label>
-                        <input type="number" step="0.0001" class="form-input" id="rateRUB" value="0.032">
-                    </div>
-                </div>
-                <button class="btn btn-primary" onclick="saveCurrencyRates()">💾 Сохранить курсы</button>
-            </div>
-        </section>
-    </main>
+    </div>
 </div>
 
 <!-- === МОДАЛКИ === -->
 
-<!-- Смена кода доступа -->
+<!-- Смена кода -->
 <div class="modal-overlay" id="changeCodeModal">
     <div class="modal" style="max-width: 450px;">
         <div class="modal-header">
@@ -768,7 +568,7 @@ tr:last-child td { border-bottom: none; }
     </div>
 </div>
 
-<!-- Добавление/редактирование товара -->
+<!-- Товар -->
 <div class="modal-overlay" id="productModal">
     <div class="modal">
         <div class="modal-header">
@@ -784,7 +584,7 @@ tr:last-child td { border-bottom: none; }
                 </div>
                 <div class="form-group">
                     <label class="form-label">Категория</label>
-                    <input type="text" class="form-input" id="prodCategory" placeholder="Например: Инструмент">
+                    <input type="text" class="form-input" id="prodCategory">
                 </div>
             </div>
             <div class="form-group">
@@ -819,7 +619,7 @@ tr:last-child td { border-bottom: none; }
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" id="deleteProductBtn" onclick="deleteProduct()" style="margin-right: auto; display: none;">🗑️ Удалить</button>
-            <button class="btn btn-secondary" onclick="closeModal('productModal')">Отмена</button>
+            <button class="btn btn-secondary" onclick="closeModal('productModal')">Закрыть</button>
             <button class="btn btn-primary" onclick="saveProduct()">Сохранить</button>
         </div>
     </div>
@@ -833,10 +633,10 @@ tr:last-child td { border-bottom: none; }
             <button class="modal-close" onclick="closeModal('importExcelModal')">×</button>
         </div>
         <div class="modal-body">
-            <p class="text-muted mb-4">Поддерживаются файлы <strong>.xlsx, .xls, .csv</strong>. После выбора файла укажите соответствие колонок.</p>
+            <p class="text-muted mb-4">Поддерживаются файлы <strong>.csv</strong>. В демо-версии используйте CSV (сохраните Excel как CSV).</p>
             <div class="form-group">
                 <label class="form-label">Выберите файл</label>
-                <input type="file" class="form-input" id="excelFile" accept=".xlsx,.xls,.csv">
+                <input type="file" class="form-input" id="excelFile" accept=".csv,.txt">
             </div>
             <div class="form-group">
                 <label class="form-label">Режим импорта</label>
@@ -849,13 +649,13 @@ tr:last-child td { border-bottom: none; }
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" onclick="deleteAllProducts()" style="margin-right: auto;">🗑️ Удалить весь прайс</button>
-            <button class="btn btn-secondary" onclick="closeModal('importExcelModal')">Отмена</button>
+            <button class="btn btn-secondary" onclick="closeModal('importExcelModal')">Закрыть</button>
             <button class="btn btn-primary" onclick="applyExcelImport()">Применить</button>
         </div>
     </div>
 </div>
 
-<!-- Карточка клиента -->
+<!-- Клиент -->
 <div class="modal-overlay" id="clientModal">
     <div class="modal">
         <div class="modal-header">
@@ -894,7 +694,7 @@ tr:last-child td { border-bottom: none; }
             </div>
             <div class="form-group">
                 <label class="form-label">Код доступа *</label>
-                <input type="text" class="form-input" id="clientCodeInput" required placeholder="Например: CLIENT123">
+                <input type="text" class="form-input" id="clientCodeInput" required placeholder="CLIENT123">
             </div>
             <div class="form-row">
                 <div class="form-group">
@@ -921,30 +721,11 @@ tr:last-child td { border-bottom: none; }
                     </select>
                 </div>
             </div>
-            
-            <div class="card mt-4" style="background: #f7fafc;">
-                <div class="card-title">📄 Договор</div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label class="form-label">Номер договора</label>
-                        <input type="text" class="form-input" id="clientContractNum" placeholder="№ 25/01-2026">
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Срок действия до</label>
-                        <input type="date" class="form-input" id="clientContractDate">
-                    </div>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Файл договора (скан)</label>
-                    <input type="file" class="form-input" id="clientContractFile" accept=".pdf,.jpg,.png">
-                    <div id="clientContractFileInfo" class="mt-2 text-muted" style="font-size: 12px;"></div>
-                </div>
-            </div>
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" id="deleteClientBtn" onclick="deleteClient()" style="margin-right: auto; display: none;">🗑️ Удалить</button>
             <button class="btn btn-secondary" onclick="closeModal('clientModal')">Отмена</button>
-            <button class="btn btn-primary" onclick="saveClient()">Сохранить</button>
+            <button class="btn btn-primary" onclick="saveClient()">Добавить</button>
         </div>
     </div>
 </div>
@@ -992,13 +773,11 @@ tr:last-child td { border-bottom: none; }
                 <label class="form-label">Примечание</label>
                 <textarea class="form-textarea" id="orderNote"></textarea>
             </div>
-            
             <div class="form-group">
                 <label class="form-label">Поиск товара</label>
-                <input type="text" class="search-input" style="width: 100%;" placeholder="Артикул или название..." oninput="filterOrderProducts(this.value)">
+                <input type="text" class="search-input" placeholder="Артикул или название..." oninput="filterOrderProducts(this.value)">
             </div>
-            
-            <div class="table-wrapper mobile-cards" style="max-height: 300px; overflow-y: auto;">
+            <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
                 <table>
                     <thead>
                         <tr>
@@ -1012,7 +791,6 @@ tr:last-child td { border-bottom: none; }
                     <tbody id="orderProductsTable"></tbody>
                 </table>
             </div>
-            
             <div class="card mt-4" style="background: #f7fafc;">
                 <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 12px;">
                     <div><span class="text-muted">Позиций:</span> <strong id="orderItemsCount">0</strong></div>
@@ -1027,6 +805,18 @@ tr:last-child td { border-bottom: none; }
             <button class="btn btn-secondary" onclick="closeModal('newOrderModal')">Отмена</button>
             <button class="btn btn-primary" onclick="createOrder()">Сформировать счёт</button>
         </div>
+    </div>
+</div>
+
+<!-- Детали заказа -->
+<div class="modal-overlay" id="orderDetailsModal">
+    <div class="modal" style="max-width: 800px;">
+        <div class="modal-header">
+            <div class="modal-title" id="orderDetailsTitle">Состав заказа</div>
+            <button class="modal-close" onclick="closeModal('orderDetailsModal')">×</button>
+        </div>
+        <div class="modal-body" id="orderDetailsBody"></div>
+        <div class="modal-footer" id="orderDetailsFooter"></div>
     </div>
 </div>
 
@@ -1075,7 +865,7 @@ tr:last-child td { border-bottom: none; }
     </div>
 </div>
 
-<!-- Карточка поставщика -->
+<!-- Поставщик -->
 <div class="modal-overlay" id="supplierModal">
     <div class="modal">
         <div class="modal-header">
@@ -1135,12 +925,12 @@ tr:last-child td { border-bottom: none; }
         <div class="modal-footer">
             <button class="btn btn-danger" id="deleteSupplierBtn" onclick="deleteSupplier()" style="margin-right: auto; display: none;">🗑️ Удалить</button>
             <button class="btn btn-secondary" onclick="closeModal('supplierModal')">Отмена</button>
-            <button class="btn btn-primary" onclick="saveSupplier()">Сохранить</button>
+            <button class="btn btn-primary" onclick="saveSupplier()">Добавить</button>
         </div>
     </div>
 </div>
 
-<!-- Новая поставка -->
+<!-- Поставка -->
 <div class="modal-overlay" id="supplyModal">
     <div class="modal" style="max-width: 900px;">
         <div class="modal-header">
@@ -1175,13 +965,11 @@ tr:last-child td { border-bottom: none; }
                 <label class="form-label">Примечание</label>
                 <textarea class="form-textarea" id="supplyNote"></textarea>
             </div>
-            
             <div class="form-group">
                 <label class="form-label">Поиск товара</label>
-                <input type="text" class="search-input" style="width: 100%;" placeholder="Артикул или название..." oninput="filterSupplyProducts(this.value)">
+                <input type="text" class="search-input" placeholder="Артикул или название..." oninput="filterSupplyProducts(this.value)">
             </div>
-            
-            <div class="table-wrapper mobile-cards" style="max-height: 300px; overflow-y: auto;">
+            <div class="table-wrapper" style="max-height: 300px; overflow-y: auto;">
                 <table>
                     <thead>
                         <tr>
@@ -1195,7 +983,6 @@ tr:last-child td { border-bottom: none; }
                     <tbody id="supplyProductsTable"></tbody>
                 </table>
             </div>
-            
             <div class="card mt-4" style="background: #f7fafc;">
                 <div style="display: flex; justify-content: space-around; flex-wrap: wrap; gap: 12px;">
                     <div><span class="text-muted">Позиций:</span> <strong id="supplyItemsCount">0</strong></div>
@@ -1265,22 +1052,6 @@ tr:last-child td { border-bottom: none; }
     </div>
 </div>
 
-<!-- Детали заказа -->
-<div class="modal-overlay" id="orderDetailsModal">
-    <div class="modal" style="max-width: 800px;">
-        <div class="modal-header">
-            <div class="modal-title" id="orderDetailsTitle">Состав заказа</div>
-            <button class="modal-close" onclick="closeModal('orderDetailsModal')">×</button>
-        </div>
-        <div class="modal-body" id="orderDetailsBody"></div>
-        <div class="modal-footer">
-            <button class="btn btn-secondary" onclick="exportOrderXML()">📄 Экспорт XML (ЭДО)</button>
-            <button class="btn btn-secondary" onclick="exportOrderExcel()">📊 Спецификация Excel</button>
-            <button class="btn btn-secondary" onclick="closeModal('orderDetailsModal')">Закрыть</button>
-        </div>
-    </div>
-</div>
-
 <!-- Подтверждение -->
 <div class="modal-overlay" id="confirmModal">
     <div class="modal" style="max-width: 400px;">
@@ -1300,7 +1071,7 @@ tr:last-child td { border-bottom: none; }
 
 <script>
 // ============================================
-// ДАННЫЕ И ИНИЦИАЛИЗАЦИЯ
+// ДАННЫЕ
 // ============================================
 let DB = {
     settings: {
@@ -1322,9 +1093,8 @@ let DB = {
     suppliers: [],
     supplies: [],
     payments: [],
-    audit: [],
-    currentRole: 'admin',
-    currentUser: null
+    currentUser: null,
+    currentRole: null
 };
 
 let cart = [];
@@ -1336,28 +1106,28 @@ let currentOrderFilter = 'all';
 let currentAdminProductFilter = 'all';
 let currentAdminCurrency = 'EUR';
 let currentOrderId = null;
+let excelImportData = null;
 
-// Загрузка из localStorage
+// ============================================
+// СОХРАНЕНИЕ / ЗАГРУЗКА
+// ============================================
 function loadDB() {
-    const saved = localStorage.getItem('b2b_crm_db_v2');
+    const saved = localStorage.getItem('b2b_crm_db_v3');
     if (saved) {
         try {
             DB = JSON.parse(saved);
-            // Миграция: добавляем новые поля если их нет
-            if (!DB.audit) DB.audit = [];
             if (!DB.payments) DB.payments = [];
             if (!DB.rates) DB.rates = { EUR: 3.25, USD: 3.15, RUB: 0.032, BYN: 1 };
-        } catch(e) { console.error('DB load error', e); }
+        } catch(e) { initDemoData(); }
     } else {
         initDemoData();
     }
 }
 
 function saveDB() {
-    localStorage.setItem('b2b_crm_db_v2', JSON.stringify(DB));
+    localStorage.setItem('b2b_crm_db_v3', JSON.stringify(DB));
 }
 
-// Демо-данные
 function initDemoData() {
     DB.products = [
         { id: 1, article: 'TL-001', name: 'Перфоратор Bosch GBH 2-26 DRE', category: 'Электроинструмент', price: 485.00, stock: 12, unit: 'шт', weight: 3.2 },
@@ -1367,93 +1137,45 @@ function initDemoData() {
         { id: 5, article: 'TL-005', name: 'УШМ 125мм 900Вт', category: 'Электроинструмент', price: 195.00, stock: 0, unit: 'шт', weight: 2.1 },
         { id: 6, article: 'TL-006', name: 'Лестница-стремянка 5 ступеней', category: 'Инвентарь', price: 89.00, stock: 23, unit: 'шт', weight: 5.5 }
     ];
-    
     DB.clients = [
-        { id: 1, name: 'ООО «СтройМастер»', code: 'DEMO001', unp: '192111222', account: 'BY12AKBB30120000111111111000', legalAddr: 'г. Минск, ул. Строительная, 5', phone: '+375 29 111-22-33', email: 'zakaz@stroymaster.by', discount: 10, deferred: 14, limit: 5000, currency: 'BYN', balance: 0, contractNum: '25/01-2026', contractDate: '2026-12-31', contractFile: null },
+        { id: 1, name: 'ООО «СтройМастер»', code: 'DEMO001', unp: '192111222', account: 'BY12AKBB30120000111111111000', legalAddr: 'г. Минск, ул. Строительная, 5', phone: '+375 29 111-22-33', email: 'zakaz@stroymaster.by', discount: 10, deferred: 14, limit: 5000, currency: 'BYN', balance: 0 },
         { id: 2, name: 'ЧТПУП «РемонтПро»', code: 'REMPRO', unp: '192333444', discount: 5, deferred: 0, limit: 0, currency: 'BYN', balance: 0 },
         { id: 3, name: 'ООО «ТехноСнаб»', code: 'TECHNO', unp: '192555666', discount: 15, deferred: 30, limit: 10000, currency: 'EUR', balance: -2500 }
     ];
-    
     DB.suppliers = [
         { id: 1, name: 'Bosch Professional GmbH', unp: 'DE123456789', account: 'DE89370400440532013000', addr: 'Stuttgart, Germany', contact: 'Hans Mueller', phone: '+49 711 811-0', currency: 'EUR', deferred: 30, balance: 0 },
         { id: 2, name: 'Makita Corporation', unp: 'JP987654321', currency: 'EUR', deferred: 14, balance: 0 }
     ];
-    
     DB.orders = [];
     DB.supplies = [];
     DB.payments = [];
-    DB.audit = [];
-    
-    addAudit('system', 'Инициализация демо-данных');
     saveDB();
 }
 
 // ============================================
-// АУДИТ ЛОГ
-// ============================================
-function addAudit(action, details) {
-    const user = DB.currentUser || 'system';
-    DB.audit.unshift({
-        id: Date.now(),
-        time: new Date().toISOString(),
-        user: user,
-        role: DB.currentRole || 'system',
-        action: action,
-        details: details
-    });
-    if (DB.audit.length > 500) DB.audit = DB.audit.slice(0, 500);
-    saveDB();
-}
-
-// ============================================
-// TOAST УВЕДОМЛЕНИЯ
+// TOAST
 // ============================================
 function showToast(title, message, type = 'success') {
     const container = document.getElementById('toastContainer');
     const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
     const toast = document.createElement('div');
     toast.className = `toast ${type}`;
-    toast.innerHTML = `
-        <div class="toast-icon">${icons[type]}</div>
-        <div class="toast-content">
-            <div class="toast-title">${title}</div>
-            ${message ? `<div class="toast-message">${message}</div>` : ''}
-        </div>
-    `;
+    toast.innerHTML = `<div style="font-size: 20px;">${icons[type]}</div><div style="flex: 1;"><div style="font-weight: 600; font-size: 14px;">${title}</div>${message ? `<div style="font-size: 13px; color: #718096; margin-top: 2px;">${message}</div>` : ''}</div>`;
     container.appendChild(toast);
-    setTimeout(() => {
-        toast.style.animation = 'slideOut 0.3s ease forwards';
-        setTimeout(() => toast.remove(), 300);
-    }, 4000);
+    setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.3s'; setTimeout(() => toast.remove(), 300); }, 4000);
 }
 
 // ============================================
 // МОДАЛКИ
 // ============================================
-function openModal(id) {
-    document.getElementById(id).classList.add('active');
-}
-function closeModal(id) {
-    document.getElementById(id).classList.remove('active');
-}
-// Закрытие по клику на фон
-document.addEventListener('click', (e) => {
-    if (e.target.classList.contains('modal-overlay')) {
-        e.target.classList.remove('active');
-    }
-});
-// Закрытие по Esc
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active'));
-    }
-});
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+document.addEventListener('click', (e) => { if (e.target.classList.contains('modal-overlay')) e.target.classList.remove('active'); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.modal-overlay.active').forEach(m => m.classList.remove('active')); });
 
-// Подтверждение действия
 function confirmAction(message, callback) {
     document.getElementById('confirmMessage').textContent = message;
-    const btn = document.getElementById('confirmBtn');
-    btn.onclick = () => { callback(); closeModal('confirmModal'); };
+    document.getElementById('confirmBtn').onclick = () => { callback(); closeModal('confirmModal'); };
     openModal('confirmModal');
 }
 
@@ -1470,20 +1192,9 @@ function switchLoginTab(tab, el) {
 function loginClient() {
     const code = document.getElementById('clientCode').value.trim().toUpperCase();
     const client = DB.clients.find(c => c.code === code);
-    if (!client) {
-        showToast('Ошибка входа', 'Неверный код доступа', 'error');
-        return;
-    }
-    // Проверка срока договора
-    if (client.contractDate) {
-        const expDate = new Date(client.contractDate);
-        if (expDate < new Date()) {
-            showToast('Внимание', 'Срок действия договора истёк. Обратитесь к менеджеру.', 'warning');
-        }
-    }
-    DB.currentUser = client.name;
+    if (!client) { showToast('Ошибка входа', 'Неверный код доступа', 'error'); return; }
+    DB.currentUser = client;
     DB.currentRole = 'client';
-    addAudit('login', `Вход клиента: ${client.name}`);
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('clientApp').classList.add('active');
     document.getElementById('clientName').textContent = client.name;
@@ -1495,13 +1206,8 @@ function loginClient() {
 
 function loginAdmin() {
     const pwd = document.getElementById('adminPassword').value;
-    if (pwd !== DB.settings.adminPassword) {
-        showToast('Ошибка входа', 'Неверный пароль', 'error');
-        return;
-    }
-    DB.currentUser = 'Администратор';
+    if (pwd !== DB.settings.adminPassword) { showToast('Ошибка входа', 'Неверный пароль', 'error'); return; }
     DB.currentRole = 'admin';
-    addAudit('login', 'Вход администратора');
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('adminApp').classList.add('active');
     renderAll();
@@ -1509,171 +1215,19 @@ function loginAdmin() {
 }
 
 function logout() {
-    addAudit('logout', `Выход: ${DB.currentUser}`);
     DB.currentUser = null;
+    DB.currentRole = null;
     document.getElementById('loginScreen').style.display = 'flex';
     document.getElementById('clientApp').classList.remove('active');
     document.getElementById('adminApp').classList.remove('active');
     cart = [];
 }
 
-// ============================================
-// РОЛЕВАЯ МОДЕЛЬ
-// ============================================
-function changeRole(role) {
-    DB.currentRole = role;
-    addAudit('role_change', `Смена роли на: ${role}`);
-    document.querySelectorAll('.menu-item').forEach(item => {
-        const roles = (item.dataset.roles || '').split(',');
-        item.style.display = roles.includes(role) ? 'flex' : 'none';
-    });
-    // Показываем первую доступную секцию
-    const firstVisible = document.querySelector('.menu-item[style*="flex"], .menu-item:not([style*="none"])');
-    if (firstVisible) firstVisible.click();
-    showToast('Роль изменена', role, 'info');
-}
-
 function showSection(sectionId, el) {
-    document.querySelectorAll('.section').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('[id^="section-"]').forEach(s => s.classList.add('hidden'));
     document.getElementById('section-' + sectionId).classList.remove('hidden');
-    document.querySelectorAll('.menu-item').forEach(m => m.classList.remove('active'));
+    document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
     if (el) el.classList.add('active');
-    // Рендерим данные секции
-    if (sectionId === 'dashboard') renderDashboard();
-    if (sectionId === 'alerts') renderAlerts();
-    if (sectionId === 'audit') renderAuditLog();
-    if (sectionId === 'currency') renderCurrencyRates();
-    // Закрываем мобильное меню
-    document.getElementById('sidebar').classList.remove('open');
-}
-
-function toggleSidebar() {
-    document.getElementById('sidebar').classList.toggle('open');
-}
-
-// ============================================
-// ДАШБОРД
-// ============================================
-function renderDashboard() {
-    document.getElementById('statProducts').textContent = DB.products.length;
-    document.getElementById('statClients').textContent = DB.clients.length;
-    const activeOrders = DB.orders.filter(o => ['new','reserved','shipped'].includes(o.status)).length;
-    document.getElementById('statOrders').textContent = activeOrders;
-    const reserves = DB.orders.filter(o => o.status === 'reserved').length;
-    document.getElementById('statReserves').textContent = reserves;
-    const debt = DB.clients.reduce((s, c) => s + Math.max(0, c.balance || 0), 0);
-    document.getElementById('statDebt').textContent = debt.toFixed(2) + ' BYN';
-    const now = new Date();
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const revenue = DB.payments.filter(p => p.type === 'client' && new Date(p.date) >= monthStart).reduce((s, p) => s + p.amount, 0);
-    document.getElementById('statRevenue').textContent = revenue.toFixed(2) + ' BYN';
-    
-    // Последние действия
-    const recent = DB.audit.slice(0, 8);
-    document.getElementById('recentAudit').innerHTML = recent.length ? recent.map(a => `
-        <div class="audit-item">
-            <div class="time">${new Date(a.time).toLocaleString('ru-RU')}</div>
-            <div><span class="user">${a.user}</span> <span class="action">${a.action}: ${a.details}</span></div>
-        </div>
-    `).join('') : '<div class="empty-state">Нет действий</div>';
-    
-    // Низкие остатки
-    const low = DB.products.filter(p => p.stock > 0 && p.stock <= 10).slice(0, 5);
-    document.getElementById('lowStockList').innerHTML = low.length ? low.map(p => `
-        <div style="padding: 8px 0; border-bottom: 1px solid #edf2f7; display: flex; justify-content: space-between;">
-            <div><strong>${p.article}</strong> ${p.name}</div>
-            <span class="chip ${p.stock <= 5 ? 'red' : 'blue'}">${p.stock} ${p.unit}</span>
-        </div>
-    `).join('') : '<div class="empty-state">Все товары в норме</div>';
-    
-    // Алерты на дашборде
-    const alerts = getAlerts();
-    document.getElementById('dashboardAlerts').innerHTML = alerts.length ? `
-        <div class="alerts-panel ${alerts.some(a => a.critical) ? 'critical' : ''}">
-            <div class="card-title">⚠️ Требует внимания (${alerts.length})</div>
-            ${alerts.slice(0, 3).map(a => `<div class="alert-item ${a.critical ? 'critical' : ''}">${a.icon} ${a.text}</div>`).join('')}
-        </div>
-    ` : '';
-    
-    updateAlertsBadge();
-}
-
-// ============================================
-// АЛЕРТЫ
-// ============================================
-function getAlerts() {
-    const alerts = [];
-    const now = new Date();
-    
-    // Просроченные резервы
-    const expiredReserves = DB.orders.filter(o => o.status === 'reserved' && o.reserveUntil && new Date(o.reserveUntil) < now);
-    if (expiredReserves.length) {
-        alerts.push({ critical: true, icon: '⏰', text: `Просрочено резервов: ${expiredReserves.length}. Освободите товары.` });
-    }
-    
-    // Низкие остатки
-    const lowStock = DB.products.filter(p => p.stock > 0 && p.stock <= 5);
-    if (lowStock.length) {
-        alerts.push({ critical: false, icon: '📦', text: `Товаров с низким остатком: ${lowStock.length}` });
-    }
-    
-    // Нет в наличии, но были заказы
-    const outOfStock = DB.products.filter(p => p.stock === 0);
-    if (outOfStock.length) {
-        alerts.push({ critical: false, icon: '❌', text: `Товаров нет в наличии: ${outOfStock.length}` });
-    }
-    
-    // Клиенты с долгом
-    const debtors = DB.clients.filter(c => (c.balance || 0) > 0);
-    if (debtors.length) {
-        alerts.push({ critical: true, icon: '💰', text: `Клиентов с задолженностью: ${debtors.length}` });
-    }
-    
-    // Истекающие договоры (в течение 30 дней)
-    const in30 = new Date(); in30.setDate(in30.getDate() + 30);
-    const expContracts = DB.clients.filter(c => c.contractDate && new Date(c.contractDate) < in30 && new Date(c.contractDate) >= now);
-    if (expContracts.length) {
-        alerts.push({ critical: false, icon: '📄', text: `Договоров истекает в течение 30 дней: ${expContracts.length}` });
-    }
-    
-    // Просроченные договора
-    const expiredContracts = DB.clients.filter(c => c.contractDate && new Date(c.contractDate) < now);
-    if (expiredContracts.length) {
-        alerts.push({ critical: true, icon: '🚫', text: `Просрочено договоров: ${expiredContracts.length}` });
-    }
-    
-    // Поставки в пути
-    const inTransit = DB.supplies.filter(s => s.status === 'intransit');
-    if (inTransit.length) {
-        alerts.push({ critical: false, icon: '🚚', text: `Поставок в пути: ${inTransit.length}` });
-    }
-    
-    return alerts;
-}
-
-function updateAlertsBadge() {
-    const count = getAlerts().length;
-    const badge = document.getElementById('alertsBadge');
-    if (badge) {
-        badge.textContent = count;
-        badge.style.display = count > 0 ? 'inline-block' : 'none';
-    }
-}
-
-function renderAlerts() {
-    const alerts = getAlerts();
-    const container = document.getElementById('alertsList');
-    if (!alerts.length) {
-        container.innerHTML = '<div class="card"><div class="empty-state"><div class="icon">✅</div>Всё в порядке! Критических событий нет.</div></div>';
-        return;
-    }
-    container.innerHTML = `<div class="card">${alerts.map(a => `
-        <div class="alert-item ${a.critical ? 'critical' : ''}">
-            <span style="font-size: 20px;">${a.icon}</span>
-            <div style="flex: 1;">${a.text}</div>
-            ${a.critical ? '<span class="chip red">КРИТИЧНО</span>' : '<span class="chip blue">ВНИМАНИЕ</span>'}
-        </div>
-    `).join('')}</div>`;
 }
 
 // ============================================
@@ -1691,7 +1245,6 @@ function saveSettings() {
     DB.settings.deliveryTerm = document.getElementById('settDeliveryTerm').value;
     const newPwd = document.getElementById('settNewPassword').value;
     if (newPwd) DB.settings.adminPassword = newPwd;
-    addAudit('settings', 'Изменены настройки компании');
     saveDB();
     document.getElementById('sidebarCompany').textContent = DB.settings.companyName;
     showToast('Настройки сохранены', '', 'success');
@@ -1711,6 +1264,14 @@ function loadSettings() {
 }
 
 // ============================================
+// ВАЛЮТЫ
+// ============================================
+function convertPrice(priceEur, from, to) {
+    const inEur = from === 'EUR' ? priceEur : priceEur / (DB.rates[from] || 1);
+    return inEur * (DB.rates[to] || 1);
+}
+
+// ============================================
 // ПРАЙС-ЛИСТ (АДМИН)
 // ============================================
 function renderAdminProducts() {
@@ -1721,25 +1282,20 @@ function renderAdminProducts() {
     if (currentAdminProductFilter === 'out') list = list.filter(p => p.stock === 0);
     
     if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted" style="padding: 30px;">Товары не найдены</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted" style="padding: 30px;">Товары не найдены</td></tr>';
         return;
     }
     
     tbody.innerHTML = list.map(p => {
         const price = convertPrice(p.price, 'EUR', currentAdminCurrency);
-        const stockChip = p.stock === 0 ? '<span class="chip red">Нет</span>' : p.stock <= 10 ? `<span class="chip" style="background:#fefcbf;color:#744210;">${p.stock}</span>` : `<span class="chip green">${p.stock}</span>`;
-        return `
-            <tr>
-                <td data-label="Артикул"><strong>${p.article}</strong></td>
-                <td data-label="Наименование">${p.name}</td>
-                <td data-label="Категория"><span class="chip">${p.category || '—'}</span></td>
-                <td data-label="Остаток">${stockChip}</td>
-                <td data-label="Цена" class="text-right"><strong>${price.toFixed(2)} ${currentAdminCurrency}</strong></td>
-                <td data-label="Действия">
-                    <button class="btn btn-sm btn-secondary" onclick="openProductModal(${p.id})">✏️</button>
-                </td>
-            </tr>
-        `;
+        const stockChip = p.stock === 0 ? '<span class="chip red">Нет</span>' : p.stock <= 10 ? `<span class="chip yellow">${p.stock}</span>` : `<span class="chip green">${p.stock}</span>`;
+        return `<tr>
+            <td><strong>${p.article}</strong></td>
+            <td>${p.name}</td>
+            <td><strong>${price.toFixed(2)} ${currentAdminCurrency}</strong></td>
+            <td>${stockChip}</td>
+            <td><button class="btn btn-sm btn-secondary" onclick="openProductModal(${p.id})">✏️ Редактировать</button></td>
+        </tr>`;
     }).join('');
 }
 
@@ -1753,12 +1309,6 @@ function filterAdminProducts(filter, el) {
 function changeAdminCurrency(currency) {
     currentAdminCurrency = currency;
     renderAdminProducts();
-}
-
-function convertPrice(priceEur, from, to) {
-    // Все цены в базе в EUR
-    const inEur = from === 'EUR' ? priceEur : priceEur / (DB.rates[from] || 1);
-    return inEur * (DB.rates[to] || 1);
 }
 
 function openProductModal(id) {
@@ -1797,10 +1347,7 @@ function saveProduct() {
     const name = document.getElementById('prodName').value.trim();
     const price = parseFloat(document.getElementById('prodPrice').value);
     
-    if (!article || !name || !price) {
-        showToast('Ошибка', 'Заполните обязательные поля', 'error');
-        return;
-    }
+    if (!article || !name || !price) { showToast('Ошибка', 'Заполните обязательные поля', 'error'); return; }
     
     const data = {
         article, name,
@@ -1814,12 +1361,10 @@ function saveProduct() {
     if (id) {
         const p = DB.products.find(x => x.id == id);
         Object.assign(p, data);
-        addAudit('product_update', `${article}: ${name}`);
         showToast('Товар обновлён', article, 'success');
     } else {
         data.id = Date.now();
         DB.products.push(data);
-        addAudit('product_create', `${article}: ${name}`);
         showToast('Товар добавлен', article, 'success');
     }
     saveDB();
@@ -1831,9 +1376,7 @@ function deleteProduct() {
     const id = parseInt(document.getElementById('productId').value);
     if (!id) return;
     confirmAction('Удалить товар из прайс-листа?', () => {
-        const p = DB.products.find(x => x.id === id);
         DB.products = DB.products.filter(x => x.id !== id);
-        addAudit('product_delete', `${p.article}: ${p.name}`);
         saveDB();
         closeModal('productModal');
         renderAdminProducts();
@@ -1844,7 +1387,6 @@ function deleteProduct() {
 function deleteAllProducts() {
     confirmAction('Удалить ВЕСЬ прайс-лист? Это действие нельзя отменить!', () => {
         DB.products = [];
-        addAudit('products_delete_all', 'Удалён весь прайс-лист');
         saveDB();
         closeModal('importExcelModal');
         renderAdminProducts();
@@ -1853,7 +1395,7 @@ function deleteAllProducts() {
 }
 
 // ============================================
-// ИМПОРТ EXCEL (упрощённый CSV)
+// ИМПОРТ CSV
 // ============================================
 document.getElementById('excelFile')?.addEventListener('change', (e) => {
     const file = e.target.files[0];
@@ -1861,19 +1403,59 @@ document.getElementById('excelFile')?.addEventListener('change', (e) => {
     const reader = new FileReader();
     reader.onload = (ev) => {
         const text = ev.target.result;
+        const lines = text.split('\n').filter(l => l.trim());
+        excelImportData = lines.map(line => {
+            const cols = line.split(/[;,]/).map(c => c.trim().replace(/^"|"$/g, ''));
+            return cols;
+        });
         const preview = document.getElementById('excelPreview');
-        const lines = text.split('\n').slice(0, 6);
-        preview.innerHTML = `<div class="card-title">Предпросмотр:</div>
+        preview.innerHTML = `<div class="card-title">Предпросмотр (${excelImportData.length} строк):</div>
             <div style="overflow-x: auto;"><table style="font-size: 12px;">
-            ${lines.map((l, i) => `<tr>${l.split(/[;,]/).map(c => `<${i===0?'th':'td'} style="padding: 4px 8px; border: 1px solid #e2e8f0;">${c}</${i===0?'th':'td'}>`).join('')}</tr>`).join('')}
-            </table></div>`;
+            ${excelImportData.slice(0, 6).map((row, i) => `<tr>${row.map(c => `<${i===0?'th':'td'} style="padding: 4px 8px; border: 1px solid #e2e8f0;">${c}</${i===0?'th':'td'}>`).join('')}</tr>`).join('')}
+            </table></div>
+            <div class="info-box mt-4">💡 Ожидается формат: Артикул, Название, Цена EUR, Остаток</div>`;
     };
     reader.readAsText(file);
 });
 
 function applyExcelImport() {
-    showToast('Импорт Excel', 'В демо-версии используйте ручное добавление. Полная поддержка xlsx — на этапе бэкенда.', 'info');
+    if (!excelImportData || excelImportData.length < 2) {
+        showToast('Ошибка', 'Файл пуст или не загружен', 'error');
+        return;
+    }
+    const mode = document.getElementById('importMode').value;
+    let imported = 0;
+    
+    if (mode === 'replace') DB.products = [];
+    
+    // Пропускаем заголовок если первая строка содержит текст
+    const startIdx = isNaN(parseFloat(excelImportData[0][2])) ? 1 : 0;
+    
+    for (let i = startIdx; i < excelImportData.length; i++) {
+        const row = excelImportData[i];
+        if (row.length < 3) continue;
+        const article = row[0];
+        const name = row[1];
+        const price = parseFloat(row[2]);
+        const stock = parseInt(row[3]) || 0;
+        if (!article || !name || !price) continue;
+        
+        const existing = DB.products.find(p => p.article === article);
+        if (existing) {
+            existing.name = name;
+            existing.price = price;
+            existing.stock = stock;
+        } else {
+            DB.products.push({ id: Date.now() + i, article, name, price, stock, unit: 'шт', weight: 0, category: '' });
+        }
+        imported++;
+    }
+    
+    saveDB();
     closeModal('importExcelModal');
+    renderAdminProducts();
+    showToast('Импорт завершён', `Добавлено/обновлено: ${imported} товаров`, 'success');
+    excelImportData = null;
 }
 
 // ============================================
@@ -1893,18 +1475,14 @@ function renderClients() {
     
     tbody.innerHTML = list.map(c => {
         const balClass = (c.balance || 0) > 0 ? 'red' : (c.balance || 0) < 0 ? 'green' : '';
-        return `
-            <tr>
-                <td data-label="Клиент"><strong>${c.name}</strong><br><small class="text-muted">${c.unp || ''}</small></td>
-                <td data-label="Код"><code style="background:#edf2f7;padding:2px 6px;border-radius:4px;">${c.code}</code></td>
-                <td data-label="Скидка">${c.discount > 0 ? `<span class="chip green">${c.discount}%</span>` : '—'}</td>
-                <td data-label="Отсрочка">${c.deferred > 0 ? `<span class="chip blue">${c.deferred} дн.</span>` : '—'}</td>
-                <td data-label="Сальдо"><span class="chip ${balClass}">${(c.balance || 0).toFixed(2)} ${c.currency || 'BYN'}</span></td>
-                <td data-label="Действия">
-                    <button class="btn btn-sm btn-secondary" onclick="openClientModal(${c.id})">✏️</button>
-                </td>
-            </tr>
-        `;
+        return `<tr>
+            <td><strong>${c.name}</strong><br><small class="text-muted">${c.unp || ''}</small></td>
+            <td><code style="background:#edf2f7;padding:2px 6px;border-radius:4px;">${c.code}</code></td>
+            <td>${c.discount > 0 ? `<span class="chip green">${c.discount}%</span>` : '—'}</td>
+            <td>${c.deferred > 0 ? `<span class="chip blue">${c.deferred} дн.</span>` : '—'}</td>
+            <td><span class="chip ${balClass}">${(c.balance || 0).toFixed(2)} ${c.currency || 'BYN'}</span></td>
+            <td><button class="btn btn-sm btn-secondary" onclick="openClientModal(${c.id})">✏️ Редактировать</button></td>
+        </tr>`;
     }).join('');
 }
 
@@ -1928,9 +1506,6 @@ function openClientModal(id) {
     document.getElementById('clientDeferred').value = 0;
     document.getElementById('clientLimit').value = 0;
     document.getElementById('clientCurrencyInput').value = 'BYN';
-    document.getElementById('clientContractNum').value = '';
-    document.getElementById('clientContractDate').value = '';
-    document.getElementById('clientContractFileInfo').textContent = '';
     document.getElementById('clientModalTitle').textContent = 'Добавить клиента';
     document.getElementById('deleteClientBtn').style.display = 'none';
     
@@ -1949,11 +1524,6 @@ function openClientModal(id) {
             document.getElementById('clientDeferred').value = c.deferred || 0;
             document.getElementById('clientLimit').value = c.limit || 0;
             document.getElementById('clientCurrencyInput').value = c.currency || 'BYN';
-            document.getElementById('clientContractNum').value = c.contractNum || '';
-            document.getElementById('clientContractDate').value = c.contractDate || '';
-            if (c.contractFile) {
-                document.getElementById('clientContractFileInfo').textContent = '📎 ' + c.contractFile.name;
-            }
             document.getElementById('clientModalTitle').textContent = 'Редактировать клиента';
             document.getElementById('deleteClientBtn').style.display = 'inline-flex';
         }
@@ -1966,17 +1536,8 @@ function saveClient() {
     const name = document.getElementById('clientNameInput').value.trim();
     const code = document.getElementById('clientCodeInput').value.trim().toUpperCase();
     
-    if (!name || !code) {
-        showToast('Ошибка', 'Заполните название и код доступа', 'error');
-        return;
-    }
-    
-    // Проверка уникальности кода
-    const existing = DB.clients.find(c => c.code === code && c.id != id);
-    if (existing) {
-        showToast('Ошибка', 'Такой код уже используется', 'error');
-        return;
-    }
+    if (!name || !code) { showToast('Ошибка', 'Заполните название и код', 'error'); return; }
+    if (DB.clients.find(c => c.code === code && c.id != id)) { showToast('Ошибка', 'Код уже используется', 'error'); return; }
     
     const data = {
         name, code,
@@ -1988,31 +1549,19 @@ function saveClient() {
         discount: parseFloat(document.getElementById('clientDiscount').value) || 0,
         deferred: parseInt(document.getElementById('clientDeferred').value) || 0,
         limit: parseFloat(document.getElementById('clientLimit').value) || 0,
-        currency: document.getElementById('clientCurrencyInput').value,
-        contractNum: document.getElementById('clientContractNum').value.trim(),
-        contractDate: document.getElementById('clientContractDate').value
+        currency: document.getElementById('clientCurrencyInput').value
     };
-    
-    // Обработка файла договора
-    const fileInput = document.getElementById('clientContractFile');
-    if (fileInput.files[0]) {
-        const file = fileInput.files[0];
-        // В демо сохраняем только имя (в реальности — на сервер)
-        data.contractFile = { name: file.name, size: file.size, uploaded: new Date().toISOString() };
-    }
     
     if (id) {
         const c = DB.clients.find(x => x.id == id);
         const oldBalance = c.balance || 0;
         Object.assign(c, data);
         c.balance = oldBalance;
-        addAudit('client_update', `${name} (${code})`);
         showToast('Клиент обновлён', name, 'success');
     } else {
         data.id = Date.now();
         data.balance = 0;
         DB.clients.push(data);
-        addAudit('client_create', `${name} (${code})`);
         showToast('Клиент добавлен', name, 'success');
     }
     saveDB();
@@ -2023,10 +1572,8 @@ function saveClient() {
 function deleteClient() {
     const id = parseInt(document.getElementById('clientId').value);
     if (!id) return;
-    confirmAction('Удалить клиента? Его заказы останутся в системе.', () => {
-        const c = DB.clients.find(x => x.id === id);
+    confirmAction('Удалить клиента?', () => {
         DB.clients = DB.clients.filter(x => x.id !== id);
-        addAudit('client_delete', `${c.name}`);
         saveDB();
         closeModal('clientModal');
         renderClients();
@@ -2035,17 +1582,18 @@ function deleteClient() {
 }
 
 // ============================================
-// ЗАКАЗЫ
+// ЗАКАЗЫ — КЛЮЧЕВАЯ ЛОГИКА СТАТУСОВ
 // ============================================
 function renderOrders() {
     const tbody = document.getElementById('ordersTable');
     let list = [...DB.orders].sort((a, b) => new Date(b.date) - new Date(a.date));
     
-    if (currentOrderFilter === 'active') list = list.filter(o => ['new','reserved'].includes(o.status));
+    if (currentOrderFilter === 'active') list = list.filter(o => ['new','reserved','paid','shipped'].includes(o.status));
     else if (currentOrderFilter === 'reserved') list = list.filter(o => o.status === 'reserved');
+    else if (currentOrderFilter === 'paid') list = list.filter(o => o.status === 'paid');
     else if (currentOrderFilter === 'shipped') list = list.filter(o => o.status === 'shipped');
     else if (currentOrderFilter === 'done') list = list.filter(o => o.status === 'done');
-    else if (currentOrderFilter === 'expired') list = list.filter(o => o.status === 'expired');
+    else if (currentOrderFilter === 'cancelled') list = list.filter(o => o.status === 'cancelled');
     
     if (!list.length) {
         tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted" style="padding: 30px;">Заказов нет</td></tr>';
@@ -2064,20 +1612,29 @@ function renderOrders() {
         };
         const [cls, label] = statusMap[o.status] || ['status-new', o.status];
         const client = DB.clients.find(c => c.id === o.clientId);
-        return `
-            <tr>
-                <td data-label="№ Счета"><strong>${o.number}</strong></td>
-                <td data-label="Дата">${new Date(o.date).toLocaleDateString('ru-RU')}</td>
-                <td data-label="Покупатель">${client ? client.name : '—'}</td>
-                <td data-label="Позиций">${o.items.length}</td>
-                <td data-label="Сумма" class="text-right"><strong>${o.total.toFixed(2)} ${o.currency}</strong></td>
-                <td data-label="Статус"><span class="status ${cls}">${label}</span></td>
-                <td data-label="Действия">
-                    <button class="btn btn-sm btn-secondary" onclick="viewOrder(${o.id})">👁️</button>
-                    ${o.status === 'reserved' ? `<button class="btn btn-sm btn-success" onclick="releaseReserve(${o.id})">✓</button>` : ''}
-                </td>
-            </tr>
-        `;
+        
+        // Кнопки действий в зависимости от статуса
+        let actions = `<button class="btn btn-sm btn-secondary" onclick="viewOrder(${o.id})">👁️</button> `;
+        if (o.status === 'reserved') {
+            actions += `<button class="btn btn-sm btn-success" onclick="markOrderPaid(${o.id})" title="Отметить оплаченным">💰 Оплачен</button> `;
+            actions += `<button class="btn btn-sm btn-warning" onclick="markOrderShipped(${o.id})" title="Отгрузить товар">🚚 Отгрузить</button> `;
+        } else if (o.status === 'paid') {
+            actions += `<button class="btn btn-sm btn-warning" onclick="markOrderShipped(${o.id})" title="Отгрузить товар">🚚 Отгрузить</button> `;
+        } else if (o.status === 'shipped') {
+            actions += `<button class="btn btn-sm btn-success" onclick="markOrderDone(${o.id})" title="Закрыть заказ">✓ Закрыть</button> `;
+        } else if (o.status === 'new') {
+            actions += `<button class="btn btn-sm btn-warning" onclick="markOrderShipped(${o.id})" title="Сразу отгрузить">🚚 Отгрузить</button> `;
+        }
+        
+        return `<tr>
+            <td><strong>${o.number}</strong></td>
+            <td>${new Date(o.date).toLocaleDateString('ru-RU')}</td>
+            <td>${client ? client.name : '—'}</td>
+            <td>${o.items.length}</td>
+            <td class="text-right"><strong>${o.total.toFixed(2)} ${o.currency}</strong></td>
+            <td><span class="status ${cls}">${label}</span></td>
+            <td>${actions}</td>
+        </tr>`;
     }).join('');
 }
 
@@ -2088,11 +1645,120 @@ function filterOrders(filter, el) {
     renderOrders();
 }
 
+// === КЛЮЧЕВЫЕ ФУНКЦИИ СМЕНЫ СТАТУСОВ ===
+
+function markOrderPaid(id) {
+    const o = DB.orders.find(x => x.id === id);
+    if (!o) return;
+    confirmAction(`Отметить счёт ${o.number} как ОПЛАЧЕННЫЙ?`, () => {
+        o.status = 'paid';
+        o.paidAt = new Date().toISOString();
+        saveDB();
+        renderOrders();
+        showToast('Статус изменён', `${o.number} → Оплачен`, 'success');
+    });
+}
+
+function markOrderShipped(id) {
+    const o = DB.orders.find(x => x.id === id);
+    if (!o) return;
+    confirmAction(`ОТГРУЗИТЬ товар по счёту ${o.number}?\n\nТовар будет списан со склада (резерв превратится в реальную отгрузку).`, () => {
+        o.status = 'shipped';
+        o.shippedAt = new Date().toISOString();
+        // Резерв уже снят при создании — просто фиксируем отгрузку
+        saveDB();
+        renderOrders();
+        renderAdminProducts();
+        showToast('Товар отгружен', `${o.number} — статус "Отгружен"`, 'success');
+    });
+}
+
+function markOrderDone(id) {
+    const o = DB.orders.find(x => x.id === id);
+    if (!o) return;
+    confirmAction(`Закрыть счёт ${o.number}? Заказ будет завершён.`, () => {
+        o.status = 'done';
+        o.closedAt = new Date().toISOString();
+        saveDB();
+        renderOrders();
+        showToast('Заказ закрыт', o.number, 'success');
+    });
+}
+
+function cancelOrder(id) {
+    const o = DB.orders.find(x => x.id === id);
+    if (!o) return;
+    confirmAction(`ОТМЕНИТЬ счёт ${o.number}?\n\nТовар будет возвращён на склад, резерв снят.`, () => {
+        // Возвращаем товар на склад
+        o.items.forEach(i => {
+            const p = DB.products.find(x => x.id === i.productId);
+            if (p) p.stock += i.qty;
+        });
+        // Если была отсрочка — уменьшаем баланс клиента
+        if (o.payment === 'deferred' && ['reserved','new'].includes(o.status)) {
+            const c = DB.clients.find(x => x.id === o.clientId);
+            if (c) c.balance = (c.balance || 0) - o.total;
+        }
+        o.status = 'cancelled';
+        o.cancelledAt = new Date().toISOString();
+        saveDB();
+        renderOrders();
+        renderAdminProducts();
+        renderClients();
+        showToast('Заказ отменён', `${o.number} — товар возвращён на склад`, 'warning');
+    });
+}
+
+function releaseReserve(id) {
+    const o = DB.orders.find(x => x.id === id);
+    if (!o) return;
+    confirmAction('Освободить резерв и вернуть товары на склад?', () => {
+        o.items.forEach(i => {
+            const p = DB.products.find(x => x.id === i.productId);
+            if (p) p.stock += i.qty;
+        });
+        if (o.payment === 'deferred') {
+            const c = DB.clients.find(x => x.id === o.clientId);
+            if (c) c.balance = (c.balance || 0) - o.total;
+        }
+        o.status = 'cancelled';
+        saveDB();
+        renderOrders();
+        renderAdminProducts();
+        showToast('Резерв освобождён', '', 'success');
+    });
+}
+
+function releaseExpiredReserves() {
+    const now = new Date();
+    const expired = DB.orders.filter(o => o.status === 'reserved' && o.reserveUntil && new Date(o.reserveUntil) < now);
+    if (!expired.length) { showToast('Нет просрочек', 'Все резервы актуальны', 'info'); return; }
+    confirmAction(`Освободить ${expired.length} просроченных резервов?`, () => {
+        expired.forEach(o => {
+            o.items.forEach(i => {
+                const p = DB.products.find(x => x.id === i.productId);
+                if (p) p.stock += i.qty;
+            });
+            if (o.payment === 'deferred') {
+                const c = DB.clients.find(x => x.id === o.clientId);
+                if (c) c.balance = (c.balance || 0) - o.total;
+            }
+            o.status = 'expired';
+        });
+        saveDB();
+        renderOrders();
+        renderAdminProducts();
+        showToast('Резервы освобождены', `${expired.length} шт.`, 'success');
+    });
+}
+
+// ============================================
+// НОВЫЙ СЧЁТ
+// ============================================
 function openNewOrderModal() {
     currentOrderItems = [];
-    const clientSelect = document.getElementById('orderClient');
-    clientSelect.innerHTML = DB.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
-    document.getElementById('orderDate')?.remove();
+    if (!DB.clients.length) { showToast('Ошибка', 'Сначала добавьте клиента', 'error'); return; }
+    document.getElementById('orderClient').innerHTML = DB.clients.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
     document.getElementById('orderPayment').value = 'prepay';
     document.getElementById('orderDelivery').value = 'pickup';
     document.getElementById('orderNote').value = '';
@@ -2105,9 +1771,7 @@ function openNewOrderModal() {
 function updateOrderCurrency() {
     const clientId = parseInt(document.getElementById('orderClient').value);
     const client = DB.clients.find(c => c.id === clientId);
-    if (client) {
-        document.getElementById('orderCurrency').value = client.currency || 'BYN';
-    }
+    if (client) document.getElementById('orderCurrency').value = client.currency || 'BYN';
     renderOrderProducts();
 }
 
@@ -2129,15 +1793,13 @@ function renderOrderProducts(filter = '') {
         const price = convertPrice(priceEur, 'EUR', currency);
         const item = currentOrderItems.find(i => i.productId === p.id);
         const qty = item ? item.qty : 0;
-        return `
-            <tr>
-                <td data-label="Артикул">${p.article}</td>
-                <td data-label="Наименование">${p.name}</td>
-                <td data-label="Свободно"><span class="chip ${p.stock === 0 ? 'red' : 'green'}">${p.stock}</span></td>
-                <td data-label="Цена" class="text-right">${price.toFixed(2)} ${currency}</td>
-                <td data-label="Кол-во"><input type="number" min="0" value="${qty}" style="width: 70px; padding: 4px;" onchange="updateOrderItem(${p.id}, this.value, ${priceEur}, '${currency}')"></td>
-            </tr>
-        `;
+        return `<tr>
+            <td>${p.article}</td>
+            <td>${p.name}</td>
+            <td><span class="chip ${p.stock === 0 ? 'red' : 'green'}">${p.stock}</span></td>
+            <td class="text-right">${price.toFixed(2)} ${currency}</td>
+            <td><input type="number" min="0" max="${p.stock}" value="${qty}" style="width: 70px; padding: 4px;" onchange="updateOrderItem(${p.id}, this.value, ${priceEur}, '${currency}')"></td>
+        </tr>`;
     }).join('');
 }
 
@@ -2149,9 +1811,7 @@ function updateOrderItem(productId, qty, priceEur, currency) {
     if (qty > 0) {
         if (idx >= 0) currentOrderItems[idx].qty = qty;
         else currentOrderItems.push({ productId, qty, priceEur, currency });
-    } else if (idx >= 0) {
-        currentOrderItems.splice(idx, 1);
-    }
+    } else if (idx >= 0) currentOrderItems.splice(idx, 1);
     updateOrderTotals();
 }
 
@@ -2163,7 +1823,6 @@ function updateOrderTotals() {
     const subtotal = convertPrice(subtotalEur, 'EUR', currency);
     const vat = subtotal * 0.2;
     const grand = subtotal + vat;
-    
     document.getElementById('orderItemsCount').textContent = count;
     document.getElementById('orderUnitsCount').textContent = units;
     document.getElementById('orderSubtotal').textContent = subtotal.toFixed(2) + ' ' + currency;
@@ -2183,15 +1842,13 @@ function createOrder() {
     const vat = subtotal * 0.2;
     const total = subtotal + vat;
     
-    // Проверка лимита
     if (document.getElementById('orderPayment').value === 'deferred' && client.limit > 0) {
         if ((client.balance || 0) + total > client.limit) {
-            showToast('Превышен лимит', `Лимит: ${client.limit} ${currency}, долг: ${(client.balance||0).toFixed(2)}`, 'error');
+            showToast('Превышен лимит', `Лимит: ${client.limit} ${currency}`, 'error');
             return;
         }
     }
     
-    // Проверка остатков
     for (const item of currentOrderItems) {
         const p = DB.products.find(x => x.id === item.productId);
         if (p.stock < item.qty) {
@@ -2209,8 +1866,7 @@ function createOrder() {
             const p = DB.products.find(x => x.id === i.productId);
             return { productId: i.productId, article: p.article, name: p.name, qty: i.qty, price: i.priceEur, currency: 'EUR' };
         }),
-        currency,
-        subtotal, vat, total,
+        currency, subtotal, vat, total,
         payment: document.getElementById('orderPayment').value,
         delivery: document.getElementById('orderDelivery').value,
         note: document.getElementById('orderNote').value,
@@ -2218,40 +1874,51 @@ function createOrder() {
         reserveUntil: new Date(Date.now() + DB.settings.reserveHours * 3600000).toISOString()
     };
     
-    // Уменьшаем остатки
     currentOrderItems.forEach(i => {
         const p = DB.products.find(x => x.id === i.productId);
         p.stock -= i.qty;
     });
     
-    // Если отсрочка — увеличиваем баланс клиента
     if (order.payment === 'deferred') {
         client.balance = (client.balance || 0) + total;
     }
     
     DB.orders.push(order);
-    addAudit('order_create', `${order.number} на ${total.toFixed(2)} ${currency} (${client.name})`);
     saveDB();
     closeModal('newOrderModal');
     renderOrders();
+    renderAdminProducts();
+    renderClients();
     showToast('Счёт создан', order.number, 'success');
 }
 
+// ============================================
+// ПРОСМОТР ЗАКАЗА С ДЕЙСТВИЯМИ
+// ============================================
 function viewOrder(id) {
     currentOrderId = id;
     const o = DB.orders.find(x => x.id === id);
     const client = DB.clients.find(c => c.id === o.clientId);
     document.getElementById('orderDetailsTitle').textContent = `Счёт ${o.number}`;
     
-    const itemsHtml = o.items.map(i => `
-        <tr>
-            <td>${i.article}</td>
-            <td>${i.name}</td>
-            <td class="text-right">${i.qty}</td>
-            <td class="text-right">${i.price.toFixed(2)} EUR</td>
-            <td class="text-right"><strong>${(i.price * i.qty).toFixed(2)} EUR</strong></td>
-        </tr>
-    `).join('');
+    const statusMap = {
+        new: ['status-new', 'Новый'],
+        reserved: ['status-reserved', 'Резерв'],
+        paid: ['status-paid', 'Оплачен'],
+        shipped: ['status-shipped', 'Отгружен'],
+        done: ['status-done', 'Закрыт'],
+        expired: ['status-expired', 'Просрочен'],
+        cancelled: ['status-cancelled', 'Отменён']
+    };
+    const [cls, label] = statusMap[o.status] || ['status-new', o.status];
+    
+    const itemsHtml = o.items.map(i => `<tr>
+        <td>${i.article}</td>
+        <td>${i.name}</td>
+        <td class="text-right">${i.qty}</td>
+        <td class="text-right">${i.price.toFixed(2)} EUR</td>
+        <td class="text-right"><strong>${(i.price * i.qty).toFixed(2)} EUR</strong></td>
+    </tr>`).join('');
     
     document.getElementById('orderDetailsBody').innerHTML = `
         <div class="grid-2 mb-4">
@@ -2263,9 +1930,11 @@ function viewOrder(id) {
             </div>
             <div>
                 <div class="text-muted" style="font-size: 12px;">Статус</div>
-                <div><span class="status status-${o.status}">${o.status}</span></div>
+                <div><span class="status ${cls}">${label}</span></div>
                 <div class="text-muted" style="font-size: 12px; margin-top: 8px;">Оплата</div>
                 <div>${o.payment === 'deferred' ? 'Отсрочка' : 'Предоплата'}</div>
+                ${o.paidAt ? `<div class="text-muted" style="font-size: 12px; margin-top: 8px;">Оплачен</div><div>${new Date(o.paidAt).toLocaleString('ru-RU')}</div>` : ''}
+                ${o.shippedAt ? `<div class="text-muted" style="font-size: 12px; margin-top: 8px;">Отгружен</div><div>${new Date(o.shippedAt).toLocaleString('ru-RU')}</div>` : ''}
             </div>
         </div>
         <table style="width: 100%; border-collapse: collapse;">
@@ -2273,7 +1942,7 @@ function viewOrder(id) {
             <tbody>${itemsHtml}</tbody>
         </table>
         <div class="card mt-4" style="background: #f7fafc;">
-            <div style="display: flex; justify-content: flex-end; gap: 24px;">
+            <div style="display: flex; justify-content: flex-end; gap: 24px; flex-wrap: wrap;">
                 <div><span class="text-muted">Без НДС:</span> <strong>${o.subtotal.toFixed(2)} ${o.currency}</strong></div>
                 <div><span class="text-muted">НДС:</span> <strong>${o.vat.toFixed(2)} ${o.currency}</strong></div>
                 <div><span class="text-muted">ИТОГО:</span> <strong style="font-size: 18px; color: #4c51bf;">${o.total.toFixed(2)} ${o.currency}</strong></div>
@@ -2282,56 +1951,66 @@ function viewOrder(id) {
         ${o.note ? `<div class="mt-4"><strong>Примечание:</strong> ${o.note}</div>` : ''}
         ${o.reserveUntil ? `<div class="mt-2 text-muted" style="font-size: 12px;">Резерв до: ${new Date(o.reserveUntil).toLocaleString('ru-RU')}</div>` : ''}
     `;
+    
+    // Динамические кнопки в футере
+    let footerHtml = `
+        <button class="btn btn-secondary" onclick="exportOrderExcel(${o.id})">📊 Спецификация Excel</button>
+        <button class="btn btn-secondary" onclick="exportOrderXML(${o.id})">📄 Экспорт XML (ЭДО)</button>
+    `;
+    
+    if (o.status === 'reserved') {
+        footerHtml += `<button class="btn btn-success" onclick="markOrderPaid(${o.id}); closeModal('orderDetailsModal');">💰 Отметить оплаченным</button>`;
+        footerHtml += `<button class="btn btn-warning" onclick="markOrderShipped(${o.id}); closeModal('orderDetailsModal');">🚚 Отгрузить</button>`;
+        footerHtml += `<button class="btn btn-danger" onclick="cancelOrder(${o.id}); closeModal('orderDetailsModal');">🗑️ Отменить</button>`;
+    } else if (o.status === 'paid') {
+        footerHtml += `<button class="btn btn-warning" onclick="markOrderShipped(${o.id}); closeModal('orderDetailsModal');">🚚 Отгрузить</button>`;
+        footerHtml += `<button class="btn btn-danger" onclick="cancelOrder(${o.id}); closeModal('orderDetailsModal');">🗑️ Отменить</button>`;
+    } else if (o.status === 'shipped') {
+        footerHtml += `<button class="btn btn-success" onclick="markOrderDone(${o.id}); closeModal('orderDetailsModal');">✓ Закрыть заказ</button>`;
+    } else if (o.status === 'new') {
+        footerHtml += `<button class="btn btn-warning" onclick="markOrderShipped(${o.id}); closeModal('orderDetailsModal');">🚚 Отгрузить</button>`;
+        footerHtml += `<button class="btn btn-danger" onclick="cancelOrder(${o.id}); closeModal('orderDetailsModal');">🗑️ Отменить</button>`;
+    }
+    
+    footerHtml += `<button class="btn btn-secondary" onclick="closeModal('orderDetailsModal')">Закрыть</button>`;
+    
+    document.getElementById('orderDetailsFooter').innerHTML = footerHtml;
     openModal('orderDetailsModal');
 }
 
-function releaseReserve(id) {
-    confirmAction('Освободить резерв и вернуть товары на склад?', () => {
-        const o = DB.orders.find(x => x.id === id);
-        o.items.forEach(i => {
-            const p = DB.products.find(x => x.id === i.productId);
-            if (p) p.stock += i.qty;
-        });
-        // Если была отсрочка — уменьшаем баланс
-        if (o.payment === 'deferred') {
-            const c = DB.clients.find(x => x.id === o.clientId);
-            if (c) c.balance = (c.balance || 0) - o.total;
-        }
-        o.status = 'cancelled';
-        addAudit('reserve_release', `Освобождён резерв: ${o.number}`);
-        saveDB();
-        closeModal('orderDetailsModal');
-        renderOrders();
-        showToast('Резерв освобождён', '', 'success');
+// ============================================
+// ЭКСПОРТ ЗАКАЗА В EXCEL (через CSV)
+// ============================================
+function exportOrderExcel(id) {
+    const o = DB.orders.find(x => x.id === id);
+    const client = DB.clients.find(c => c.id === o.clientId);
+    
+    let csv = `Счёт ${o.number} от ${new Date(o.date).toLocaleDateString('ru-RU')}\n`;
+    csv += `Покупатель:;${client ? client.name : ''}\n`;
+    csv += `УНП:;${client ? client.unp || '' : ''}\n`;
+    csv += `Адрес:;${client ? client.legalAddr || '' : ''}\n\n`;
+    csv += `Артикул;Наименование;Кол-во;Цена EUR;Сумма EUR\n`;
+    
+    o.items.forEach(i => {
+        csv += `${i.article};${i.name};${i.qty};${i.price.toFixed(2)};${(i.price * i.qty).toFixed(2)}\n`;
     });
+    
+    csv += `\n;;;Без НДС:;${o.subtotal.toFixed(2)} ${o.currency}\n`;
+    csv += `;;;НДС 20%:;${o.vat.toFixed(2)} ${o.currency}\n`;
+    csv += `;;;ИТОГО:;${o.total.toFixed(2)} ${o.currency}\n`;
+    
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${o.number}_спецификация.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Excel экспортирован', 'Откройте файл в Excel', 'success');
 }
 
-function releaseExpiredReserves() {
-    const now = new Date();
-    const expired = DB.orders.filter(o => o.status === 'reserved' && o.reserveUntil && new Date(o.reserveUntil) < now);
-    if (!expired.length) { showToast('Нет просрочек', 'Все резервы актуальны', 'info'); return; }
-    confirmAction(`Освободить ${expired.length} просроченных резервов?`, () => {
-        expired.forEach(o => {
-            o.items.forEach(i => {
-                const p = DB.products.find(x => x.id === i.productId);
-                if (p) p.stock += i.qty;
-            });
-            if (o.payment === 'deferred') {
-                const c = DB.clients.find(x => x.id === o.clientId);
-                if (c) c.balance = (c.balance || 0) - o.total;
-            }
-            o.status = 'expired';
-        });
-        addAudit('reserves_release_expired', `Освобождено ${expired.length} просроченных резервов`);
-        saveDB();
-        renderOrders();
-        showToast('Резервы освобождены', `${expired.length} шт.`, 'success');
-    });
-}
-
-// Экспорт заказа в XML (ЭДО)
-function exportOrderXML() {
-    const o = DB.orders.find(x => x.id === currentOrderId);
+function exportOrderXML(id) {
+    const o = DB.orders.find(x => x.id === id);
     const client = DB.clients.find(c => c.id === o.clientId);
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <UniversalTransferDocument id="${o.number}">
@@ -2342,15 +2021,7 @@ function exportOrderXML() {
   <Buyer>${client?.name || ''}</Buyer>
   <BuyerINN>${client?.unp || ''}</BuyerINN>
   <Table>
-    ${o.items.map((i, idx) => `
-    <Item unit="${idx+1}">
-      <Article>${i.article}</Article>
-      <Name>${i.name}</Name>
-      <Quantity>${i.qty}</Quantity>
-      <Price>${i.price.toFixed(2)}</Price>
-      <Sum>${(i.price * i.qty).toFixed(2)}</Sum>
-      <VatRate>20%</VatRate>
-    </Item>`).join('')}
+    ${o.items.map((i, idx) => `<Item unit="${idx+1}"><Article>${i.article}</Article><Name>${i.name}</Name><Quantity>${i.qty}</Quantity><Price>${i.price.toFixed(2)}</Price><Sum>${(i.price * i.qty).toFixed(2)}</Sum></Item>`).join('\n    ')}
   </Table>
   <TotalWithVat>${o.total.toFixed(2)}</TotalWithVat>
   <Currency>${o.currency}</Currency>
@@ -2359,13 +2030,11 @@ function exportOrderXML() {
     const blob = new Blob([xml], { type: 'application/xml' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `${o.number}.xml`; a.click();
+    a.href = url;
+    a.download = `${o.number}.xml`;
+    a.click();
     URL.revokeObjectURL(url);
-    showToast('XML экспортирован', 'Заготовку можно загрузить в Диадок/СБИС', 'success');
-}
-
-function exportOrderExcel() {
-    showToast('Экспорт Excel', 'В демо-версии используйте XML. Полная поддержка xlsx — на этапе бэкенда.', 'info');
+    showToast('XML экспортирован', 'Для загрузки в Диадок/СБИС', 'success');
 }
 
 // ============================================
@@ -2377,18 +2046,14 @@ function renderSuppliers() {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted" style="padding: 30px;">Поставщиков нет</td></tr>';
         return;
     }
-    tbody.innerHTML = DB.suppliers.map(s => `
-        <tr>
-            <td data-label="Название"><strong>${s.name}</strong><br><small class="text-muted">${s.unp || ''}</small></td>
-            <td data-label="Контакт">${s.contact || '—'}<br><small class="text-muted">${s.phone || ''}</small></td>
-            <td data-label="Валюта"><span class="chip">${s.currency}</span></td>
-            <td data-label="Отсрочка">${s.deferred > 0 ? s.deferred + ' дн.' : '—'}</td>
-            <td data-label="Сальдо"><span class="chip ${(s.balance||0) > 0 ? 'red' : 'green'}">${(s.balance||0).toFixed(2)} ${s.currency}</span></td>
-            <td data-label="Действия">
-                <button class="btn btn-sm btn-secondary" onclick="openSupplierModal(${s.id})">✏️</button>
-            </td>
-        </tr>
-    `).join('');
+    tbody.innerHTML = DB.suppliers.map(s => `<tr>
+        <td><strong>${s.name}</strong><br><small class="text-muted">${s.unp || ''}</small></td>
+        <td>${s.contact || '—'}<br><small class="text-muted">${s.phone || ''}</small></td>
+        <td><span class="chip">${s.currency}</span></td>
+        <td>${s.deferred > 0 ? s.deferred + ' дн.' : '—'}</td>
+        <td><span class="chip ${(s.balance||0) > 0 ? 'red' : 'green'}">${(s.balance||0).toFixed(2)} ${s.currency}</span></td>
+        <td><button class="btn btn-sm btn-secondary" onclick="openSupplierModal(${s.id})">✏️ Редактировать</button></td>
+    </tr>`).join('');
 }
 
 function openSupplierModal(id) {
@@ -2445,13 +2110,11 @@ function saveSupplier() {
     if (id) {
         const s = DB.suppliers.find(x => x.id == id);
         Object.assign(s, data);
-        addAudit('supplier_update', name);
         showToast('Поставщик обновлён', name, 'success');
     } else {
         data.id = Date.now();
         data.balance = 0;
         DB.suppliers.push(data);
-        addAudit('supplier_create', name);
         showToast('Поставщик добавлен', name, 'success');
     }
     saveDB();
@@ -2463,9 +2126,7 @@ function deleteSupplier() {
     const id = parseInt(document.getElementById('supplierId').value);
     if (!id) return;
     confirmAction('Удалить поставщика?', () => {
-        const s = DB.suppliers.find(x => x.id === id);
         DB.suppliers = DB.suppliers.filter(x => x.id !== id);
-        addAudit('supplier_delete', s.name);
         saveDB();
         closeModal('supplierModal');
         renderSuppliers();
@@ -2487,19 +2148,15 @@ function renderSupply() {
         const supplier = DB.suppliers.find(x => x.id === s.supplierId);
         const statusLabel = s.status === 'received' ? 'Получено' : 'В пути';
         const statusClass = s.status === 'received' ? 'status-done' : 'status-reserved';
-        return `
-            <tr>
-                <td data-label="№ Документа"><strong>${s.docNum || 'б/н'}</strong></td>
-                <td data-label="Дата">${new Date(s.date).toLocaleDateString('ru-RU')}</td>
-                <td data-label="Поставщик">${supplier ? supplier.name : '—'}</td>
-                <td data-label="Позиций">${s.items.length}</td>
-                <td data-label="Сумма" class="text-right"><strong>${s.total.toFixed(2)} ${s.currency}</strong></td>
-                <td data-label="Статус"><span class="status ${statusClass}">${statusLabel}</span></td>
-                <td data-label="Действия">
-                    ${s.status === 'intransit' ? `<button class="btn btn-sm btn-success" onclick="receiveSupply(${s.id})">✓ Принять</button>` : ''}
-                </td>
-            </tr>
-        `;
+        return `<tr>
+            <td><strong>${s.docNum || 'б/н'}</strong></td>
+            <td>${new Date(s.date).toLocaleDateString('ru-RU')}</td>
+            <td>${supplier ? supplier.name : '—'}</td>
+            <td>${s.items.length}</td>
+            <td class="text-right"><strong>${s.total.toFixed(2)} ${s.currency}</strong></td>
+            <td><span class="status ${statusClass}">${statusLabel}</span></td>
+            <td>${s.status === 'intransit' ? `<button class="btn btn-sm btn-success" onclick="receiveSupply(${s.id})">✓ Принять на склад</button>` : '—'}</td>
+        </tr>`;
     }).join('');
 }
 
@@ -2520,7 +2177,6 @@ function renderSupplyProducts(filter = '') {
     const tbody = document.getElementById('supplyProductsTable');
     const supplierId = parseInt(document.getElementById('supplySupplier').value);
     const supplier = DB.suppliers.find(s => s.id === supplierId);
-    const currency = supplier ? supplier.currency : 'EUR';
     
     let list = DB.products;
     if (filter) {
@@ -2532,15 +2188,13 @@ function renderSupplyProducts(filter = '') {
         const item = currentSupplyItems.find(i => i.productId === p.id);
         const qty = item ? item.qty : 0;
         const price = item ? item.price : p.price;
-        return `
-            <tr>
-                <td data-label="Артикул">${p.article}</td>
-                <td data-label="Наименование">${p.name}</td>
-                <td data-label="Остаток"><span class="chip">${p.stock}</span></td>
-                <td data-label="Цена" class="text-right"><input type="number" step="0.01" value="${price.toFixed(2)}" style="width: 90px; padding: 4px;" onchange="updateSupplyItem(${p.id}, null, this.value)"></td>
-                <td data-label="Кол-во"><input type="number" min="0" value="${qty}" style="width: 70px; padding: 4px;" onchange="updateSupplyItem(${p.id}, this.value, null)"></td>
-            </tr>
-        `;
+        return `<tr>
+            <td>${p.article}</td>
+            <td>${p.name}</td>
+            <td><span class="chip">${p.stock}</span></td>
+            <td class="text-right"><input type="number" step="0.01" value="${price.toFixed(2)}" style="width: 90px; padding: 4px;" onchange="updateSupplyItem(${p.id}, null, this.value)"></td>
+            <td><input type="number" min="0" value="${qty}" style="width: 70px; padding: 4px;" onchange="updateSupplyItem(${p.id}, this.value, null)"></td>
+        </tr>`;
     }).join('');
 }
 
@@ -2554,9 +2208,7 @@ function updateSupplyItem(productId, qty, price) {
     }
     if (qty !== null) item.qty = parseInt(qty) || 0;
     if (price !== null) item.price = parseFloat(price) || 0;
-    if (item.qty === 0) {
-        currentSupplyItems = currentSupplyItems.filter(i => i.productId !== productId);
-    }
+    if (item.qty === 0) currentSupplyItems = currentSupplyItems.filter(i => i.productId !== productId);
     updateSupplyTotals();
 }
 
@@ -2595,7 +2247,6 @@ function createSupply() {
         note: document.getElementById('supplyNote').value.trim()
     };
     
-    // Если приходная накладная — сразу на склад
     if (status === 'received') {
         currentSupplyItems.forEach(i => {
             const p = DB.products.find(x => x.id === i.productId);
@@ -2603,16 +2254,11 @@ function createSupply() {
         });
     }
     
-    // Увеличиваем баланс поставщика (мы должны ему)
-    if (supplier.deferred > 0) {
-        supplier.balance = (supplier.balance || 0) - total;
-    }
-    
     DB.supplies.push(supply);
-    addAudit('supply_create', `${supply.docNum || 'б/н'} от ${supplier.name} на ${total.toFixed(2)} ${supplier.currency}`);
     saveDB();
     closeModal('supplyModal');
     renderSupply();
+    renderAdminProducts();
     showToast('Поставка проведена', supply.docNum || 'б/н', 'success');
 }
 
@@ -2624,9 +2270,9 @@ function receiveSupply(id) {
             if (p) p.stock += i.qty;
         });
         s.status = 'received';
-        addAudit('supply_receive', `Принята поставка ${s.docNum || 'б/н'}`);
         saveDB();
         renderSupply();
+        renderAdminProducts();
         showToast('Поставка принята', '', 'success');
     });
 }
@@ -2645,15 +2291,13 @@ function renderPayments() {
         const counterparty = p.type === 'client' 
             ? (DB.clients.find(c => c.id === p.counterpartyId)?.name || '—')
             : (DB.suppliers.find(s => s.id === p.counterpartyId)?.name || '—');
-        return `
-            <tr>
-                <td data-label="Дата">${new Date(p.date).toLocaleString('ru-RU')}</td>
-                <td data-label="Тип"><span class="chip ${p.type === 'client' ? 'green' : 'blue'}">${p.type === 'client' ? 'От клиента' : 'Поставщику'}</span></td>
-                <td data-label="Контрагент">${counterparty}</td>
-                <td data-label="Сумма" class="text-right"><strong>${p.amount.toFixed(2)} ${p.currency}</strong></td>
-                <td data-label="Документ">${p.docNum || '—'}</td>
-            </tr>
-        `;
+        return `<tr>
+            <td>${new Date(p.date).toLocaleString('ru-RU')}</td>
+            <td><span class="chip ${p.type === 'client' ? 'green' : 'blue'}">${p.type === 'client' ? 'От клиента' : 'Поставщику'}</span></td>
+            <td>${counterparty}</td>
+            <td class="text-right"><strong>${p.amount.toFixed(2)} ${p.currency}</strong></td>
+            <td>${p.docNum || '—'}</td>
+        </tr>`;
     }).join('');
 }
 
@@ -2688,7 +2332,6 @@ function saveClientPayment() {
         note: document.getElementById('payNote').value.trim()
     });
     
-    addAudit('payment_client', `Оплата от ${client.name}: ${amount.toFixed(2)} BYN`);
     saveDB();
     closeModal('clientPaymentModal');
     renderPayments();
@@ -2729,7 +2372,6 @@ function saveSupplierPayment() {
         note: document.getElementById('suppPayNote').value.trim()
     });
     
-    addAudit('payment_supplier', `Оплата ${supplier.name}: ${amount.toFixed(2)} ${currency}`);
     saveDB();
     closeModal('supplierPaymentModal');
     renderPayments();
@@ -2738,100 +2380,11 @@ function saveSupplierPayment() {
 }
 
 // ============================================
-// АУДИТ ЛОГ
-// ============================================
-function renderAuditLog() {
-    const container = document.getElementById('auditLog');
-    if (!DB.audit.length) {
-        container.innerHTML = '<div class="card"><div class="empty-state"><div class="icon">📜</div>Журнал пуст</div></div>';
-        return;
-    }
-    container.innerHTML = `<div class="card">${DB.audit.map(a => `
-        <div class="audit-item">
-            <div class="time">${new Date(a.time).toLocaleString('ru-RU')}</div>
-            <div>
-                <span class="user">${a.user}</span> 
-                <span class="chip">${a.role}</span>
-                <span class="action">${a.action}: ${a.details}</span>
-            </div>
-        </div>
-    `).join('')}</div>`;
-}
-
-function clearAudit() {
-    confirmAction('Очистить журнал аудита?', () => {
-        DB.audit = [];
-        addAudit('audit_clear', 'Журнал очищен');
-        saveDB();
-        renderAuditLog();
-        showToast('Журнал очищен', '', 'success');
-    });
-}
-
-// ============================================
-// ВАЛЮТЫ
-// ============================================
-function renderCurrencyRates() {
-    const container = document.getElementById('currencyRates');
-    container.innerHTML = `
-        <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px;">
-            <div class="stat-card"><div class="value">1 EUR</div><div class="label">${DB.rates.EUR.toFixed(4)} BYN</div></div>
-            <div class="stat-card"><div class="value">1 USD</div><div class="label">${DB.rates.USD.toFixed(4)} BYN</div></div>
-            <div class="stat-card"><div class="value">1 RUB</div><div class="label">${DB.rates.RUB.toFixed(4)} BYN</div></div>
-            <div class="stat-card"><div class="value">1 BYN</div><div class="label">1.0000 BYN</div></div>
-        </div>
-    `;
-    document.getElementById('rateEUR').value = DB.rates.EUR;
-    document.getElementById('rateUSD').value = DB.rates.USD;
-    document.getElementById('rateRUB').value = DB.rates.RUB;
-}
-
-async function fetchCurrencyRates() {
-    showToast('Загрузка...', 'Получаем курсы с Нацбанка РБ', 'info');
-    try {
-        // Публичный API Нацбанка РБ (CORS может блокировать в браузере — тогда используем демо)
-        const resp = await fetch('https://api.nbrb.by/exrates/rates?periodicity=0');
-        if (!resp.ok) throw new Error('API недоступен');
-        const data = await resp.json();
-        const find = (code) => data.find(r => r.Cur_Abbreviation === code);
-        const eur = find('EUR');
-        const usd = find('USD');
-        const rub = find('RUB');
-        if (eur) DB.rates.EUR = eur.Cur_OfficialRate / eur.Cur_Scale;
-        if (usd) DB.rates.USD = usd.Cur_OfficialRate / usd.Cur_Scale;
-        if (rub) DB.rates.RUB = rub.Cur_OfficialRate / rub.Cur_Scale;
-        saveDB();
-        renderCurrencyRates();
-        addAudit('currency_fetch', 'Загружены курсы с Нацбанка РБ');
-        showToast('Курсы обновлены', `EUR: ${DB.rates.EUR.toFixed(4)}, USD: ${DB.rates.USD.toFixed(4)}`, 'success');
-    } catch (e) {
-        console.error(e);
-        // Демо-данные при ошибке CORS
-        DB.rates.EUR = 3.25 + (Math.random() * 0.05 - 0.025);
-        DB.rates.USD = 3.15 + (Math.random() * 0.05 - 0.025);
-        DB.rates.RUB = 0.032 + (Math.random() * 0.001 - 0.0005);
-        saveDB();
-        renderCurrencyRates();
-        showToast('Курсы обновлены (демо)', 'API НБ РБ заблокировал CORS. На бэкенде будет работать.', 'warning');
-    }
-}
-
-function saveCurrencyRates() {
-    DB.rates.EUR = parseFloat(document.getElementById('rateEUR').value) || 3.25;
-    DB.rates.USD = parseFloat(document.getElementById('rateUSD').value) || 3.15;
-    DB.rates.RUB = parseFloat(document.getElementById('rateRUB').value) || 0.032;
-    saveDB();
-    addAudit('currency_manual', `Курсы: EUR=${DB.rates.EUR}, USD=${DB.rates.USD}, RUB=${DB.rates.RUB}`);
-    renderCurrencyRates();
-    showToast('Курсы сохранены', '', 'success');
-}
-
-// ============================================
 // КАБИНЕТ ПОКУПАТЕЛЯ
 // ============================================
 function renderClientProducts() {
     const tbody = document.getElementById('clientProductsTable');
-    const client = DB.clients.find(c => c.name === DB.currentUser);
+    const client = DB.currentUser;
     if (!client) return;
     const discount = client.discount || 0;
     const currency = client.currency || 'BYN';
@@ -2842,7 +2395,7 @@ function renderClientProducts() {
     if (currentProductFilter === 'out') list = list.filter(p => p.stock === 0);
     
     if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted" style="padding: 30px;">Товары не найдены</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted" style="padding: 30px;">Товары не найдены</td></tr>';
         return;
     }
     
@@ -2852,19 +2405,15 @@ function renderClientProducts() {
         const basePrice = convertPrice(p.price, 'EUR', currency);
         const item = cart.find(i => i.productId === p.id);
         const qty = item ? item.qty : 0;
-        const stockChip = p.stock === 0 ? '<span class="chip red">Нет</span>' : p.stock <= 10 ? `<span class="chip" style="background:#fefcbf;color:#744210;">${p.stock}</span>` : `<span class="chip green">${p.stock}</span>`;
-        return `
-            <tr>
-                <td data-label="Артикул"><strong>${p.article}</strong></td>
-                <td data-label="Наименование">${p.name}</td>
-                <td data-label="Остаток">${stockChip}</td>
-                <td data-label="Ваша цена" class="text-right">
-                    <strong style="color: #4c51bf;">${price.toFixed(2)} ${currency}</strong>
-                    ${discount > 0 ? `<br><small class="text-muted" style="text-decoration: line-through;">${basePrice.toFixed(2)}</small>` : ''}
-                </td>
-                <td data-label="Заказ"><input type="number" min="0" max="${p.stock}" value="${qty}" style="width: 80px; padding: 6px;" onchange="updateCart(${p.id}, this.value, ${priceEur}, '${currency}')"></td>
-            </tr>
-        `;
+        const stockChip = p.stock === 0 ? '<span class="chip red">Нет</span>' : p.stock <= 10 ? `<span class="chip yellow">${p.stock}</span>` : `<span class="chip green">${p.stock}</span>`;
+        return `<tr>
+            <td><strong>${p.article}</strong></td>
+            <td>${p.name}</td>
+            <td>${stockChip}</td>
+            <td><small class="text-muted">${basePrice.toFixed(2)}</small></td>
+            <td><strong style="color: #4c51bf;">${price.toFixed(2)} ${currency}</strong>${discount > 0 ? `<br><small class="text-muted" style="text-decoration: line-through;">${basePrice.toFixed(2)}</small>` : ''}</td>
+            <td><input type="number" min="0" max="${p.stock}" value="${qty}" style="width: 80px; padding: 6px;" onchange="updateCart(${p.id}, this.value, ${priceEur}, '${currency}')"></td>
+        </tr>`;
     }).join('');
 }
 
@@ -2876,8 +2425,7 @@ function filterProducts(filter, el) {
 }
 
 function sortProducts(dir, el) {
-    const client = DB.clients.find(c => c.name === DB.currentUser);
-    const currency = client.currency || 'BYN';
+    const client = DB.currentUser;
     const discount = client.discount || 0;
     DB.products.sort((a, b) => {
         const pa = a.price * (1 - discount / 100);
@@ -2904,9 +2452,7 @@ function updateCart(productId, qty, priceEur, currency) {
     if (qty > 0) {
         if (idx >= 0) cart[idx].qty = qty;
         else cart.push({ productId, qty, priceEur, currency });
-    } else if (idx >= 0) {
-        cart.splice(idx, 1);
-    }
+    } else if (idx >= 0) cart.splice(idx, 1);
     renderCart();
 }
 
@@ -2915,7 +2461,7 @@ function renderCart() {
     const totalBlock = document.getElementById('cartTotal');
     
     if (!cart.length) {
-        container.innerHTML = '<div class="empty-state"><div class="icon">🛒</div>Корзина пуста</div>';
+        container.innerHTML = '<div class="empty-state"><div class="icon">🛒</div>Корзина пока пуста</div>';
         totalBlock.style.display = 'none';
         return;
     }
@@ -2924,21 +2470,13 @@ function renderCart() {
     container.innerHTML = cart.map(i => {
         const p = DB.products.find(x => x.id === i.productId);
         const price = convertPrice(i.priceEur, 'EUR', i.currency);
-        return `
-            <div class="cart-item">
-                <div style="flex: 1;">
-                    <div><strong>${p.article}</strong></div>
-                    <div class="text-muted" style="font-size: 11px;">${p.name}</div>
-                </div>
-                <div style="text-align: right;">
-                    <div>${i.qty} × ${price.toFixed(2)}</div>
-                    <div><strong>${(i.qty * price).toFixed(2)} ${i.currency}</strong></div>
-                </div>
-            </div>
-        `;
+        return `<div class="cart-item">
+            <div style="flex: 1;"><div><strong>${p.article}</strong></div><div class="text-muted" style="font-size: 11px;">${p.name}</div></div>
+            <div style="text-align: right;"><div>${i.qty} × ${price.toFixed(2)}</div><div><strong>${(i.qty * price).toFixed(2)} ${i.currency}</strong></div></div>
+        </div>`;
     }).join('');
     
-    const client = DB.clients.find(c => c.name === DB.currentUser);
+    const client = DB.currentUser;
     const currency = client.currency || 'BYN';
     const units = cart.reduce((s, i) => s + i.qty, 0);
     const weight = cart.reduce((s, i) => {
@@ -2966,9 +2504,7 @@ function clearCart() {
 
 function submitClientOrder() {
     if (!cart.length) { showToast('Ошибка', 'Корзина пуста', 'error'); return; }
-    const client = DB.clients.find(c => c.name === DB.currentUser);
-    
-    // Проверка мин. суммы
+    const client = DB.currentUser;
     const currency = client.currency || 'BYN';
     const subtotalEur = cart.reduce((s, i) => s + i.priceEur * i.qty, 0);
     const subtotal = convertPrice(subtotalEur, 'EUR', currency);
@@ -2979,7 +2515,6 @@ function submitClientOrder() {
         return;
     }
     
-    // Проверка остатков
     for (const item of cart) {
         const p = DB.products.find(x => x.id === item.productId);
         if (p.stock < item.qty) {
@@ -2988,7 +2523,6 @@ function submitClientOrder() {
         }
     }
     
-    // Проверка лимита
     if (document.getElementById('cartPayment').value === 'deferred' && client.limit > 0) {
         if ((client.balance || 0) + total > client.limit) {
             showToast('Превышен лимит', `Лимит: ${client.limit} ${currency}`, 'error');
@@ -3005,8 +2539,7 @@ function submitClientOrder() {
             const p = DB.products.find(x => x.id === i.productId);
             return { productId: i.productId, article: p.article, name: p.name, qty: i.qty, price: i.priceEur, currency: 'EUR' };
         }),
-        currency,
-        subtotal, vat: subtotal * 0.2, total,
+        currency, subtotal, vat: subtotal * 0.2, total,
         payment: document.getElementById('cartPayment').value,
         delivery: document.getElementById('cartDelivery').value,
         note: '',
@@ -3024,7 +2557,6 @@ function submitClientOrder() {
     }
     
     DB.orders.push(order);
-    addAudit('order_client', `Заказ от ${client.name}: ${order.number}`);
     saveDB();
     cart = [];
     renderCart();
@@ -3035,7 +2567,7 @@ function submitClientOrder() {
 
 function renderClientOrders() {
     const tbody = document.getElementById('clientOrdersTable');
-    const client = DB.clients.find(c => c.name === DB.currentUser);
+    const client = DB.currentUser;
     const orders = DB.orders.filter(o => o.clientId === client.id).sort((a, b) => new Date(b.date) - new Date(a.date));
     
     if (!orders.length) {
@@ -3054,43 +2586,57 @@ function renderClientOrders() {
             cancelled: ['status-cancelled', 'Отменён']
         };
         const [cls, label] = statusMap[o.status] || ['status-new', o.status];
-        return `
-            <tr>
-                <td data-label="№ Счета"><strong>${o.number}</strong></td>
-                <td data-label="Дата">${new Date(o.date).toLocaleDateString('ru-RU')}</td>
-                <td data-label="Состав">${o.items.length} поз.</td>
-                <td data-label="Сумма" class="text-right"><strong>${o.total.toFixed(2)} ${o.currency}</strong></td>
-                <td data-label="Статус"><span class="status ${cls}">${label}</span></td>
-                <td data-label="Действия"><button class="btn btn-sm btn-secondary" onclick="viewOrder(${o.id})">👁️</button></td>
-            </tr>
-        `;
+        return `<tr>
+            <td><strong>${o.number}</strong></td>
+            <td>${new Date(o.date).toLocaleDateString('ru-RU')}</td>
+            <td>${o.items.length} поз.</td>
+            <td class="text-right"><strong>${o.total.toFixed(2)} ${o.currency}</strong></td>
+            <td><span class="status ${cls}">${label}</span></td>
+            <td><button class="btn btn-sm btn-secondary" onclick="viewOrder(${o.id})">👁️ Подробнее</button></td>
+        </tr>`;
     }).join('');
 }
 
 function saveNewCode() {
     const newCode = document.getElementById('newAccessCode').value.trim().toUpperCase();
     if (!newCode) { showToast('Ошибка', 'Введите код', 'error'); return; }
-    const client = DB.clients.find(c => c.name === DB.currentUser);
+    const client = DB.currentUser;
     if (DB.clients.find(c => c.code === newCode && c.id !== client.id)) {
         showToast('Ошибка', 'Код уже используется', 'error');
         return;
     }
     client.code = newCode;
-    addAudit('code_change', `${client.name}: новый код ${newCode}`);
     saveDB();
     closeModal('changeCodeModal');
     showToast('Код изменён', newCode, 'success');
 }
 
 function exportClientPriceExcel() {
-    showToast('Экспорт Excel', 'В демо-версии используйте ручное сохранение. Полная поддержка xlsx — на бэкенде.', 'info');
+    let csv = 'Артикул;Наименование;Категория;Остаток;Цена\n';
+    const client = DB.currentUser;
+    const discount = client.discount || 0;
+    const currency = client.currency || 'BYN';
+    DB.products.forEach(p => {
+        const priceEur = p.price * (1 - discount / 100);
+        const price = convertPrice(priceEur, 'EUR', currency);
+        csv += `${p.article};${p.name};${p.category || ''};${p.stock};${price.toFixed(2)} ${currency}\n`;
+    });
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pricelist_${new Date().toISOString().split('T')[0]}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Прайс экспортирован', 'Откройте в Excel', 'success');
 }
+
 function exportClientPricePDF() {
-    showToast('Экспорт PDF', 'В демо-версии используйте печать браузера (Ctrl+P). Полная генерация PDF — на бэкенде.', 'info');
+    window.print();
 }
 
 // ============================================
-// БЭКАП / ВОССТАНОВЛЕНИЕ
+// БЭКАП
 // ============================================
 function exportBackup() {
     const data = JSON.stringify(DB, null, 2);
@@ -3101,7 +2647,6 @@ function exportBackup() {
     a.download = `b2b_backup_${new Date().toISOString().split('T')[0]}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    addAudit('backup_export', 'Экспорт базы данных');
     showToast('Бэкап создан', '', 'success');
 }
 
@@ -3114,10 +2659,8 @@ function importBackup(event) {
             const data = JSON.parse(e.target.result);
             confirmAction('Заменить текущие данные данными из бэкапа?', () => {
                 DB = data;
-                if (!DB.audit) DB.audit = [];
                 if (!DB.payments) DB.payments = [];
                 if (!DB.rates) DB.rates = { EUR: 3.25, USD: 3.15, RUB: 0.032, BYN: 1 };
-                addAudit('backup_import', `Импорт из ${file.name}`);
                 saveDB();
                 renderAll();
                 showToast('Бэкап восстановлен', '', 'success');
@@ -3128,6 +2671,15 @@ function importBackup(event) {
     };
     reader.readAsText(file);
     event.target.value = '';
+}
+
+function resetDemo() {
+    confirmAction('Сбросить ВСЕ данные к заводским демо-настройкам? Это действие нельзя отменить!', () => {
+        localStorage.removeItem('b2b_crm_db_v3');
+        initDemoData();
+        renderAll();
+        showToast('Данные сброшены', 'Загружены демо-данные', 'success');
+    });
 }
 
 // ============================================
@@ -3141,24 +2693,7 @@ function renderAll() {
     renderSuppliers();
     renderSupply();
     renderPayments();
-    renderDashboard();
-    updateAlertsBadge();
 }
-
-// ============================================
-// АВТОПРОВЕРКА РЕЗЕРВОВ (каждые 30 сек)
-// ============================================
-setInterval(() => {
-    if (!DB.currentUser) return;
-    const now = new Date();
-    const expired = DB.orders.filter(o => o.status === 'reserved' && o.reserveUntil && new Date(o.reserveUntil) < now);
-    if (expired.length) {
-        // Автоматически не освобождаем, но уведомляем админа
-        if (document.getElementById('adminApp').classList.contains('active')) {
-            updateAlertsBadge();
-        }
-    }
-}, 30000);
 
 // ============================================
 // ИНИЦИАЛИЗАЦИЯ
