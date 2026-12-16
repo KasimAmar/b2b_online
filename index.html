@@ -2014,14 +2014,24 @@
         return '<span class="badge badge-yellow">Счет</span>';
     }
 
-    let activeJournalStatus = 'all';
+        let activeJournalStatus = 'all';
     function setJournalStatusFilter(st) {
-        activeJournalStatus = st || 'all';
-        document.querySelectorAll('#journalStatusTabs button').forEach(btn => {
-            btn.className = (btn.getAttribute('data-st') === activeJournalStatus) ? 'btn' : 'btn btn-outline';
+        activeJournalStatus = String(st || 'all').trim();
+        document.querySelectorAll('#journalStatusTabs [data-st]').forEach(btn => {
+            const isAct = btn.getAttribute('data-st') === activeJournalStatus;
+            btn.className = isAct ? 'btn' : 'btn btn-outline';
         });
         renderOrdersTable();
     }
+
+    document.addEventListener('click', function(e) {
+        const tabBtn = e.target.closest('#journalStatusTabs [data-st]');
+        if (!tabBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setJournalStatusFilter(tabBtn.getAttribute('data-st'));
+    }, true);
+
 
     function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
@@ -2073,6 +2083,17 @@
         else if (sortMode === 'sum_desc') filtered.sort((a, b) => (Number(b.totalWithVat) || 0) - (Number(a.totalWithVat) || 0));
         else if (sortMode === 'sum_asc') filtered.sort((a, b) => (Number(a.totalWithVat) || 0) - (Number(b.totalWithVat) || 0));
         else filtered.sort((a, b) => Number(b.id) - Number(a.id));
+        let countBadge = document.getElementById('journalFilterCount');
+        const tabsBox = document.getElementById('journalStatusTabs');
+        if (tabsBox && !countBadge) {
+            countBadge = document.createElement('span');
+            countBadge.id = 'journalFilterCount';
+            countBadge.style.cssText = 'margin-left:auto; font-size:12px; color:var(--text-muted); font-weight:600;';
+            tabsBox.appendChild(countBadge);
+        }
+        if (countBadge) {
+            countBadge.textContent = `Показано: ${filtered.length} из ${(orders || []).length}`;
+        }
 
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Заказы не найдены</td></tr>';
@@ -3787,14 +3808,13 @@ async function restoreSupplyToTransit(supplyId) {
             if (!b || b.closest('.crm-nav')) return;
             const page = b.dataset.page;
             if (!page) return;
-            if (page.startsWith('admin-')) {
+                        if (page.startsWith('admin-')) {
                 await window.switchMode('admin', page);
-                const statusSel = document.getElementById('orderStateSelect');
-                if (statusSel && b.hasAttribute('data-filter-reserves')) {
-                    statusSel.value = 'reserved';
-                    renderOrdersTable();
+                if (b.hasAttribute('data-filter-reserves')) {
+                    setJournalStatusFilter('reserved');
                 }
             } else {
+
                 await window.switchMode('buyer', page);
 
                 if (b.hasAttribute('data-scroll-cart')) {
@@ -6293,12 +6313,7 @@ async function restoreSupplyToTransit(supplyId) {
             openSupplierCard(idx);
         }
     });
-    let editingPaymentCtx = null;
-    document.addEventListener('change', function(e) {
-        if (e.target && e.target.id === 'orderStateSelect') {
-            renderOrdersTable();
-        }
-    });
+       let editingPaymentCtx = null;
 </script>
 </body>
 </html>
