@@ -499,22 +499,19 @@
                 <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
 
 
-                <input type="text" id="orderSearchInput" placeholder="Поиск по № счета, клиенту или артикулу..." oninput="renderOrdersTable()" style="flex: 2; min-width: 220px;">
+                               <input type="text" id="orderSearchInput" placeholder="Поиск по № счета, клиенту или артикулу..." oninput="renderOrdersTable()" style="flex: 2; min-width: 220px;">
                 <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
                     <option value="">Все покупатели</option>
                 </select>
-                                 <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
-    <option value="all">Все заказы</option>
-    <option value="reserved">Счёт (активный резерв)</option>
-    <option value="preorder">Под заказ</option>
-    <option value="shipped">Накладная (отгружен)</option>
-    <option value="expired">Резерв истек</option>
-    <option value="cancelled">Отменен</option>
-    <option value="deleted">Аннулирован</option>
-</select>
-
-
-
+                <select id="orderStatusFilter" onchange="window.filterOrdersByStatus(this.value)" style="flex: 1; min-width: 160px;">
+                    <option value="all">Все заказы</option>
+                    <option value="reserved">Счёт (активный резерв)</option>
+                    <option value="preorder">Под заказ</option>
+                    <option value="shipped">Накладная (отгружен)</option>
+                    <option value="expired">Резерв истек</option>
+                    <option value="cancelled">Отменен</option>
+                    <option value="deleted">Аннулирован</option>
+                </select>
 
 
                 <select id="orderSort" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
@@ -2010,24 +2007,32 @@
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-                  function getOrderKindBadge(o) {
+                     function getOrderKindBadge(o) {
         if (o.status === 'deleted') return '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
         if (o.status === 'cancelled') return '<span class="badge" style="background:#f3f4f6; color:#6b7280;">Отмен</span>';
         if (o.isShipped) return '<span class="badge" style="background:#dbeafe; color:#1e40af;">Накл</span>';
         return '<span class="badge badge-yellow">Счет</span>';
     }
 
+    let currentOrderStatusFilter = 'all';
+    window.filterOrdersByStatus = function(val) {
+        currentOrderStatusFilter = val || 'all';
+        renderOrdersTable();
+    };
 
-              function renderOrdersTable() {
+    function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
         populateOrderClients();
         const now = Date.now();
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
-                const statusSel = document.querySelector('#crmAdminJournal #orderStatusFilter') || document.getElementById('orderStatusFilter');
-        const statusFilter = statusSel ? String(statusSel.value).trim() : 'all';
-
+        const statusSel = document.getElementById('orderStatusFilter');
+        if (statusSel && statusSel.value !== currentOrderStatusFilter) {
+            currentOrderStatusFilter = statusSel.value;
+        }
+        const statusFilter = currentOrderStatusFilter;
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
+
 
         let filtered = (orders || []).filter(o => {
             const itemsArr = Array.isArray(o.items) ? o.items : [];
@@ -3738,14 +3743,16 @@ async function restoreSupplyToTransit(supplyId) {
 
 
 
-            if (page === 'admin-journal' || page === 'admin-reserves') {
+                      if (page === 'admin-journal' || page === 'admin-reserves') {
                 const isReservesTab = (page === 'admin-reserves');
                 const statusSel = document.getElementById('orderStatusFilter');
                 if (statusSel) {
-                    statusSel.value = isReservesTab ? 'reserved' : 'all';
+                    currentOrderStatusFilter = isReservesTab ? 'reserved' : 'all';
+                    statusSel.value = currentOrderStatusFilter;
                     statusSel.style.display = isReservesTab ? 'none' : '';
                 }
                 const pageH1 = aJournal.querySelector('.crm-page-heading h1');
+
                 const cardH3 = aJournal.querySelector('.card h3');
                 if (pageH1) pageH1.textContent = isReservesTab ? 'Активные резервы' : 'Заказы';
                 if (cardH3) cardH3.textContent = isReservesTab ? 'Действующие резервы клиентов' : 'Журнал заказов';
