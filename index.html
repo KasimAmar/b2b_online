@@ -147,20 +147,20 @@
         .crm-stat strong { font-size: 21px; display: block; color: #16213d; }
         .crm-stat span { font-size: 12px; color: #7a869b; display: block; margin-top: 3px; }
 
-                     .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+                          .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .crm-admin-stats-grid .crm-stat {
             flex-direction: column;
             align-items: flex-start;
-            justify-content: space-between;
-            min-height: 155px;
-            padding: 20px 22px;
-            border-radius: 18px;
-            gap: 14px;
+            justify-content: center;
+            min-height: 92px;
+            padding: 16px 20px;
+            border-radius: 15px;
+            gap: 4px;
         }
-        .crm-admin-stats-grid .crm-stat-icon { width: 48px; height: 48px; flex: 0 0 48px; border-radius: 13px; font-size: 22px; }
-        .crm-admin-stats-grid .crm-stat strong { font-size: 26px; line-height: 1.15; }
+        .crm-admin-stats-grid .crm-stat strong { font-size: 24px; line-height: 1.15; }
         .crm-admin-stats-grid .crm-stat span { font-size: 13px; margin-top: 4px; }
-                .crm-nav .nav-ico,
+
+        .crm-nav .nav-ico,
         .crm-stat-icon,
         .crm-banner-avatar,
         .crm-promo-icon {
@@ -3298,7 +3298,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (resetBlock) aCompany.appendChild(resetBlock);
 
                aHome.querySelector('.crm-page-heading').style.display = 'none';
-               aHome.insertAdjacentHTML('beforeend',
+                       aHome.insertAdjacentHTML('beforeend',
             '<div class="crm-dashboard-banner" style="flex-wrap:wrap; gap:14px;">' +
                 '<div class="crm-banner-avatar">🏢</div>' +
                 '<div><h1 id="crmAdminWelcome">Панель управления поставщика</h1><p>Оперативная сводка по заказам, резервам и каталогу</p></div>' +
@@ -3314,9 +3314,9 @@ async function restoreSupplyToTransit(supplyId) {
                     '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#1769e8; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
                 '</div>' +
             '</div>' +
-
-                                           '<div class="crm-home-grid">' +
-                                   '<div class="crm-admin-stats-grid">' +
+            '<div class="crm-home-grid">' +
+                '<div class="crm-home-col">' +
+                    '<div class="crm-admin-stats-grid">' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-journal"><div class="crm-stat-icon">▣</div><div><strong id="crmAdminPaidStat">0</strong><span>Оплаченные заказы</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-journal" data-filter-reserves="1"><div class="crm-stat-icon">◷</div><div><strong id="crmAdminReserveStat">0</strong><span>Активные резервы</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-price"><div class="crm-stat-icon">▤</div><div><strong id="crmAdminProductsStat">0</strong><span>Позиций в прайсе</span></div></div>' +
@@ -3324,10 +3324,9 @@ async function restoreSupplyToTransit(supplyId) {
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-suppliers"><div class="crm-stat-icon">⌂</div><div><strong id="crmAdminSuppliersStat">0</strong><span>Поставщиков</span></div></div>' +
                         '<div class="crm-stat crm-stat-clickable" data-page="admin-supplies"><div class="crm-stat-icon">⇄</div><div><strong id="crmAdminSuppliesStat">0 / 0</strong><span>Поставок (в пути / всего)</span></div></div>' +
                     '</div>' +
-
-                                        '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
+                    '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-journal" data-filter-unpaid="1" style="border-left: 4px solid #dc3545;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
-                            '<h3 style="margin:0; font-size:15px; color:#991b1b;">💳 Дебиторская задолженность</h3>' +
+                            '<h3 style="margin:0; font-size:15px; color:#991b1b;">Дебиторская задолженность</h3>' +
                             '<span class="crm-link-btn" style="color:#dc3545;">К списку →</span>' +
                         '</div>' +
                         '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
@@ -3337,7 +3336,7 @@ async function restoreSupplyToTransit(supplyId) {
                     '</div>' +
                     '<div class="crm-reserve-box crm-stat-clickable" data-page="admin-clients" style="border-left: 4px solid #07945e;">' +
                         '<div class="crm-reserve-head" style="margin-bottom: 6px;">' +
-                            '<h3 style="margin:0; font-size:15px; color:#065f46;">💰 Предоплаты клиентов</h3>' +
+                            '<h3 style="margin:0; font-size:15px; color:#065f46;">Предоплаты клиентов</h3>' +
                             '<span class="crm-link-btn" style="color:#07945e;">К клиентам →</span>' +
                         '</div>' +
                         '<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px;">' +
@@ -3346,7 +3345,17 @@ async function restoreSupplyToTransit(supplyId) {
                         '</div>' +
                     '</div>' +
                 '</div>' +
-
+                '<div class="crm-home-col">' +
+                    '<div class="card" style="margin-bottom:0;">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
+                            '<h3 style="margin:0;">Последние заказы клиентов</h3>' +
+                            '<button type="button" class="crm-link-btn" data-page="admin-journal">Весь журнал →</button>' +
+                        '</div>' +
+                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        )
 
 
                 '<div class="crm-home-col">' +
