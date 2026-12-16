@@ -503,15 +503,16 @@
                 <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
                     <option value="">Все покупатели</option>
                 </select>
-                                   <select id="orderStatusFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
-                    <option value="all">Все заказы</option>
-                    <option value="reserved">Счёт (активный резерв)</option>
-                    <option value="preorder">Под заказ</option>
-                    <option value="shipped">Накладная (отгружен)</option>
-                    <option value="expired">Резерв истек</option>
-                    <option value="cancelled">Отменен</option>
-                    <option value="deleted">Аннулирован</option>
-                </select>
+                                  <select id="orderStatusFilter" style="flex: 1; min-width: 160px;">
+    <option value="all">Все заказы</option>
+    <option value="reserved">Счёт (активный резерв)</option>
+    <option value="preorder">Под заказ</option>
+    <option value="shipped">Накладная (отгружен)</option>
+    <option value="expired">Резерв истек</option>
+    <option value="cancelled">Отменен</option>
+    <option value="deleted">Аннулирован</option>
+</select>
+
 
 
 
@@ -6288,6 +6289,17 @@ async function restoreSupplyToTransit(supplyId) {
             openSupplierCard(idx);
         }
     });
+(function fixOrderStatusFilter() {
+    const sel = document.getElementById('orderStatusFilter');
+    if (!sel) return;
+    sel.onchange = null;
+    sel.addEventListener('change', function () {
+        const val = this.value;
+        const tbody = document.getElementById('ordersTableBody');
+        if (!tbody) return;
+        renderOrdersTable();
+    });
+})();
 
 
 </script>
