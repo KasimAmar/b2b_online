@@ -2024,8 +2024,9 @@
         const now = Date.now();
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
         const clientFilter = (document.getElementById('orderClientFilter')?.value || '').trim();
-        const statusSel = document.getElementById('orderStatusFilter');
-        const statusFilter = statusSel ? statusSel.value : 'all';
+                const statusSel = document.querySelector('#crmAdminJournal #orderStatusFilter') || document.getElementById('orderStatusFilter');
+        const statusFilter = statusSel ? String(statusSel.value).trim() : 'all';
+
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
 
         let filtered = (orders || []).filter(o => {
@@ -6296,11 +6297,7 @@ async function restoreSupplyToTransit(supplyId) {
         }
     });
     let editingPaymentCtx = null;
-    document.addEventListener('change', function(e) {
-        if (e.target && e.target.id === 'orderStatusFilter') {
-            renderOrdersTable();
-        }
-    });
+    
 </script>
 </body>
 </html>
