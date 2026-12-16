@@ -3991,6 +3991,7 @@ async function restoreSupplyToTransit(supplyId) {
                 const sum = +(Number(o.totalWithVat) || 0).toFixed(2);
                 totalRashod = +(totalRashod + sum).toFixed(2);
                 const { isFull, left } = getOrderPaidInfo(o);
+                const shipDateOnly = String(o.shippedAt || o.date || '').split(',')[0].trim();
                 ops.push({
                     sortId: o.id + 0.5,
                     type: 'Накл',
@@ -4001,9 +4002,10 @@ async function restoreSupplyToTransit(supplyId) {
                     date: o.shippedAt || o.date,
                     prihod: 0,
                     rashod: sum,
-                    note: isFull ? 'Оплачена' : `Долг по накл.: ${left.toFixed(2)} BYN`,
-                    canPay: !isFull
+                    note: `Отгрузка : ${shipDateOnly}`,
+                    canPay: false
                 });
+
             }
 
                                    if (Array.isArray(o.payments) && o.payments.length > 0) {
