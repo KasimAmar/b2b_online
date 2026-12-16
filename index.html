@@ -147,7 +147,7 @@
         .crm-stat strong { font-size: 21px; display: block; color: #16213d; }
         .crm-stat span { font-size: 12px; color: #7a869b; display: block; margin-top: 3px; }
 
-                          .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+                                 .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
         .crm-admin-stats-grid .crm-stat {
             flex-direction: column;
             align-items: flex-start;
@@ -156,9 +156,40 @@
             padding: 16px 20px;
             border-radius: 15px;
             gap: 4px;
+            transition: .18s;
         }
         .crm-admin-stats-grid .crm-stat strong { font-size: 24px; line-height: 1.15; }
-        .crm-admin-stats-grid .crm-stat span { font-size: 13px; margin-top: 4px; }
+        .crm-admin-stats-grid .crm-stat span { font-size: 13px; margin-top: 4px; opacity: 0.85; }
+
+        /* 1. Оплаченные заказы — голубой */
+        .crm-admin-stats-grid .crm-stat:nth-child(1) { background: #eaf2ff; border-color: #cfe0ff; }
+        .crm-admin-stats-grid .crm-stat:nth-child(1) strong,
+        .crm-admin-stats-grid .crm-stat:nth-child(1) span { color: #1769e8; }
+
+        /* 2. Активные резервы — мятно-зелёный */
+        .crm-admin-stats-grid .crm-stat:nth-child(2) { background: #e5f8f0; border-color: #c2eedb; }
+        .crm-admin-stats-grid .crm-stat:nth-child(2) strong,
+        .crm-admin-stats-grid .crm-stat:nth-child(2) span { color: #0b9863; }
+
+        /* 3. Позиций в прайсе — лавандовый */
+        .crm-admin-stats-grid .crm-stat:nth-child(3) { background: #f0eaff; border-color: #ddd0ff; }
+        .crm-admin-stats-grid .crm-stat:nth-child(3) strong,
+        .crm-admin-stats-grid .crm-stat:nth-child(3) span { color: #8053db; }
+
+        /* 4. Оптовых клиентов — тёплый янтарный */
+        .crm-admin-stats-grid .crm-stat:nth-child(4) { background: #fff4df; border-color: #fce2b3; }
+        .crm-admin-stats-grid .crm-stat:nth-child(4) strong,
+        .crm-admin-stats-grid .crm-stat:nth-child(4) span { color: #d58b09; }
+
+        /* 5. Поставщиков — небесно-синий */
+        .crm-admin-stats-grid .crm-stat:nth-child(5) { background: #e0f2fe; border-color: #bae6fd; }
+        .crm-admin-stats-grid .crm-stat:nth-child(5) strong,
+        .crm-admin-stats-grid .crm-stat:nth-child(5) span { color: #0284c7; }
+
+        /* 6. Поставок (в пути / всего) — нежно-розовый */
+        .crm-admin-stats-grid .crm-stat:nth-child(6) { background: #fce7f3; border-color: #fbcfe8; }
+        .crm-admin-stats-grid .crm-stat:nth-child(6) strong,
+        .crm-admin-stats-grid .crm-stat:nth-child(6) span { color: #db2777; }
 
         .crm-nav .nav-ico,
         .crm-stat-icon,
@@ -166,8 +197,6 @@
         .crm-promo-icon {
             display: none !important;
         }
-
-
 
         .crm-pages { display: block; width: 100%; }
         .crm-page { display: none; }
