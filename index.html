@@ -3744,25 +3744,28 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-supplier-card' && typeof renderSupplierCard === 'function') renderSupplierCard();
             if (page === 'admin-supplies' && typeof renderSuppliesTable === 'function') renderSuppliesTable();
 
-
-
-
-                      if (page === 'admin-journal' || page === 'admin-reserves') {
+            if (page === 'admin-journal' || page === 'admin-reserves') {
                 const isReservesTab = (page === 'admin-reserves');
-                const statusSel = document.getElementById('orderStatusFilter');
+                const statusSel = aJournal.querySelector('#orderStatusFilter');
                 if (statusSel) {
+                    statusSel.onchange = function() {
+                        currentOrderStatusFilter = this.value;
+                        renderOrdersTable();
+                    };
+                    statusSel.oninput = function() {
+                        currentOrderStatusFilter = this.value;
+                        renderOrdersTable();
+                    };
                     currentOrderStatusFilter = isReservesTab ? 'reserved' : 'all';
                     statusSel.value = currentOrderStatusFilter;
                     statusSel.style.display = isReservesTab ? 'none' : '';
                 }
                 const pageH1 = aJournal.querySelector('.crm-page-heading h1');
-
                 const cardH3 = aJournal.querySelector('.card h3');
                 if (pageH1) pageH1.textContent = isReservesTab ? 'Активные резервы' : 'Заказы';
                 if (cardH3) cardH3.textContent = isReservesTab ? 'Действующие резервы клиентов' : 'Журнал заказов';
                 renderOrdersTable();
             }
-        }
 
                 function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
@@ -3775,7 +3778,7 @@ async function restoreSupplyToTransit(supplyId) {
             updateStats();
             navigate(targetPage || (isBuyer ? 'buyer-home' : 'admin-home'));
         }
-
+ }
 
         window.crmSetMode = setMode;
         window.crmNavigate = navigate;
