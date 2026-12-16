@@ -147,19 +147,19 @@
         .crm-stat strong { font-size: 21px; display: block; color: #16213d; }
         .crm-stat span { font-size: 12px; color: #7a869b; display: block; margin-top: 3px; }
 
-                                 .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+                                       .crm-admin-stats-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
         .crm-admin-stats-grid .crm-stat {
             flex-direction: column;
             align-items: flex-start;
-            justify-content: center;
-            min-height: 92px;
-            padding: 16px 20px;
-            border-radius: 15px;
-            gap: 4px;
+            justify-content: flex-end;
+            min-height: 155px;
+            padding: 22px 24px;
+            border-radius: 18px;
+            gap: 6px;
             transition: .18s;
         }
-        .crm-admin-stats-grid .crm-stat strong { font-size: 24px; line-height: 1.15; }
-        .crm-admin-stats-grid .crm-stat span { font-size: 13px; margin-top: 4px; opacity: 0.85; }
+        .crm-admin-stats-grid .crm-stat strong { font-size: 32px; font-weight: 800; line-height: 1.1; }
+        .crm-admin-stats-grid .crm-stat span { font-size: 14px; font-weight: 600; margin-top: 6px; opacity: 0.9; }
 
         /* 1. Оплаченные заказы — голубой */
         .crm-admin-stats-grid .crm-stat:nth-child(1) { background: #eaf2ff; border-color: #cfe0ff; }
@@ -197,6 +197,7 @@
         .crm-promo-icon {
             display: none !important;
         }
+
 
         .crm-pages { display: block; width: 100%; }
         .crm-page { display: none; }
