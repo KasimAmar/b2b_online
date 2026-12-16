@@ -2771,7 +2771,7 @@
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
-        if (!silent) {
+               if (!silent) {
             viewOrderDetails(order.id);
             showNotice(
                 justConvertedToWaybill
@@ -2781,9 +2781,10 @@
                 justConvertedToWaybill ? '🚚' : '✅'
             );
         }
-
+    }
 
     function renderBuyerProfile() {
+
         const box = document.getElementById('buyerProfileContent');
         if (!box || !currentClient) return;
         const delayText = currentClient.delayDays > 0 ? `Отсрочка платежа: ${currentClient.delayDays} дн.` : 'Предоплата 100%';
@@ -4539,94 +4540,13 @@ async function restoreSupplyToTransit(supplyId) {
         if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') {
             renderClientCard();
         }
-
-               showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена.`, 'Платёж зачислен', '✅');
+        showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена.`, 'Платёж зачислен', '✅');
     }
-
-    function openEditPaymentModal(orderId, paymentIdx) {
-        const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
-        const c = clients[idx];
-        if (!c) return;
-
-        const rawAmount = parseFloat(String(document.getElementById('adminPayAmount').value).replace(',', '.'));
-        if (isNaN(rawAmount) || rawAmount <= 0) {
-            showNotice('Укажите сумму платежа больше 0.', 'Ошибка суммы', '⚠️');
-            return;
-        }
-
-        const paySum = +rawAmount.toFixed(2);
-        const targetId = document.getElementById('adminPayTargetOrder').value;
-        const payMethod = document.getElementById('adminPayMethod').value || 'Безнал (р/с)';
-        const rawDocNum = (document.getElementById('adminPayDocNum').value || '').trim();
-        const docNum = rawDocNum || (payMethod === 'Взаимозачёт' ? 'Акт' : 'п/п');
-        const customNote = (document.getElementById('adminPayNote').value || '').trim();
-        const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
-            new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-        let stockDeductedNow = false;
-
-        if (targetId === 'contract') {
-            // Оплата по договору — без привязки к счёту, одной суммой на общий баланс клиента
-            c.balance = +((Number(c.balance) || 0) + paySum).toFixed(2);
-            if (!Array.isArray(c.directPayments)) c.directPayments = [];
-            c.directPayments.push({
-                date: dateStr,
-                amount: paySum,
-                docNum: docNum,
-                note: customNote ? `По договору (${customNote})` : 'По договору'
-            });
-            localStorage.setItem('b2b_clients', JSON.stringify(clients));
-            if (currentClient && String(currentClient.id) === String(c.id)) {
-                currentClient.balance = c.balance;
-            }
-        } else {
-            // Оплата по конкретному счёту / накладной
-            const ord = orders.find(o => String(o.id) === String(targetId));
-            if (!ord) return;
-            const { total, paid, left } = getOrderPaidInfo(ord);
-            if (paySum > left + 0.01) {
-                showNotice(`Сумма оплаты (${paySum.toFixed(2)} BYN) превышает остаток по счёту № ${ord.invoiceNum} (${left.toFixed(2)} BYN). Если хотите внести аванс, выберите «По договору».`, 'Превышен остаток по счёту', '⚠️');
-                return;
-            }
-
-            const newPaid = Math.min(total, +(paid + paySum).toFixed(2));
-            ord.paidAmount = newPaid;
-            if (!Array.isArray(ord.payments)) ord.payments = [];
-            const defaultOrderNote = `${payMethod}${paySum < left - 0.009 ? ' — частичная оплата' : ' — оплата по счёту'}`;
-            ord.payments.push({
-                date: dateStr,
-                amount: paySum,
-                docNum: docNum,
-                note: customNote ? `${payMethod}: ${customNote}` : defaultOrderNote
-            });
-
-            if (total - newPaid <= 0.009) {
-                ord.status = 'paid';
-                if (deductOrderStockOnce(ord)) stockDeductedNow = true;
-            }
-            localStorage.setItem('b2b_orders', JSON.stringify(orders));
-        }
-
-        closeAdminPaymentModal();
-        renderOrdersTable();
-        renderAdminProducts();
-        if (typeof renderClientsTable === 'function') renderClientsTable();
-        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
-        if (typeof renderCatalog === 'function') renderCatalog(false);
-        if (window.crmUpdateStats) window.crmUpdateStats();
-        if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') {
-            renderClientCard();
-        }
-
-        const modeMsg = targetId === 'contract'
-            ? 'зачислен на счёт клиента с примечанием «По договору»'
-            : `проведён по счёту${stockDeductedNow ? ' (остатки списаны со склада)' : ''}`;
-        showNotice(`Платёж от «${c.name}» на сумму ${paySum.toFixed(2)} BYN ${modeMsg}.`, 'Платёж зачислен', '✅');
-    }
-
 
     function openEditPaymentModal(orderId, paymentIdx) {
         const order = orders.find(o => o.id === orderId);
+
+  
         if (!order) return;
 
         if (paymentIdx === -1) {
