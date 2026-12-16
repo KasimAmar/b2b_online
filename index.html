@@ -2034,7 +2034,7 @@
         const sortMode = document.getElementById('orderSort')?.value || 'newest';
 
 
-        let filtered = (orders || []).filter(o => {
+                let filtered = (orders || []).filter(o => {
             const itemsArr = Array.isArray(o.items) ? o.items : [];
             const itemsText = itemsArr.map(i => `${i.sku || ''} ${i.name || ''}`).join(' ').toLowerCase();
             const matchText = !search ||
@@ -2044,20 +2044,24 @@
                 String(o.ttnNumber || '').toLowerCase().includes(search);
             const matchClient = !clientFilter || String(o.clientName || '').trim() === clientFilter;
 
+            const st = String(o.status || '').trim();
+            const isDeleted = st === 'deleted';
+            const isCancelled = st === 'cancelled';
+            const isShipped = !isDeleted && !isCancelled && (o.isShipped === true || o.isShipped === 'true' || o.isShipped === 1);
+
+            const hasPreItems = o.hasPreorder === true || o.hasPreorder === 'true' || itemsArr.some(i => Number(i.preorderQty) > 0);
             const totalStockInOrder = itemsArr.reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty || 0)), 0);
-            const hasPreItems = Boolean(o.hasPreorder) || itemsArr.some(i => Number(i.preorderQty || 0) > 0);
             const isPurePre = hasPreItems && totalStockInOrder === 0;
-            const expTime = Number(o.expiresAt) || 0;
-            const isCancelled = o.status === 'cancelled';
-            const isDeleted = o.status === 'deleted';
-            const isShipped = Boolean(o.isShipped) && !isDeleted;
-            const isExpired = !isShipped && !isDeleted && !isCancelled && !isPurePre && o.status === 'reserved' && expTime <= now;
-            const isActiveRes = !isShipped && !isDeleted && !isCancelled && !isPurePre && !isExpired && (o.status === 'reserved' || o.status === 'paid');
+
+            const expTime = Number(o.expiresAt);
+            const hasValidExp = !isNaN(expTime) && expTime > 0;
+            const isExpired = !isDeleted && !isCancelled && !isShipped && !isPurePre && hasValidExp && expTime <= now;
+            const isActiveBill = !isDeleted && !isCancelled && !isShipped && !isExpired;
 
             let matchStatus = true;
             if (statusFilter === 'all' || !statusFilter) matchStatus = true;
-            else if (statusFilter === 'reserved') matchStatus = isActiveRes;
-            else if (statusFilter === 'preorder') matchStatus = !isShipped && !isDeleted && !isCancelled && hasPreItems;
+            else if (statusFilter === 'reserved') matchStatus = isActiveBill;
+            else if (statusFilter === 'preorder') matchStatus = !isDeleted && !isCancelled && !isShipped && hasPreItems;
             else if (statusFilter === 'shipped') matchStatus = isShipped;
             else if (statusFilter === 'expired') matchStatus = isExpired;
             else if (statusFilter === 'cancelled') matchStatus = isCancelled;
