@@ -3401,24 +3401,24 @@ async function restoreSupplyToTransit(supplyId) {
                     '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminNewSupplyModal()">+ Новая поставка</button>' +
                 '</div>' +
                 '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
-                    '<div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">' +
+                    
+                                           '<div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">' +
                         '<input type="text" id="supplySearchInput" placeholder="Поиск по № накладной, поставщику или артикулу..." oninput="renderSuppliesTable()" style="flex:2; min-width:220px;">' +
                         '<select id="supplySupplierFilter" onchange="renderSuppliesTable()" style="flex:1; min-width:180px;"><option value="">Все поставщики</option></select>' +
-                        '<select id="supplyStatusFilter" onchange="renderSuppliesTable()" style="flex:1; min-width:170px;">' +
-                            '<option value="all">Все поставки</option>' +
-                            '<option value="received">Приход на склад</option>' +
-                            '<option value="in_transit">Заказ в пути</option>' +
-                            '<option value="unpaid">Не оплачен / долг</option>' +
-                            '<option value="paid">Оплачен</option>' +
-                            '<option value="deleted">Аннулирован</option>' +
-                        '</select>' +
                         '<select id="supplySort" onchange="renderSuppliesTable()" style="flex:1; min-width:160px;">' +
                             '<option value="newest">Сначала новые ↓</option>' +
                             '<option value="oldest">Сначала старые ↑</option>' +
                             '<option value="sum_desc">Сумма: больше ↓</option>' +
                             '<option value="sum_asc">Сумма: меньше ↑</option>' +
                         '</select>' +
+                        '<div id="supplyStatusTabs" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; width:100%; order:10; margin-top:4px;">' +
+                            '<button type="button" class="btn" data-sup-st="all" onclick="setSupplyStatusFilter(\'all\')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Все</button>' +
+                            '<button type="button" class="btn btn-outline" data-sup-st="received" onclick="setSupplyStatusFilter(\'received\')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Приход на склад</button>' +
+                            '<button type="button" class="btn btn-outline" data-sup-st="in_transit" onclick="setSupplyStatusFilter(\'in_transit\')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Заказ в пути</button>' +
+                            '<button type="button" class="btn btn-outline" data-sup-st="deleted" onclick="setSupplyStatusFilter(\'deleted\')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Аннулированные</button>' +
+                        '</div>' +
                     '</div>' +
+
                     '<div style="overflow-x:auto;">' +
                         '<table>' +
                             '<thead><tr>' +
@@ -3762,7 +3762,8 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-payments' && typeof renderPaymentsTable === 'function') renderPaymentsTable();
                         if (page === 'admin-suppliers') { window.activeSupplierCardIdx = null; if (typeof renderSuppliersTable === 'function') renderSuppliersTable(); }
             if (page === 'admin-supplier-card' && typeof renderSupplierCard === 'function') renderSupplierCard();
-            if (page === 'admin-supplies' && typeof renderSuppliesTable === 'function') renderSuppliesTable();
+                        if (page === 'admin-supplies' && typeof setSupplyStatusFilter === 'function') setSupplyStatusFilter('all');
+
 
                 if (page === 'admin-journal' || page === 'admin-reserves') {
                 const isReservesTab = (page === 'admin-reserves');
@@ -6189,6 +6190,24 @@ async function restoreSupplyToTransit(supplyId) {
         showNotice('Запись о возврате удалена, расчёты пересчитаны.', 'Удалено', '🗑️');
     }
 
+        let activeSupplyStatus = 'all';
+    function setSupplyStatusFilter(st) {
+        activeSupplyStatus = String(st || 'all').trim();
+        document.querySelectorAll('#supplyStatusTabs [data-sup-st]').forEach(btn => {
+            const isAct = btn.getAttribute('data-sup-st') === activeSupplyStatus;
+            btn.className = isAct ? 'btn' : 'btn btn-outline';
+        });
+        renderSuppliesTable();
+    }
+
+    document.addEventListener('click', function(e) {
+        const tabBtn = e.target.closest('#supplyStatusTabs [data-sup-st]');
+        if (!tabBtn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        setSupplyStatusFilter(tabBtn.getAttribute('data-sup-st'));
+    }, true);
+
     function renderSuppliesTable() {
         const tbody = document.getElementById('suppliesTableBody');
         const supSel = document.getElementById('supplySupplierFilter');
@@ -6203,7 +6222,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         const search = (document.getElementById('supplySearchInput')?.value || '').trim().toLowerCase();
         const supFilter = (supSel?.value || '').trim();
-        const stFilter = document.getElementById('supplyStatusFilter')?.value || 'all';
+        const stFilter = activeSupplyStatus;
         const sortMode = document.getElementById('supplySort')?.value || 'newest';
 
         let filtered = (supplies || []).filter(x => {
@@ -6214,13 +6233,10 @@ async function restoreSupplyToTransit(supplyId) {
                 itemsText.includes(search) ||
                 String(x.note || '').toLowerCase().includes(search);
             const matchSup = !supFilter || String(x.supplierName || '').trim() === supFilter;
-            const payInfo = getSupplierPaidInfo(x);
 
             let matchSt = true;
             if (stFilter === 'received') matchSt = x.status === 'received';
             else if (stFilter === 'in_transit') matchSt = x.status === 'in_transit';
-            else if (stFilter === 'unpaid') matchSt = x.status !== 'deleted' && !payInfo.isFull;
-            else if (stFilter === 'paid') matchSt = x.status !== 'deleted' && payInfo.isFull;
             else if (stFilter === 'deleted') matchSt = x.status === 'deleted';
 
             return matchText && matchSup && matchSt;
@@ -6231,7 +6247,20 @@ async function restoreSupplyToTransit(supplyId) {
         else if (sortMode === 'sum_asc') filtered.sort((a, b) => (Number(a.totalAmount) || 0) - (Number(b.totalAmount) || 0));
         else filtered.sort((a, b) => b.id - a.id);
 
+        let supCountBadge = document.getElementById('supplyFilterCount');
+        const supTabsBox = document.getElementById('supplyStatusTabs');
+        if (supTabsBox && !supCountBadge) {
+            supCountBadge = document.createElement('span');
+            supCountBadge.id = 'supplyFilterCount';
+            supCountBadge.style.cssText = 'margin-left:auto; font-size:12px; color:var(--text-muted); font-weight:600;';
+            supTabsBox.appendChild(supCountBadge);
+        }
+        if (supCountBadge) {
+            supCountBadge.textContent = `Показано: ${filtered.length} из ${(supplies || []).length}`;
+        }
+
         if (filtered.length === 0) {
+
             tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:20px;">Поставки не найдены</td></tr>';
             return;
         }
