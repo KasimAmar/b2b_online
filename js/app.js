@@ -448,7 +448,54 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (window.crmNavigate) window.crmNavigate('buyer-home');
     }
 
+    function autoExpireReserves(silent) {
+        if (!Array.isArray(orders) || orders.length === 0) return 0;
+        const now = Date.now();
+        let expiredCount = 0;
+        let stockChanged = false;
+        const stamp = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+        orders.forEach(o => {
+            if (!o || o.status !== 'reserved' || o.isShipped) return;
+            const itemsArr = Array.isArray(o.items) ? o.items : [];
+            const totalSt = itemsArr.reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty || 0)), 0);
+            if (o.hasPreorder && totalSt === 0) return;
+            const expT = Number(o.expiresAt);
+            if (isNaN(expT) || expT <= 0 || expT > now) return;
+            if (typeof getOrderPaidInfo === 'function' && getOrderPaidInfo(o).paid > 0) return;
+
+            if (o.stockDeducted) {
+                itemsArr.forEach(item => {
+                    const prod = products.find(p => p.sku === item.sku);
+                    if (prod) {
+                        const qtyToRestore = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty || 0);
+                        prod.stock = (Number(prod.stock) || 0) + qtyToRestore;
+                        stockChanged = true;
+                    }
+                });
+                o.stockDeducted = false;
+            }
+
+            o.status = 'cancelled';
+            o.autoExpired = true;
+            o.cancelReason = 'Автоснятие резерва';
+            o.cancelledAt = stamp;
+            expiredCount++;
+        });
+
+        if (expiredCount > 0) {
+            if (stockChanged) safeStorageSet('b2b_products', products);
+            safeStorageSet('b2b_orders', orders);
+            if (!silent && typeof showNotice === 'function') {
+                showNotice(`Срок истёк: автоматически снято ${expiredCount} резерв(ов). Товар возвращён на склад.`, 'Автоснятие резерва', '🔄');
+            }
+        }
+        return expiredCount;
+    }
+
     function init() {
+        migrateDataIntegrity();
+        const autoExpiredOnLoad = autoExpireReserves(true);
         migrateDataIntegrity();
         applySettingsToUI();
         renderClientsTable();
@@ -460,6 +507,27 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             if (found) applyBuyerSessionUI(found);
         }
         fetchNbrbRate(false);
+        if (autoExpiredOnLoad > 0 && typeof showNotice === 'function') {
+            setTimeout(() => {
+                showNotice(`Срок истёк: автоматически снято ${autoExpiredOnLoad} резерв(ов). Товар возвращён в свободную продажу.`, 'Автоснятие резерва', '🔄');
+            }, 400);
+        }
+        if (!window._crmAutoExpireTimer) {
+            window._crmAutoExpireTimer = setInterval(() => {
+                const cnt = autoExpireReserves(false);
+                if (cnt > 0) {
+                    if (typeof renderOrdersTable === 'function') renderOrdersTable();
+                    if (typeof renderBuyerOrders === 'function') renderBuyerOrders();
+                    if (typeof renderBuyerReserves === 'function') renderBuyerReserves();
+                    if (typeof renderCatalog === 'function') renderCatalog(false);
+                    if (typeof renderAdminProducts === 'function') renderAdminProducts();
+                    if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+                    if (typeof renderClientsTable === 'function') renderClientsTable();
+                    if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') renderClientCard();
+                    if (window.crmUpdateStats) window.crmUpdateStats();
+                }
+            }, 60000);
+        }
     }
 
     async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
@@ -1905,7 +1973,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
                             function getOrderKindBadge(o) {
         if (o.status === 'deleted') return '<span class="badge crm-badge-red">Удал</span>';
-        if (o.status === 'cancelled') return '<span class="badge crm-badge-gray">Отмен</span>';
+        if (o.status === 'cancelled') return o.autoExpired ? '<span class="badge crm-badge-gray" title="Резерв снят автоматически по истечении срока">Авто</span>' : '<span class="badge crm-badge-gray">Отмен</span>';
         if (o.isShipped) return '<span class="badge crm-badge-blue">Накл</span>';
         return '<span class="badge badge-yellow">Счет</span>';
     }
@@ -2084,8 +2152,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 statusHtml = `<span class="badge badge-green">Оплачен</span><div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Ожидает отгрузки</div>`;
                 actionsHtml = `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else if (o.status === 'cancelled') {
-                statusHtml = '<span class="badge crm-badge-gray">Отменен</span>';
-                actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>';
+                if (o.autoExpired) {
+                    statusHtml = `<span class="badge crm-badge-gray" title="Срок резерва истёк, товар возвращён на склад">Автоснятие</span>` +
+                        `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Срок истёк • в продаже</div>`;
+                    actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">${escapeHtml(o.cancelledAt || '')}</span>` +
+                        `<button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
+                } else {
+                    statusHtml = '<span class="badge crm-badge-gray">Отменен</span>';
+                    actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>';
+                }
             } else if (isPurePreorder) {
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>` +
@@ -2107,7 +2182,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 : escapeHtml(o.clientName);
 
 
-            const rowStyle = o.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
+            const rowStyle = (o.status === 'deleted' || (o.status === 'cancelled' && o.autoExpired)) ? 'style="opacity: 0.74; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>
                 <td>${getOrderKindBadge(o)}</td>
                 <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть документ">№ ${escapeHtml(o.invoiceNum)}</a></td>
@@ -2264,7 +2339,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 statusHtml = o.isShipped
                     ? `<div class="crm-flex-badges"><span class="badge badge-green">Оплачен</span><span class="badge crm-badge-blue">Отгружен</span></div>${shipNote}`
                     : '<span class="badge badge-green">Оплачен</span>';
-            } else if (o.status === 'cancelled') statusHtml = '<span class="badge crm-badge-gray">Отменен</span>';
+            } else if (o.status === 'cancelled') statusHtml = o.autoExpired ? '<span class="badge crm-badge-gray" title="Срок резерва истёк, товар возвращён в продажу">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
                        else if (isPurePreorderOrder(o)) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
             else if (hasValidExp && expTime <= now) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
             else {
@@ -3776,7 +3851,7 @@ async function restoreSupplyToTransit(supplyId) {
                     recentBody.innerHTML = recent.map(o => {
                         let st = '';
                         if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
-                        else if (o.status === 'cancelled') st = '<span class="badge crm-badge-gray">Отменен</span>';
+                        else if (o.status === 'cancelled') st = o.autoExpired ? '<span class="badge crm-badge-gray">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
                         else if (isPurePreorderOrder(o)) st = '<span class="badge crm-badge-indigo">Под заказ</span>';
                         else if (o.expiresAt <= now) st = '<span class="badge crm-badge-red">Истек</span>';
                         else st = '<span class="badge badge-yellow">Резерв (ост. ' + Math.max(1, Math.round((o.expiresAt - now) / 3600000)) + ' ч.)</span>';
@@ -3949,7 +4024,7 @@ async function restoreSupplyToTransit(supplyId) {
                     adminRecentBody.innerHTML = recentAll.map(o => {
                         let st = '';
                         if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
-                        else if (o.status === 'cancelled') st = '<span class="badge crm-badge-gray">Отменен</span>';
+                        else if (o.status === 'cancelled') st = o.autoExpired ? '<span class="badge crm-badge-gray">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
                         else if (isPurePreorderOrder(o)) st = '<span class="badge crm-badge-indigo">Под заказ</span>';
                         else if (o.expiresAt <= now) st = '<span class="badge crm-badge-red">Истек</span>';
                         else st = '<span class="badge badge-yellow">Резерв (' + Math.max(1, Math.round((o.expiresAt - now) / 3600000)) + ' ч.)</span>';
@@ -8117,9 +8192,12 @@ let editingSupplyDraft = null;
         );
         if (!ok) return;
 
+        const stamp = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         targets.forEach(o => {
             o.status = 'cancelled';
-            o.cancelReason = 'Автоматическое снятие просроченного резерва';
+            o.autoExpired = true;
+            o.cancelReason = 'Автоснятие резерва';
+            o.cancelledAt = stamp;
         });
         safeStorageSet('b2b_orders', orders);
         renderOrdersTable();
