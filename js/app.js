@@ -199,6 +199,21 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         return isNaN(ts) ? fallbackTs : ts;
     }
 
+    function isDateStrInRange(dateStr, fromIso, toIso) {
+        if (!fromIso && !toIso) return true;
+        const ts = parseRuDateToTs(dateStr, 0);
+        if (!ts) return false;
+        if (fromIso) {
+            const fromTs = new Date(fromIso + 'T00:00:00').getTime();
+            if (!isNaN(fromTs) && ts < fromTs) return false;
+        }
+        if (toIso) {
+            const toTs = new Date(toIso + 'T23:59:59.999').getTime();
+            if (!isNaN(toTs) && ts > toTs) return false;
+        }
+        return true;
+    }
+
     function compressImageFile(file, maxW, maxH, callback) {
         const reader = new FileReader();
         reader.onload = function(evt) {
@@ -1839,7 +1854,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             else if (statusFilter === 'cancelled') matchStatus = isCancelled;
             else if (statusFilter === 'deleted') matchStatus = isDeleted;
 
-            return matchText && matchClient && matchStatus;
+            const matchDate = isDateStrInRange(o.date, document.getElementById('orderDateFrom')?.value || '', document.getElementById('orderDateTo')?.value || '');
+            return matchText && matchClient && matchStatus && matchDate;
         });
 
         if (sortMode === 'oldest') filtered.sort((a, b) => Number(a.id) - Number(b.id));
@@ -3378,7 +3394,10 @@ async function restoreSupplyToTransit(supplyId) {
             '<div class="card">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
                     '<h3 style="margin:0;">Журнал поставок и заказов поставщикам</h3>' +
-                    '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminNewSupplyModal()">+ Новая поставка</button>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="exportSuppliesExcel()">📊 Excel</button>' +
+                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminNewSupplyModal()">+ Новая поставка</button>' +
+                    '</div>' +
                 '</div>' +
                 '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
 
@@ -3951,6 +3970,43 @@ async function restoreSupplyToTransit(supplyId) {
         newOrderBtn.parentNode.insertBefore(wrap, newOrderBtn);
         wrap.appendChild(btn);
         wrap.appendChild(newOrderBtn);
+    })();
+
+    function exportSuppliesExcel() {
+        if (!requireXlsx()) return;
+        const list = Array.isArray(window._lastFilteredSupplies) ? window._lastFilteredSupplies : (supplies || []);
+        if (list.length === 0) { showNotice('Нет поставок для выгрузки по текущему фильтру.', 'Нет данных', '📄'); return; }
+        const rows = [['№ Накладной', 'Статус', 'Дата', 'Поставщик', 'Валюта', 'Сумма', 'Оплачено', 'Остаток', 'Позиции', 'Примечание']];
+        list.forEach(x => {
+            const { paid, left } = getSupplierPaidInfo(x);
+            const st = x.status === 'deleted' ? 'Аннулирован' : (x.status === 'received' ? 'На складе' : 'В пути');
+            const itemsTxt = (x.items || []).map(i => `${i.sku} (${i.qty} ${i.unit || 'шт.'})`).join('; ');
+            rows.push([`№ ${x.docNum || x.id}`, st, x.date || '', x.supplierName || '', x.currency || 'EUR', +(Number(x.totalAmount) || 0).toFixed(2), paid, left, itemsTxt, x.note || '']);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 18 }, { wch: 26 }, { wch: 8 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 44 }, { wch: 26 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Поставки');
+        XLSX.writeFile(wb, `Postavki_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        showToast(`Выгружено поставок: ${list.length}`, 'success');
+    }
+
+    (function injectDateFilters() {
+        function addPair(anchorId, fromId, toId, renderFnName) {
+            const anchor = document.getElementById(anchorId);
+            if (!anchor || !anchor.parentElement || document.getElementById(fromId)) return;
+            const wrap = document.createElement('div');
+            wrap.style.cssText = 'display:flex; align-items:center; gap:6px; flex-wrap:nowrap;';
+            wrap.innerHTML =
+                `<span style="font-size:12px; color:var(--text-muted); white-space:nowrap;">с</span>` +
+                `<input type="date" id="${fromId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата с">` +
+                `<span style="font-size:12px; color:var(--text-muted); white-space:nowrap;">по</span>` +
+                `<input type="date" id="${toId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата по">` +
+                `<button type="button" class="btn btn-outline" style="height:39px !important; padding:0 10px !important; font-size:12px !important;" title="Сбросить период" onclick="document.getElementById('${fromId}').value=''; document.getElementById('${toId}').value=''; ${renderFnName}();">✕</button>`;
+            anchor.parentElement.appendChild(wrap);
+        }
+        addPair('orderSearchInput', 'orderDateFrom', 'orderDateTo', 'renderOrdersTable');
+        addPair('paymentSearchInput', 'paymentDateFrom', 'paymentDateTo', 'renderPaymentsTable');
     })();
 
     function exportAdminCatalogExcel() {
@@ -5150,7 +5206,8 @@ async function restoreSupplyToTransit(supplyId) {
             else if (typeFilter === 'direct') matchType = item.kind === 'direct';
             else if (typeFilter === 'offset') matchType = item.kind === 'offset';
             else if (typeFilter === 'refund') matchType = item.kind === 'refund';
-            return matchText && matchClient && matchType;
+            const matchDate = isDateStrInRange(item.date, document.getElementById('paymentDateFrom')?.value || '', document.getElementById('paymentDateTo')?.value || '');
+            return matchText && matchClient && matchType && matchDate;
         });
 
         if (sortMode === 'oldest') filtered.sort((a, b) => a.sortId - b.sortId);
@@ -6492,6 +6549,7 @@ let editingSupplyDraft = null;
             supCountBadge.textContent = `Показано: ${filtered.length} из ${(supplies || []).length}`;
         }
 
+        window._lastFilteredSupplies = filtered;
         if (filtered.length === 0) {
 
             tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:20px;">Поставки не найдены</td></tr>';
