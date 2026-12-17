@@ -1827,7 +1827,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const search = (document.getElementById('adminProductSearch')?.value || '').toLowerCase();
         const matches = products.filter(p => String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search));
         const filtered = matches.slice(0, 200);
-        tbody.innerHTML = filtered.map(p => `<tr><td><strong>${escapeHtml(p.sku)}</strong></td><td>${escapeHtml(p.name)}</td><td>${(parseFloat(p.price) || 0).toFixed(2)} €</td><td>${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>
+        tbody.innerHTML = filtered.map(p => `<tr><td><strong>${escapeHtml(p.sku)}</strong></td><td>${escapeHtml(p.name)}</td><td>${(parseFloat(p.price) || 0).toFixed(2)} €</td><td style="cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>
             <td><div style="display: flex; gap: 6px; align-items: center;">
                 <button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="editSingleProduct('${escapeJsStr(p.sku)}')">Изменить</button>
                 <button type="button" class="btn btn-danger" style="padding:4px 10px; font-size:12px;" onclick="deleteSingleProduct('${escapeJsStr(p.sku)}')">Удалить</button>
@@ -2461,7 +2461,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td style="text-align:center;">${escapeHtml(it.unit)}</td>` +
                 `<td style="text-align:center;"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" style="${reqInputStyle}"></td>` +
                 `<td style="text-align:center;"><input type="number" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" style="${naklInputStyle}"></td>` +
-                `<td style="text-align:center;"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
+                `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
@@ -4191,7 +4191,7 @@ async function restoreSupplyToTransit(supplyId) {
             return `<tr>
                 <td><strong>${escapeHtml(p.sku)}</strong></td>
                 <td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>
-                <td style="text-align: center;">${stockBadge}${reserveNote}</td>
+                <td style="text-align: center; cursor: pointer; user-select: none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${stockBadge}${reserveNote}</td>
                 <td style="text-align: center;">${inTransitHtml}</td>
                 <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
                 <td class="price-cell" style="text-align: right; font-weight: 700; color: var(--primary);">${baseByn}${BYN_ICON}</td>
@@ -6790,7 +6790,7 @@ let editingSupplyDraft = null;
                 `<td style="text-align:center;">${escapeHtml(it.unit)}</td>` +
                 `<td style="text-align:center;"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" style="${reqStyle}"></td>` +
                 `<td style="text-align:center;"><input type="number" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" style="${recStyle}"></td>` +
-                `<td style="text-align:center;"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
+                `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.cost.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
                 `<td style="text-align:center;">${!isLocked ? `<button type="button" onclick="removeDraftSupplyItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
@@ -7221,4 +7221,248 @@ let editingSupplyDraft = null;
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
         showToast(`Оплата ${addSum.toFixed(2)} ${curr} по поставке № ${sup.docNum || sup.id} проведена`, 'success');
+    }
+
+    // === ДВИЖЕНИЕ ТОВАРА ПО АРТИКУЛУ (двойной клик по остатку) ===
+    let _skuMovementCtx = { sku: '', rows: [], filter: 'all', unit: 'шт.' };
+
+    function ensureSkuMovementModal() {
+        let modal = document.getElementById('skuMovementModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'skuMovementModal';
+        modal.className = 'modal';
+        modal.style.zIndex = '650';
+        modal.innerHTML =
+            '<div class="modal-content" style="max-width: 980px; width: 96%; max-height: 90vh; display:flex; flex-direction:column;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">' +
+                    '<div>' +
+                        '<h3 id="skuMoveTitle" style="margin:0; font-size:17px;">📦 Движение по артикулу</h3>' +
+                        '<div id="skuMoveSubtitle" style="font-size:12px; color:var(--text-muted); margin-top:3px;"></div>' +
+                    '</div>' +
+                    '<button type="button" onclick="closeSkuMovementModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>' +
+                '</div>' +
+                '<div id="skuMoveSummary" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;"></div>' +
+                '<div id="skuMoveFilters" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">' +
+                    '<button type="button" class="btn btn-outline" data-skuf="all" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27all\x27)">Все</button>' +
+                    '<button type="button" class="btn btn-outline" data-skuf="in" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27in\x27)">Приходы</button>' +
+                    '<button type="button" class="btn btn-outline" data-skuf="out" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27out\x27)">Отгрузки / оплаты</button>' +
+                    '<button type="button" class="btn btn-outline" data-skuf="pending" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27pending\x27)">Резерв / в пути</button>' +
+                '</div>' +
+                '<div style="flex:1; overflow:auto; border:1px solid var(--border); border-radius:8px; max-height:52vh;">' +
+                    '<table style="width:100%; border-collapse:collapse;">' +
+                        '<thead><tr>' +
+                            '<th style="width:92px;">Операция</th>' +
+                            '<th style="width:130px;">Дата</th>' +
+                            '<th>Документ</th>' +
+                            '<th>Контрагент</th>' +
+                            '<th style="text-align:right; width:92px;">Кол-во</th>' +
+                            '<th style="text-align:right; width:110px;">Цена</th>' +
+                            '<th>Примечание</th>' +
+                        '</tr></thead>' +
+                        '<tbody id="skuMoveTableBody"></tbody>' +
+                    '</table>' +
+                '</div>' +
+                '<div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; margin-top:10px; border-top:1px solid var(--border);">' +
+                    '<button type="button" class="btn btn-outline" onclick="closeSkuMovementModal()">Закрыть</button>' +
+                '</div>' +
+            '</div>';
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeSkuMovementModal();
+        });
+        document.body.appendChild(modal);
+        return modal;
+    }
+
+    function buildSkuMovementHistory(sku) {
+        const target = String(sku || '').trim().toLowerCase();
+        const now = Date.now();
+        const rows = [];
+        let totalIn = 0;
+        let totalOut = 0;
+        let totalTransit = 0;
+        let totalReserved = 0;
+
+        (supplies || []).forEach(s => {
+            if (!s || s.status === 'deleted') return;
+            const items = Array.isArray(s.items) ? s.items : [];
+            items.forEach(it => {
+                if (String(it.sku || '').trim().toLowerCase() !== target) return;
+                const qty = Number(it.qty) || Number(it.reqQty) || 0;
+                if (qty <= 0) return;
+                const curr = s.currency || 'EUR';
+                const cost = Number(it.cost) || 0;
+                const isReceived = s.status === 'received';
+                const dateStr = isReceived ? (s.receivedAt || s.date || '') : (s.date || '');
+                if (isReceived) totalIn += qty;
+                else totalTransit += qty;
+
+                rows.push({
+                    sortTs: parseRuDateToTs(dateStr, s.id || 0),
+                    group: isReceived ? 'in' : 'pending',
+                    badgeText: isReceived ? 'Приход' : 'В пути',
+                    badgeStyle: isReceived ? 'background:#d1fae5; color:#065f46;' : 'background:#e0e7ff; color:#1e40af;',
+                    date: dateStr,
+                    docType: 'supply',
+                    docId: s.id,
+                    docLabel: `Приход № ${s.docNum || s.id}`,
+                    party: s.supplierName || 'Поставщик',
+                    qtyText: isReceived ? `+${qty}` : `${qty} (ждём)`,
+                    qtyColor: isReceived ? 'var(--success)' : '#1e40af',
+                    priceText: cost > 0 ? `${cost.toFixed(2)} ${curr}` : '—',
+                    note: isReceived ? (s.note || 'Оприходовано на склад') : (s.note || 'Ожидается поставка')
+                });
+            });
+        });
+
+        (orders || []).forEach(o => {
+            if (!o || o.status === 'deleted' || o.status === 'cancelled') return;
+            const items = Array.isArray(o.items) ? o.items : [];
+            items.forEach(it => {
+                if (String(it.sku || '').trim().toLowerCase() !== target) return;
+                const qty = Number(it.qty) || Number(it.reqQty) || 0;
+                if (qty <= 0) return;
+                let priceText = '—';
+                if (it.priceByn !== undefined && Number(it.priceByn) > 0) {
+                    priceText = `${Number(it.priceByn).toFixed(2)} BYN`;
+                } else if (Number(it.price) > 0) {
+                    const rate = Number(o.rate) || Number(settings.eurRate) || 1;
+                    const disc = Number(o.discount) || 0;
+                    const calcByn = Number(it.price) * rate * (1 - disc / 100);
+                    priceText = `${calcByn.toFixed(2)} BYN`;
+                }
+
+                const isShipped = Boolean(o.isShipped);
+                const isPaid = o.status === 'paid';
+                const paidInfo = typeof getOrderPaidInfo === 'function' ? getOrderPaidInfo(o) : { paid: 0 };
+                const isActiveRes = !isShipped && !isPaid && (o.expiresAt > now || isPurePreorderOrder(o) || paidInfo.paid > 0);
+                if (!isShipped && !isPaid && !isActiveRes) return;
+
+                let group = 'out';
+                let badgeText = 'Отгрузка';
+                let badgeStyle = 'background:#dbeafe; color:#1e40af;';
+                let dateStr = o.shippedAt || o.date || '';
+                let qtyText = `-${qty}`;
+                let qtyColor = 'var(--danger)';
+                let note = o.ttnNumber ? `ТТН: ${o.ttnNumber}` : 'Отгружено клиенту';
+
+                if (!isShipped && isPaid) {
+                    group = 'out';
+                    badgeText = 'Оплачено';
+                    badgeStyle = 'background:#d1fae5; color:#065f46;';
+                    dateStr = o.paidAt || o.date || '';
+                    qtyText = `-${qty}`;
+                    qtyColor = '#065f46';
+                    note = 'Ожидает отгрузки';
+                    totalOut += qty;
+                } else if (!isShipped && isActiveRes) {
+                    group = 'pending';
+                    badgeText = isPurePreorderOrder(o) ? 'Под заказ' : 'Резерв';
+                    badgeStyle = 'background:#fef3c7; color:#92400e;';
+                    dateStr = o.date || '';
+                    qtyText = `${qty} (рез.)`;
+                    qtyColor = '#92400e';
+                    note = isPurePreorderOrder(o) ? 'Позиция под заказ' : 'Активный резерв';
+                    totalReserved += qty;
+                } else {
+                    totalOut += qty;
+                }
+
+                rows.push({
+                    sortTs: parseRuDateToTs(dateStr, o.id || 0),
+                    group,
+                    badgeText,
+                    badgeStyle,
+                    date: dateStr,
+                    docType: 'order',
+                    docId: o.id,
+                    docLabel: `Счёт № ${o.invoiceNum || o.id}`,
+                    party: o.clientName || 'Покупатель',
+                    qtyText,
+                    qtyColor,
+                    priceText,
+                    note
+                });
+            });
+        });
+
+        rows.sort((a, b) => b.sortTs - a.sortTs);
+        return { rows, totalIn, totalOut, totalTransit, totalReserved };
+    }
+
+    function setSkuMovementFilter(filter) {
+        _skuMovementCtx.filter = filter || 'all';
+        const wrap = document.getElementById('skuMoveFilters');
+        if (wrap) {
+            wrap.querySelectorAll('button[data-skuf]').forEach(btn => {
+                const active = btn.dataset.skuf === _skuMovementCtx.filter;
+                btn.style.background = active ? 'var(--primary)' : '';
+                btn.style.color = active ? '#fff' : '';
+                btn.style.borderColor = active ? 'var(--primary)' : '';
+            });
+        }
+        renderSkuMovementRows();
+    }
+
+    function renderSkuMovementRows() {
+        const tbody = document.getElementById('skuMoveTableBody');
+        if (!tbody) return;
+        const f = _skuMovementCtx.filter || 'all';
+        const u = escapeHtml(_skuMovementCtx.unit || 'шт.');
+        const list = _skuMovementCtx.rows.filter(r => f === 'all' || r.group === f);
+        if (list.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:22px; color:var(--text-muted);">Движений по выбранному фильтру пока нет</td></tr>';
+            return;
+        }
+        tbody.innerHTML = list.map(r => {
+            const docFn = r.docType === 'supply'
+                ? `closeSkuMovementModal(); viewSupplyDetails(${r.docId});`
+                : `closeSkuMovementModal(); viewOrderDetails(${r.docId});`;
+            return '<tr>' +
+                `<td><span class="badge" style="${r.badgeStyle}">${r.badgeText}</span></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(r.date || '—')}</td>` +
+                `<td><a href="javascript:void(0)" onclick="${docFn}" style="color:var(--primary); font-weight:700; text-decoration:none;">${escapeHtml(r.docLabel)}</a></td>` +
+                `<td style="font-size:13px;">${escapeHtml(r.party)}</td>` +
+                `<td style="text-align:right; font-weight:700; white-space:nowrap; color:${r.qtyColor};">${escapeHtml(r.qtyText)} ${u}</td>` +
+                `<td style="text-align:right; white-space:nowrap; font-size:13px;">${escapeHtml(r.priceText)}</td>` +
+                `<td style="font-size:12px; color:var(--text-muted);">${escapeHtml(r.note)}</td>` +
+            '</tr>';
+        }).join('');
+    }
+
+    function openSkuMovementModal(sku) {
+        if (!sku) return;
+        const modal = ensureSkuMovementModal();
+        const prod = (products || []).find(p => String(p.sku).trim() === String(sku).trim());
+        const unit = (prod && prod.unit) ? prod.unit : 'шт.';
+        const totalStock = prod ? (Number(prod.stock) || 0) : 0;
+        const reserved = typeof getReservedStock === 'function' ? (Number(getReservedStock(sku)) || 0) : 0;
+        const avail = typeof getAvailableStock === 'function' ? (Number(getAvailableStock(sku)) || 0) : totalStock;
+        const hist = buildSkuMovementHistory(sku);
+
+        _skuMovementCtx = { sku, rows: hist.rows, filter: 'all', unit };
+
+        const titleEl = document.getElementById('skuMoveTitle');
+        const subEl = document.getElementById('skuMoveSubtitle');
+        const sumEl = document.getElementById('skuMoveSummary');
+        if (titleEl) titleEl.textContent = `📦 Движение по артикулу ${sku}`;
+        if (subEl) subEl.textContent = prod ? `${prod.name}${prod.category ? ' • ' + prod.category : ''}` : 'Товар не найден в текущем прайсе (показана история по документам)';
+        if (sumEl) {
+            const u = escapeHtml(unit);
+            sumEl.innerHTML =
+                `<span class="badge badge-green" style="font-size:12px; padding:5px 10px;">На складе: ${totalStock} ${u}</span>` +
+                `<span class="badge" style="background:#fef3c7; color:#92400e; font-size:12px; padding:5px 10px;">В резерве: ${reserved} ${u}</span>` +
+                `<span class="badge" style="background:#dbeafe; color:#1e40af; font-size:12px; padding:5px 10px;">Доступно: ${avail} ${u}</span>` +
+                `<span class="badge" style="background:#d1fae5; color:#065f46; font-size:12px; padding:5px 10px;">Пришло всего: +${hist.totalIn} ${u}</span>` +
+                `<span class="badge" style="background:#fee2e2; color:#991b1b; font-size:12px; padding:5px 10px;">Ушло всего: -${hist.totalOut} ${u}</span>` +
+                (hist.totalTransit > 0 ? `<span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:12px; padding:5px 10px;">🚚 В пути: ${hist.totalTransit} ${u}</span>` : '');
+        }
+
+        setSkuMovementFilter('all');
+        modal.style.display = 'flex';
+    }
+
+    function closeSkuMovementModal() {
+        const modal = document.getElementById('skuMovementModal');
+        if (modal) modal.style.display = 'none';
     }
