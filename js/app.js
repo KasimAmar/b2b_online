@@ -7105,7 +7105,7 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td>${escapeHtml(p.name)}</td>` +
                 `<td class="crm-text-center"><span class="badge badge-green">${p.stock || 0} ${escapeHtml(p.unit || 'шт.')}</span></td>` +
                 `<td class="crm-text-right"><input type="number" step="0.01" min="0" value="${entry.cost}" onchange="setSupplyItemCost('${safeSku}', this.value)" style="width:96px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
-                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" onchange="setSupplyItemQty('${safeSku}', this.value, this)"></td>` +
+                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" onchange="setSupplyItemQty('${safeSku}', this.value, this)" onkeydown="handleNewSupplyQtyKey(event, '${safeSku}', this)"></td>` +
             '</tr>';
         }).join('') + moreRow;
     }
@@ -9011,6 +9011,7 @@ let editingSupplyDraft = null;
         window._crmTableSearchKbdInit = true;
         const TABLE_SEARCH_MAP = {
             adminOrderProdSearch: 'adminOrderProductsBody',
+            supplyProdSearch: 'supplyProductsBody',
             searchInput: 'catalogTableBody'
         };
         const _activeRowIdx = {};
@@ -9074,4 +9075,74 @@ let editingSupplyDraft = null;
                 }
             }, 0);
         });
+    }
+
+    function handleNewSupplyQtyKey(e, sku, inputEl) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const val = String(inputEl.value || '');
+            const alreadyConfirmed = window._crmQtyConfirmedNewSup && window._crmQtyConfirmedNewSup.sku === sku && window._crmQtyConfirmedNewSup.val === val;
+            if (alreadyConfirmed) {
+                window._crmQtyConfirmedNewSup = null;
+                const sInp = document.getElementById('supplyProdSearch');
+                if (sInp) {
+                    sInp.value = '';
+                    renderSupplyProductsList();
+                    setTimeout(() => { sInp.focus(); }, 20);
+                } else {
+                    inputEl.blur();
+                }
+                return;
+            }
+            setSupplyItemQty(sku, inputEl.value, inputEl);
+            window._crmQtyConfirmedNewSup = { sku, val: String(inputEl.value || '') };
+            if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(inputEl);
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            window._crmQtyConfirmedNewSup = null;
+            const sInp = document.getElementById('supplyProdSearch');
+            if (sInp) sInp.focus();
+        }
+    }
+
+    function enhanceModalFullWidthSearch() {
+        const targets = [
+            { inputId: 'adminOrderProdSearch', noteId: 'adminOrderNoteInput' },
+            { inputId: 'supplyProdSearch', noteId: 'supplyNoteInput' }
+        ];
+        targets.forEach(({ inputId, noteId }) => {
+            const inp = document.getElementById(inputId);
+            if (!inp || inp.dataset.fullBarEnhanced === '1') return;
+            const fieldWrap = inp.parentElement;
+            const grid = fieldWrap ? fieldWrap.parentElement : null;
+            if (!grid || !grid.classList.contains('grid-3')) return;
+
+            inp.dataset.fullBarEnhanced = '1';
+            const noteInp = document.getElementById(noteId);
+            if (noteInp && noteInp.parentElement && noteInp.parentElement.parentElement === grid) {
+                noteInp.parentElement.style.gridColumn = 'span 2';
+            }
+
+            const bar = document.createElement('div');
+            bar.className = 'crm-combo-wrap';
+            bar.style.marginBottom = '10px';
+            bar.innerHTML =
+                '<div class="crm-combo-input-row">' +
+                    '<span class="crm-combo-search-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>' +
+                    '<span class="crm-combo-kbd-hint">Alt+↓ / ↑↓ • Enter — выбрать</span>' +
+                '</div>';
+            const row = bar.querySelector('.crm-combo-input-row');
+            inp.classList.add('crm-combo-input');
+            inp.placeholder = 'Начните вводить артикул или название...';
+            row.insertBefore(inp, row.querySelector('.crm-combo-kbd-hint'));
+
+            fieldWrap.remove();
+            grid.parentNode.insertBefore(bar, grid.nextSibling);
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', enhanceModalFullWidthSearch);
+    } else {
+        enhanceModalFullWidthSearch();
     }
