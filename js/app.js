@@ -1207,19 +1207,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 10px; border-radius:6px; margin-top:8px; font-size:13px;">⏳ <strong>Внимание:</strong> ${totalPreorderUnits} ед. оформлены <strong>под заказ</strong> (ориентировочный срок поставки: ${escapeHtml(term)}). Наличие со склада (${totalStockUnits} ед.) поставлено в резерв.</div>`
             : '';
 
-        const modalBox = document.getElementById('orderModalBox');
-        if (modalBox) modalBox.style.maxWidth = '720px';
-        const titleEl = document.querySelector('#orderModal h3');
-        if (titleEl) titleEl.textContent = `Счёт № ${invoiceNum} успешно сформирован`;
-        const footerEl = document.getElementById('orderModalFooter');
-        if (footerEl) {
-            footerEl.innerHTML = `<button type="button" class="btn btn-success" onclick="downloadOrderExcel(${newOrder.id})">📊 Скачать Excel (.xlsx)</button><button type="button" class="btn" onclick="printOrderPdf(${newOrder.id})">🖨️ Печать / PDF</button><button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
-        }
-        document.getElementById('orderSummaryText').innerHTML = `<strong>Счет № ${invoiceNum} (Товар со склада поставлен в резерв на ${hours} ч.)</strong><br>` +
-            `<strong>Поставщик:</strong> ${escapeHtml(settings.companyName)}<br><strong>Покупатель:</strong> ${escapeHtml(currentClient.name)}<br>` +
-            `<strong>Оплата:</strong> ${escapeHtml(payText)} | <strong>Получение:</strong> ${escapeHtml(delivery)}<br><strong>Итоговая сумма с НДС:</strong> ${totalWithVat.toFixed(2)}${BYN_ICON}` +
-            preorderHtml;
-        document.getElementById('orderModal').style.display = 'flex';
+        renderBuyerOrderCard(newOrder, `Счёт № ${invoiceNum} успешно сформирован`, false);
         cart = {}; renderCatalog(false); updateCart(); renderOrdersTable(); renderBuyerOrders(); renderBuyerReserves();
         showToast(`Счёт № ${invoiceNum} оформлен на ${totalWithVat.toFixed(2)} BYN`, 'success');
     }
@@ -2504,6 +2492,164 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
             let editingOrderDraft = null;
 
+
+    function renderBuyerOrderCard(order, modalTitle, showRepeatBtn) {
+        if (!order) return;
+        const titleEl = document.querySelector('#orderModal h3');
+        const modalBox = document.getElementById('orderModalBox');
+        const footerEl = document.getElementById('orderModalFooter');
+        if (modalBox) modalBox.style.maxWidth = '1240px';
+        if (titleEl) titleEl.textContent = modalTitle || `Счёт на оплату № ${order.invoiceNum}`;
+
+        const buyerObj = findClientForOrder(order) || currentClient || {};
+        const sellerUnp = settings.unp ? escapeHtml(settings.unp) : '—';
+        const buyerUnp = buyerObj && buyerObj.unp ? escapeHtml(buyerObj.unp) : '—';
+        const defaultEffRate = +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
+        const docRate = order.docRate ? Number(order.docRate) : defaultEffRate;
+        const docDiscount = order.docDiscount !== undefined ? Number(order.docDiscount) : (buyerObj ? Number(buyerObj.discount) || 0 : 0);
+        const delayDays = buyerObj ? (Number(buyerObj.delayDays) || 0) : 0;
+        const term = order.preorderTerm || settings.preorderTerm || '10–14 раб. дн.';
+        const { paid, left, isFull } = getOrderPaidInfo(order);
+        const now = Date.now();
+        const expTime = Number(order.expiresAt);
+        const hasValidExp = !isNaN(expTime) && expTime > 0;
+
+        let statusBadge = '<span class="badge badge-yellow">Резерв</span>';
+        let canCancel = false;
+        if (order.status === 'deleted') {
+            statusBadge = '<span class="badge crm-badge-red">Аннулирован</span>';
+        } else if (order.status === 'cancelled') {
+            statusBadge = order.autoExpired
+                ? '<span class="badge crm-badge-gray">Автоснятие</span>'
+                : '<span class="badge crm-badge-gray">Отменён</span>';
+        } else if (order.isShipped) {
+            statusBadge = isFull
+                ? '<span class="badge badge-green">Оплачен • Отгружен</span>'
+                : '<span class="badge crm-badge-blue">Отгружен</span>';
+        } else if (order.status === 'paid' || isFull) {
+            statusBadge = '<span class="badge badge-green">Оплачен</span>';
+        } else if (hasValidExp && expTime <= now) {
+            statusBadge = '<span class="badge crm-badge-red">Резерв истёк</span>';
+            canCancel = true;
+        } else {
+            const hrs = hasValidExp ? Math.max(1, Math.round((expTime - now) / 3600000)) : null;
+            statusBadge = hrs ? `<span class="badge badge-yellow">Резерв (~${hrs} ч.)</span>` : '<span class="badge badge-yellow">Резерв</span>';
+            canCancel = true;
+        }
+
+        const cancelBtnHtml = (canCancel && order.status === 'reserved' && !order.isShipped)
+            ? `<button type="button" class="btn btn-outline crm-btn-xs" style="border-color:#fecaca; color:#b91c1c; background:#fff; padding:4px 10px; font-size:12px;" onclick="cancelBuyerOrderFromModal(${order.id})">Отменить заказ</button>`
+            : '';
+
+        let sumBynNoVat = 0, totalWeight = 0, sumEurWithVat = 0;
+        const itemsArr = Array.isArray(order.items) ? order.items : [];
+        const rowsHtml = itemsArr.map((it, idx) => {
+            const qty = Number(it.qty) || 0;
+            const priceByn = Number(it.priceByn ?? it.price ?? 0);
+            const rowSum = +(priceByn * qty).toFixed(2);
+            const rowVat = +(rowSum * 0.20).toFixed(2);
+            const rowWithVat = +(rowSum + rowVat).toFixed(2);
+            const baseEur = it.baseEur !== undefined
+                ? Number(it.baseEur)
+                : (docRate > 0 ? +((priceByn * 1.20) / docRate / (1 - docDiscount / 100 || 1)).toFixed(2) : 0);
+            const discEur = +(baseEur * (1 - docDiscount / 100)).toFixed(2);
+            const prod = (products || []).find(p => String(p.sku) === String(it.sku));
+            const wt = Number(it.weight ?? (prod ? prod.weight : 0)) || 0;
+
+            sumBynNoVat += rowSum;
+            totalWeight += wt * qty;
+            sumEurWithVat += discEur * qty;
+
+            let noteBadge = '';
+            if (it.preorderQty > 0) {
+                noteBadge = it.stockQty > 0
+                    ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${it.stockQty} склад + ${it.preorderQty} под заказ (${escapeHtml(term)})</span></div>`
+                    : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">Под заказ (${escapeHtml(term)})</span></div>`;
+            }
+
+            return `<tr>` +
+                `<td style="text-align:center; color:var(--text-muted);">${idx + 1}</td>` +
+                `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
+                `<td style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
+                `<td class="crm-text-center" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
+                `<td class="crm-text-center"><strong>${qty}</strong></td>` +
+                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
+                `<td style="text-align:right; white-space:nowrap;">${priceByn.toFixed(2)}${BYN_ICON}</td>` +
+                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
+                `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
+                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
+                `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${BYN_ICON}</td>` +
+            `</tr>`;
+        }).join('');
+
+        sumBynNoVat = +sumBynNoVat.toFixed(2);
+        const vatByn = +(sumBynNoVat * 0.20).toFixed(2);
+        const totalBynVat = order.totalWithVat !== undefined ? Number(order.totalWithVat) : +(sumBynNoVat + vatByn).toFixed(2);
+
+        const shipLine = order.isShipped
+            ? `<div style="grid-column:1 / -1; color:#1e40af; font-size:12px;">Отгружен: <strong>${escapeHtml(order.shippedAt || '')}</strong>${order.ttnNumber ? ` • ТТН: <strong>${escapeHtml(order.ttnNumber)}</strong>` : ''}</div>`
+            : '';
+        const payRow = paid > 0
+            ? `<div style="display:flex; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); font-size:12px;"><span class="crm-muted">Оплачено / Остаток:</span><span><strong style="color:var(--success);">${paid.toFixed(2)}${BYN_ICON}</strong> / <strong>${left.toFixed(2)}${BYN_ICON}</strong></span></div>`
+            : '';
+
+        document.getElementById('orderSummaryText').innerHTML =
+            `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
+                `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:stretch;">` +
+                    `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
+                        `<div>` +
+                            `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">${statusBadge}${cancelBtnHtml}</div>` +
+                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:12px;">` +
+                                `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${sellerUnp}</strong></div></div>` +
+                                `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(order.clientName)}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${buyerUnp}</strong></div></div>` +
+                                `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(order.date)}</strong></div>` +
+                                `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${delayDays} дн. / ${docDiscount}%</strong></div>` +
+                                shipLine +
+                            `</div>` +
+                        `</div>` +
+                        `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:8px; background:#fff; border:1px solid #dbeafe; padding:6px 12px; border-radius:8px; font-size:12px;">` +
+                            `<span style="color:#1e40af; font-weight:600;">Курс на момент заказа:</span>` +
+                            `<strong style="color:#0f172a;">${docRate.toFixed(4)} BYN/EUR</strong>` +
+                        `</div>` +
+                    `</div>` +
+                    `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
+                        `<div class="crm-summary-row"><span class="crm-muted">Сумма EUR (с НДС):</span><strong>${sumEurWithVat.toFixed(2)} EUR</strong></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">Сумма BYN (без НДС):</span><strong>${sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">НДС (20%):</span><strong>${vatByn.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong class="crm-primary">${totalBynVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:var(--text-muted);"><span>Общий вес:</span><span>${totalWeight.toFixed(2)} кг</span></div>` +
+                        payRow +
+                    `</div>` +
+                `</div>` +
+            `</div>` +
+            `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 4px;">` +
+                `<table class="crm-fs-12">` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Кол-во</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th></tr></thead>` +
+                    `<tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций</td></tr>'}</tbody>` +
+                `</table>` +
+            `</div>`;
+
+        if (footerEl) {
+            const repeatHtml = showRepeatBtn
+                ? `<button type="button" class="btn btn-outline" onclick="repeatOrder(${order.id}); closeOrderModal();">↻ Повторить заказ</button>`
+                : '';
+            footerEl.innerHTML =
+                `<button type="button" class="btn btn-success" onclick="downloadOrderExcel(${order.id})">📊 Скачать Excel (.xlsx)</button>` +
+                `<button type="button" class="btn" onclick="printOrderPdf(${order.id})">🖨️ Печать / PDF</button>` +
+                repeatHtml +
+                `<button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
+        }
+        document.getElementById('orderModal').style.display = 'flex';
+    }
+
+    async function cancelBuyerOrderFromModal(orderId) {
+        await cancelBuyerReserve(orderId);
+        const ord = orders.find(o => o.id === orderId);
+        if (ord && ord.status === 'cancelled') {
+            closeOrderModal();
+        }
+    }
+
     function viewOrderDetails(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
@@ -2515,41 +2661,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const footerEl = document.getElementById('orderModalFooter');
 
         if (!isAdminMode) {
-            if (modalBox) modalBox.style.maxWidth = '740px';
-            if (titleEl) titleEl.textContent = `Состав заказа по счету № ${order.invoiceNum}`;
-            const term = order.preorderTerm || settings.preorderTerm || '10–14 раб. дн.';
-            const itemsHtml = order.items.map((i, idx) => {
-                let noteBadge = '';
-                if (i.preorderQty > 0) {
-                    noteBadge = i.stockQty > 0
-                        ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${i.stockQty} склад + ⏳ ${i.preorderQty} под заказ (${escapeHtml(term)})</span></div>`
-                        : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">⏳ Под заказ (${escapeHtml(term)})</span></div>`;
-                }
-                const rowSum = +(i.price * i.qty).toFixed(2);
-                return `<tr>
-                    <td class="crm-text-center">${idx + 1}</td>
-                    <td><strong>${escapeHtml(i.sku)}</strong></td>
-                    <td>${escapeHtml(i.name)}${noteBadge}</td>
-                    <td style="white-space:nowrap;">${i.qty} ${escapeHtml(i.unit || 'шт.')}</td>
-                    <td style="white-space:nowrap;">${i.price.toFixed(2)}${BYN_ICON}</td>
-                    <td style="white-space:nowrap;"><strong>${rowSum.toFixed(2)}${BYN_ICON}</strong></td>
-                </tr>`;
-            }).join('');
-
-            const { paid, left } = getOrderPaidInfo(order);
-            const shipBlock = order.isShipped ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">🚚 <strong>Отгружен:</strong> ${escapeHtml(order.shippedAt || '')}${order.ttnNumber ? ` • <strong>ТТН:</strong> ${escapeHtml(order.ttnNumber)}` : ''}</div>` : '';
-            const paymentsBlock = paid > 0 ? `<div style="background:#f8fafc; border:1px solid var(--border); padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;"><strong>Оплачено:</strong> <span style="color:var(--success); font-weight:700;">${paid.toFixed(2)}${BYN_ICON}</span> | <strong>Остаток:</strong> <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>` : '';
-
-            document.getElementById('orderSummaryText').innerHTML =
-                `<div style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:13px; color:var(--text-muted);"><span><strong>Дата:</strong> ${escapeHtml(order.date)}</span><span><strong>Покупатель:</strong> ${escapeHtml(order.clientName)}</span></div>` +
-                shipBlock + paymentsBlock +
-                `<div style="max-height:55vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;"><table class="crm-fs-13"><thead><tr><th>№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>${itemsHtml}</tbody></table></div>` +
-                `<div style="text-align:right; font-size:16px;"><strong>Итого с НДС: <span class="crm-primary">${order.totalWithVat.toFixed(2)}${BYN_ICON}</span></strong></div>`;
-
-            if (footerEl) {
-                footerEl.innerHTML = `<button type="button" class="btn btn-success" onclick="downloadOrderExcel(${order.id})">📊 Скачать Excel (.xlsx)</button><button type="button" class="btn" onclick="printOrderPdf(${order.id})">🖨️ Печать / PDF</button><button type="button" class="btn btn-outline" onclick="repeatOrder(${order.id}); closeOrderModal();">↻ Повторить заказ</button><button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
-            }
-            document.getElementById('orderModal').style.display = 'flex';
+            renderBuyerOrderCard(order, `Счёт на оплату № ${order.invoiceNum}`, true);
             return;
         }
 
