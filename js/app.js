@@ -4458,6 +4458,10 @@ async function restoreSupplyToTransit(supplyId) {
             c.phone ? `Тел: ${c.phone}` : ''
         ].filter(Boolean);
         const reqSubtitle = reqParts.length > 0 ? reqParts.join(' • ') : 'Реквизиты организации не заполнены';
+        const freeAdvanceForBtn = getClientFreeAdvance(c);
+        const unpaidForBtn = getClientUnpaidOrdersForAllocation(c);
+        const canApplyAdvance = freeAdvanceForBtn > 0.009 && unpaidForBtn.length > 0;
+        const maxApplyAmt = canApplyAdvance ? Math.min(freeAdvanceForBtn, unpaidForBtn.reduce((s, u) => s + u.left, 0)) : 0;
 
         container.innerHTML =
             '<div class="crm-page-heading">' +
@@ -4477,6 +4481,7 @@ async function restoreSupplyToTransit(supplyId) {
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
                         `<button type="button" class="btn" onclick="openAdminPaymentModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportClientReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
+                        (canApplyAdvance ? `<button type="button" class="btn btn-outline" style="color:var(--primary); border-color:var(--primary);" onclick="applyClientAdvanceToUnpaid(${idx})">⚡ Зачесть аванс (${maxApplyAmt.toFixed(2)} BYN)</button>` : '') +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
                     '</div>' +
 
@@ -4846,7 +4851,133 @@ async function restoreSupplyToTransit(supplyId) {
 
 
 
-               function onAdminPayClientChange() {
+    function getClientFreeAdvance(c) {
+        if (!c) return 0;
+        const freeAdvance = Array.isArray(c.directPayments)
+            ? c.directPayments.reduce((s, dp) => s + Math.max(0, Number(dp.amount) || 0), 0)
+            : 0;
+        const alreadyRefunded = Array.isArray(c.refundHistory)
+            ? c.refundHistory.reduce((s, r) => s + Math.max(0, Number(r.amount) || 0), 0)
+            : 0;
+        return Math.max(0, +(freeAdvance - alreadyRefunded).toFixed(2));
+    }
+
+    function getClientUnpaidOrdersForAllocation(c) {
+        if (!c) return [];
+        const now = Date.now();
+        const clientOrders = orders.filter(o => isOrderForClient(o, c));
+        const list = [];
+        clientOrders.forEach(o => {
+            if (o.status === 'deleted' || o.status === 'cancelled') return;
+            const info = getOrderPaidInfo(o);
+            if (info.left <= 0.009) return;
+            if (o.isShipped) {
+                list.push({
+                    order: o,
+                    total: info.total,
+                    paid: info.paid,
+                    left: info.left,
+                    priority: 1,
+                    sortTs: parseRuDateToTs(o.shippedAt || o.date, o.id)
+                });
+            } else if (o.expiresAt > now || isPurePreorderOrder(o) || info.paid > 0) {
+                list.push({
+                    order: o,
+                    total: info.total,
+                    paid: info.paid,
+                    left: info.left,
+                    priority: 2,
+                    sortTs: parseRuDateToTs(o.date, o.id)
+                });
+            }
+        });
+        list.sort((a, b) => (a.priority - b.priority) || (a.sortTs - b.sortTs) || (a.order.id - b.order.id));
+        return list;
+    }
+
+    function applyPaymentToOrder(order, amount, meta) {
+        const payVal = +Number(amount).toFixed(2);
+        if (!order || payVal <= 0.009) return { applied: 0, becameFull: false };
+        if (!Array.isArray(order.payments)) order.payments = [];
+        order.payments.push({
+            amount: payVal,
+            date: meta.date,
+            docNum: meta.docNum || 'п/п',
+            method: meta.method || 'Безнал (р/с)',
+            note: meta.note || ''
+        });
+        const info = getOrderPaidInfo(order);
+        order.paidAmount = info.paid;
+        let becameFull = false;
+        if (info.isFull) {
+            becameFull = order.status !== 'paid';
+            deductOrderStockOnce(order);
+            order.status = 'paid';
+            if (!order.isShipped) order.paidAt = meta.date;
+        }
+        return { applied: payVal, becameFull, left: info.left };
+    }
+
+    function ensureAdminPaymentAllocationUI() {
+        if (document.getElementById('adminPayAllocWrap')) return;
+        const docNumEl = document.getElementById('adminPayDocNum');
+        if (!docNumEl || !docNumEl.parentElement || !docNumEl.parentElement.parentElement) return;
+        const grid = docNumEl.parentElement.parentElement;
+        const wrap = document.createElement('div');
+        wrap.id = 'adminPayAllocWrap';
+        wrap.style.gridColumn = '1 / -1';
+        wrap.innerHTML =
+            '<label>Распределение оплаты</label>' +
+            '<select id="adminPayAllocMode" onchange="onAdminPayAllocChange()">' +
+                '<option value="fifo">Автоматически закрывать неоплаченные (FIFO)</option>' +
+                '<option value="order">Конкретный счёт / накладная</option>' +
+                '<option value="advance">Без привязки (в свободный аванс)</option>' +
+            '</select>' +
+            '<div id="adminPayOrderSelectWrap" style="display:none; margin-top:8px;">' +
+                '<label style="font-size:12px;">Выберите счёт или накладную</label>' +
+                '<select id="adminPayOrderSelect" onchange="onAdminPayOrderChange()"></select>' +
+            '</div>';
+        grid.appendChild(wrap);
+    }
+
+    function updateAdminPayOrderHint() {
+        const hintEl = document.getElementById('adminPayOrderHint');
+        if (!hintEl) return;
+        const idx = parseInt(document.getElementById('adminPayClientSelect')?.value, 10);
+        const c = clients[idx];
+        if (!c) return;
+        const mode = document.getElementById('adminPayAllocMode')?.value || 'fifo';
+        const unpaid = getClientUnpaidOrdersForAllocation(c);
+
+        if (mode === 'advance') {
+            hintEl.textContent = 'Вся сумма зачислится в свободный аванс клиента (неоплаченные счета останутся открытыми до зачёта).';
+        } else if (mode === 'order') {
+            const ordId = parseInt(document.getElementById('adminPayOrderSelect')?.value, 10);
+            const target = unpaid.find(u => u.order.id === ordId);
+            if (target) {
+                hintEl.textContent = `Оплата пойдёт на ${target.order.isShipped ? 'накладную' : 'счёт'} № ${target.order.invoiceNum} (остаток ${target.left.toFixed(2)} BYN). Излишек — в свободный аванс.`;
+            } else {
+                hintEl.textContent = 'Неоплаченных счетов нет — вся сумма пойдёт в свободный аванс.';
+            }
+        } else {
+            if (unpaid.length > 0) {
+                const totalUnpaid = unpaid.reduce((s, u) => s + u.left, 0);
+                hintEl.textContent = `Сначала закроются неоплаченные накладные, затем счета (всего ${unpaid.length} шт. на ${totalUnpaid.toFixed(2)} BYN). Остаток — в свободный аванс.`;
+            } else {
+                hintEl.textContent = 'У клиента нет неоплаченных счетов — сумма зачислится в свободный аванс.';
+            }
+        }
+    }
+
+    function onAdminPayAllocChange() {
+        const mode = document.getElementById('adminPayAllocMode')?.value || 'fifo';
+        const ordWrap = document.getElementById('adminPayOrderSelectWrap');
+        if (ordWrap) ordWrap.style.display = mode === 'order' ? 'block' : 'none';
+        updateAdminPayOrderHint();
+    }
+
+    function onAdminPayClientChange() {
+        ensureAdminPaymentAllocationUI();
         const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
         const c = clients[idx];
         if (!c) return;
@@ -4854,23 +4985,56 @@ async function restoreSupplyToTransit(supplyId) {
         const saldo = getClientRealSaldo(c);
         const debtVal = saldo < -0.009 ? Math.abs(saldo) : 0;
         const advanceBal = saldo > 0.009 ? saldo : 0;
+        const unpaid = getClientUnpaidOrdersForAllocation(c);
+        const freeAdv = getClientFreeAdvance(c);
 
         const summaryEl = document.getElementById('adminPayClientSummary');
         if (summaryEl) {
             summaryEl.innerHTML =
                 `<span>Долг клиента: <strong style="color:${debtVal > 0 ? 'var(--danger)' : 'var(--text-muted)'};">${debtVal.toFixed(2)}${BYN_ICON}</strong></span>` +
                 `<span>Переплата (аванс): <strong style="color:${advanceBal > 0 ? 'var(--success)' : 'var(--text-muted)'};">${advanceBal.toFixed(2)}${BYN_ICON}</strong></span>` +
+                `<span>Свободный аванс: <strong style="color:${freeAdv > 0 ? 'var(--primary)' : 'var(--text-muted)'};">${freeAdv.toFixed(2)}${BYN_ICON}</strong></span>` +
+                `<span>Неоплач.: <strong>${unpaid.length} док.</strong></span>` +
                 `<span>Отсрочка: <strong>${c.delayDays || 0} дн.</strong></span>`;
         }
 
-        const amtInp = document.getElementById('adminPayAmount');
-        if (amtInp) amtInp.value = debtVal > 0 ? debtVal.toFixed(2) : '';
+        const ordSel = document.getElementById('adminPayOrderSelect');
+        if (ordSel) {
+            if (unpaid.length === 0) {
+                ordSel.innerHTML = '<option value="">Нет неоплаченных счетов / накладных</option>';
+            } else {
+                ordSel.innerHTML = unpaid.map(u => {
+                    const kind = u.order.isShipped ? 'Накл.' : 'Счёт';
+                    return `<option value="${u.order.id}">${kind} № ${escapeHtml(u.order.invoiceNum)} от ${escapeHtml(u.order.date)} — ост. ${u.left.toFixed(2)} BYN (из ${u.total.toFixed(2)})</option>`;
+                }).join('');
+            }
+        }
 
-        const hintEl = document.getElementById('adminPayOrderHint');
-        if (hintEl) hintEl.textContent = 'Сумма зачисляется на счёт клиента и автоматически учитывается в общем сальдо.';
+        const modeSel = document.getElementById('adminPayAllocMode');
+        if (modeSel) {
+            modeSel.value = unpaid.length > 0 ? 'fifo' : 'advance';
+        }
+        onAdminPayAllocChange();
+
+        const amtInp = document.getElementById('adminPayAmount');
+        if (amtInp) {
+            if (debtVal > 0) amtInp.value = debtVal.toFixed(2);
+            else if (unpaid.length > 0) amtInp.value = unpaid[0].left.toFixed(2);
+            else amtInp.value = '';
+        }
     }
 
-    function onAdminPayOrderChange() {}
+    function onAdminPayOrderChange() {
+        const idx = parseInt(document.getElementById('adminPayClientSelect')?.value, 10);
+        const c = clients[idx];
+        const ordId = parseInt(document.getElementById('adminPayOrderSelect')?.value, 10);
+        if (c && ordId) {
+            const target = getClientUnpaidOrdersForAllocation(c).find(u => u.order.id === ordId);
+            const amtInp = document.getElementById('adminPayAmount');
+            if (target && amtInp) amtInp.value = target.left.toFixed(2);
+        }
+        updateAdminPayOrderHint();
+    }
 
     function submitAdminPayment() {
         const idx = parseInt(document.getElementById('adminPayClientSelect').value, 10);
@@ -4890,15 +5054,50 @@ async function restoreSupplyToTransit(supplyId) {
         const customNote = (document.getElementById('adminPayNote').value || '').trim();
         const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const allocMode = document.getElementById('adminPayAllocMode')?.value || 'fifo';
 
-        if (!Array.isArray(c.directPayments)) c.directPayments = [];
-        c.directPayments.push({
-            createdAt: Date.now(),
-            date: dateStr,
-            amount: paySum,
-            docNum: docNum,
-            note: customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Оплата`
-        });
+        let remaining = paySum;
+        let touchedOrders = false;
+        const allocatedParts = [];
+
+        if (allocMode === 'fifo') {
+            const unpaid = getClientUnpaidOrdersForAllocation(c);
+            for (const item of unpaid) {
+                if (remaining <= 0.009) break;
+                const take = +Math.min(remaining, item.left).toFixed(2);
+                const note = customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Автозачёт`;
+                applyPaymentToOrder(item.order, take, { date: dateStr, docNum, method: payMethod, note });
+                allocatedParts.push(`№${item.order.invoiceNum} (${take.toFixed(2)} BYN)`);
+                remaining = +(remaining - take).toFixed(2);
+                touchedOrders = true;
+            }
+        } else if (allocMode === 'order') {
+            const ordId = parseInt(document.getElementById('adminPayOrderSelect')?.value, 10);
+            const target = getClientUnpaidOrdersForAllocation(c).find(u => u.order.id === ordId);
+            if (target && target.left > 0.009) {
+                const take = +Math.min(remaining, target.left).toFixed(2);
+                const note = customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Оплата`;
+                applyPaymentToOrder(target.order, take, { date: dateStr, docNum, method: payMethod, note });
+                allocatedParts.push(`№${target.order.invoiceNum} (${take.toFixed(2)} BYN)`);
+                remaining = +(remaining - take).toFixed(2);
+                touchedOrders = true;
+            }
+        }
+
+        if (remaining > 0.009) {
+            if (!Array.isArray(c.directPayments)) c.directPayments = [];
+            c.directPayments.push({
+                createdAt: Date.now(),
+                date: dateStr,
+                amount: remaining,
+                docNum: docNum,
+                note: customNote
+                    ? `${payMethod}: ${customNote}${allocatedParts.length ? ' (остаток в аванс)' : ''}`
+                    : `${payMethod}: ${allocatedParts.length ? 'Остаток в аванс' : 'Оплата / аванс'}`
+            });
+        }
+
+        if (touchedOrders) safeStorageSet('b2b_orders', orders);
         syncClientBalance(c);
         safeStorageSet('b2b_clients', clients);
 
@@ -4906,11 +5105,101 @@ async function restoreSupplyToTransit(supplyId) {
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (window.crmUpdateStats) window.crmUpdateStats();
         if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') {
             renderClientCard();
         }
-        showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена.`, 'Платёж зачислен', '✅');
+
+        const msgParts = [];
+        if (allocatedParts.length) msgParts.push(`Закрыто по документам: ${allocatedParts.join(', ')}.`);
+        if (remaining > 0.009) msgParts.push(`В свободный аванс: ${remaining.toFixed(2)} BYN.`);
+        showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена. ${msgParts.join(' ')}`, 'Платёж зачислен', '✅');
+    }
+
+    async function applyClientAdvanceToUnpaid(idx) {
+        const c = clients[idx];
+        if (!c) return;
+        const freeAdv = getClientFreeAdvance(c);
+        const unpaid = getClientUnpaidOrdersForAllocation(c);
+        if (freeAdv <= 0.009 || unpaid.length === 0) {
+            showNotice('Нет свободного аванса или неоплаченных счетов для зачёта.', 'Нечего зачесть', 'ℹ️');
+            return;
+        }
+        const totalUnpaid = +unpaid.reduce((s, u) => s + u.left, 0).toFixed(2);
+        const toApply = +Math.min(freeAdv, totalUnpaid).toFixed(2);
+
+        const ok = await showConfirm(
+            `Зачесть ${toApply.toFixed(2)} BYN из свободного аванса клиента «${c.name}» в счёт закрытия неоплаченных документов (${unpaid.length} шт., накладные в приоритете)? Общее сальдо клиента не изменится.`,
+            'Зачёт аванса',
+            '✅'
+        );
+        if (!ok) return;
+
+        // Вычитаем сумму из directPayments (от самых старых положительных записей)
+        let toDeduct = toApply;
+        const srcDocNums = [];
+        if (Array.isArray(c.directPayments)) {
+            c.directPayments.sort((a, b) => (a.createdAt || parseRuDateToTs(a.date, 0)) - (b.createdAt || parseRuDateToTs(b.date, 0)));
+            for (let i = 0; i < c.directPayments.length && toDeduct > 0.009; i++) {
+                const dp = c.directPayments[i];
+                const amt = +(Number(dp.amount) || 0).toFixed(2);
+                if (amt <= 0.009) continue;
+                const take = +Math.min(toDeduct, amt).toFixed(2);
+                dp.amount = +(amt - take).toFixed(2);
+                if (dp.docNum && !srcDocNums.includes(dp.docNum)) srcDocNums.push(dp.docNum);
+                toDeduct = +(toDeduct - take).toFixed(2);
+            }
+            c.directPayments = c.directPayments.filter(dp => (Number(dp.amount) || 0) > 0.009);
+        }
+
+        // Распределяем реально перенесённую сумму по неоплаченным заказам (FIFO)
+        const actuallyMoved = +(toApply - toDeduct).toFixed(2);
+        let remaining = actuallyMoved;
+        const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const docLabel = srcDocNums.length ? srcDocNums.join(', ') : 'Аванс';
+        const closedParts = [];
+
+        for (const item of unpaid) {
+            if (remaining <= 0.009) break;
+            const take = +Math.min(remaining, item.left).toFixed(2);
+            applyPaymentToOrder(item.order, take, {
+                date: nowStr,
+                docNum: docLabel,
+                method: 'Взаимозачёт',
+                note: 'Перенос из свободного аванса'
+            });
+            closedParts.push(`№${item.order.invoiceNum} (${take.toFixed(2)} BYN)`);
+            remaining = +(remaining - take).toFixed(2);
+        }
+
+        // На случай погрешности округления возвращаем остаток обратно в аванс
+        if (remaining > 0.009) {
+            if (!Array.isArray(c.directPayments)) c.directPayments = [];
+            c.directPayments.push({
+                createdAt: Date.now(),
+                date: nowStr,
+                amount: remaining,
+                docNum: docLabel,
+                note: 'Остаток свободного аванса'
+            });
+        }
+
+        safeStorageSet('b2b_orders', orders);
+        syncClientBalance(c);
+        safeStorageSet('b2b_clients', clients);
+
+        renderOrdersTable();
+        if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') {
+            renderClientCard();
+        }
+        showNotice(`Зачтено ${actuallyMoved.toFixed(2)} BYN из аванса по документам: ${closedParts.join(', ')}.`, 'Аванс зачтён', '✅');
     }
 
     function openEditPaymentModal(orderId, paymentIdx) {
