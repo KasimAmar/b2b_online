@@ -2976,7 +2976,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
 
     /* === Быстрый подбор товара (MS Access: ввод → ↑/↓ или Alt+↓ → Enter) === */
-    const _crmComboState = {};
+    var _crmComboState = window._crmComboState || (window._crmComboState = {});
 
     function buildProductComboHtml(comboId, placeholder, forSupply) {
         const supFlag = forSupply ? 'true' : 'false';
@@ -9211,42 +9211,49 @@ let editingSupplyDraft = null;
     }
 
     /* === Единая пагинация (25 / 50 / 100 / Все) для всех основных таблиц === */
-    const CRM_PAGER_STORAGE_KEY = 'b2b_table_page_sizes';
-    const _crmTablePages = {};
-    let _crmTableSizes = {};
-    try {
-        _crmTableSizes = JSON.parse(localStorage.getItem(CRM_PAGER_STORAGE_KEY) || '{}') || {};
-    } catch (_) { _crmTableSizes = {}; }
+    var CRM_PAGER_STORAGE_KEY = 'b2b_table_page_sizes';
+    var _crmTablePages = window._crmTablePages || (window._crmTablePages = {});
+    var _crmTableSizes = null;
+
+    function ensureCrmTableSizes() {
+        if (_crmTableSizes && typeof _crmTableSizes === 'object') return _crmTableSizes;
+        try {
+            _crmTableSizes = JSON.parse(localStorage.getItem('b2b_table_page_sizes') || '{}') || {};
+        } catch (_) { _crmTableSizes = {}; }
+        return _crmTableSizes;
+    }
 
     function getCrmPageSize(key) {
-        if (Object.prototype.hasOwnProperty.call(_crmTableSizes, key)) {
-            const v = Number(_crmTableSizes[key]);
+        var sizes = ensureCrmTableSizes();
+        if (Object.prototype.hasOwnProperty.call(sizes, key)) {
+            const v = Number(sizes[key]);
             if (v === 0 || v === 25 || v === 50 || v === 100) return v;
         }
         return 50;
     }
 
     function setCrmPageSize(key, val) {
+        var sizes = ensureCrmTableSizes();
         const num = Number(val);
-        _crmTableSizes[key] = (num === 0 || num === 25 || num === 50 || num === 100) ? num : 50;
-        try { localStorage.setItem(CRM_PAGER_STORAGE_KEY, JSON.stringify(_crmTableSizes)); } catch (_) {}
+        sizes[key] = (num === 0 || num === 25 || num === 50 || num === 100) ? num : 50;
+        try { localStorage.setItem('b2b_table_page_sizes', JSON.stringify(sizes)); } catch (_) {}
         if (key === 'catalog') {
             currentPage = 1;
             if (typeof renderCatalog === 'function') renderCatalog(true);
             return;
         }
         _crmTablePages[key] = 1;
-        const map = CRM_TABLE_PAGER_MAP[key];
+        const map = (window.CRM_TABLE_PAGER_MAP || {})[key];
         if (map) applyTablePagination(map.tbodyId, key);
     }
 
     function setCrmTablePage(key, nextPage) {
         _crmTablePages[key] = Math.max(1, Number(nextPage) || 1);
-        const map = CRM_TABLE_PAGER_MAP[key];
+        const map = (window.CRM_TABLE_PAGER_MAP || {})[key];
         if (map) applyTablePagination(map.tbodyId, key);
     }
 
-    const CRM_TABLE_PAGER_MAP = {
+    var CRM_TABLE_PAGER_MAP = window.CRM_TABLE_PAGER_MAP = {
         buyerOrders: { tbodyId: 'buyerOrdersTableBody' },
         buyerReserves: { tbodyId: 'buyerReservesTableBody' },
         adminCatalog: { tbodyId: 'adminCatalogTableBody' },
