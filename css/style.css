@@ -1101,3 +1101,67 @@ tr.crm-kbd-row-active td:first-child {
         padding: 14px 16px !important;
     }
 }
+
+/* === Р•РґРёРЅР°СЏ РїР°РЅРµР»СЊ РїР°РіРёРЅР°С†РёРё Рё РІС‹Р±РѕСЂР° СЂР°Р·РјРµСЂР° СЃС‚СЂР°РЅРёС†С‹ (25 / 50 / 100 / Р’СЃРµ) === */
+.crm-pager-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 4px 2px;
+    margin-top: 8px;
+    border-top: 1px solid #eef2f6;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.crm-pager-left {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.crm-pager-size-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.crm-pager-size {
+    min-height: 28px !important;
+    height: 28px !important;
+    padding: 2px 24px 2px 8px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    border: 1px solid #cbd5e1 !important;
+    border-radius: 7px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    cursor: pointer;
+    width: auto !important;
+    min-width: 66px;
+}
+
+.crm-pager-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.crm-pager-nav .btn {
+    padding: 5px 11px !important;
+    min-height: 30px !important;
+    font-size: 12px !important;
+    border-radius: 8px !important;
+}
+
+.crm-pager-page {
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+}
