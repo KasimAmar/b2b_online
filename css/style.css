@@ -164,32 +164,32 @@ body.crm-redesigned .container { max-width: none; width: auto; margin: 0; paddin
 .crm-admin-stats-grid .crm-stat strong { font-size: 32px; font-weight: 800; line-height: 1.1; }
 .crm-admin-stats-grid .crm-stat span { font-size: 14px; font-weight: 600; margin-top: 6px; opacity: 0.9; }
 
-/* 1. Оплаченные заказы — голубой */
+/* 1. РћРїР»Р°С‡РµРЅРЅС‹Рµ Р·Р°РєР°Р·С‹ вЂ” РіРѕР»СѓР±РѕР№ */
 .crm-admin-stats-grid .crm-stat:nth-child(1) { background: #eaf2ff; border-color: #cfe0ff; }
 .crm-admin-stats-grid .crm-stat:nth-child(1) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(1) span { color: #1769e8; }
 
-/* 2. Активные резервы — мятно-зелёный */
+/* 2. РђРєС‚РёРІРЅС‹Рµ СЂРµР·РµСЂРІС‹ вЂ” РјСЏС‚РЅРѕ-Р·РµР»С‘РЅС‹Р№ */
 .crm-admin-stats-grid .crm-stat:nth-child(2) { background: #e5f8f0; border-color: #c2eedb; }
 .crm-admin-stats-grid .crm-stat:nth-child(2) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(2) span { color: #0b9863; }
 
-/* 3. Позиций в прайсе — лавандовый */
+/* 3. РџРѕР·РёС†РёР№ РІ РїСЂР°Р№СЃРµ вЂ” Р»Р°РІР°РЅРґРѕРІС‹Р№ */
 .crm-admin-stats-grid .crm-stat:nth-child(3) { background: #f0eaff; border-color: #ddd0ff; }
 .crm-admin-stats-grid .crm-stat:nth-child(3) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(3) span { color: #8053db; }
 
-/* 4. Оптовых клиентов — тёплый янтарный */
+/* 4. РћРїС‚РѕРІС‹С… РєР»РёРµРЅС‚РѕРІ вЂ” С‚С‘РїР»С‹Р№ СЏРЅС‚Р°СЂРЅС‹Р№ */
 .crm-admin-stats-grid .crm-stat:nth-child(4) { background: #fff4df; border-color: #fce2b3; }
 .crm-admin-stats-grid .crm-stat:nth-child(4) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(4) span { color: #d58b09; }
 
-/* 5. Поставщиков — небесно-синий */
+/* 5. РџРѕСЃС‚Р°РІС‰РёРєРѕРІ вЂ” РЅРµР±РµСЃРЅРѕ-СЃРёРЅРёР№ */
 .crm-admin-stats-grid .crm-stat:nth-child(5) { background: #e0f2fe; border-color: #bae6fd; }
 .crm-admin-stats-grid .crm-stat:nth-child(5) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(5) span { color: #0284c7; }
 
-/* 6. Поставок (в пути / всего) — нежно-розовый */
+/* 6. РџРѕСЃС‚Р°РІРѕРє (РІ РїСѓС‚Рё / РІСЃРµРіРѕ) вЂ” РЅРµР¶РЅРѕ-СЂРѕР·РѕРІС‹Р№ */
 .crm-admin-stats-grid .crm-stat:nth-child(6) { background: #fce7f3; border-color: #fbcfe8; }
 .crm-admin-stats-grid .crm-stat:nth-child(6) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(6) span { color: #db2777; }
@@ -329,3 +329,27 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
         position: static;
     }
 }
+
+/* === РЈС‚РёР»РёС‚Р°СЂРЅС‹Рµ РєР»Р°СЃСЃС‹ (РІС‹РЅРµСЃРµРЅС‹ РёР· inline-СЃС‚РёР»РµР№ app.js) === */
+.crm-text-center { text-align: center; }
+.crm-text-right { text-align: right; }
+.crm-muted { color: var(--text-muted); }
+.crm-muted-sm { font-size: 12px; color: var(--text-muted); }
+.crm-fs-12 { font-size: 12px; }
+.crm-fs-13 { font-size: 13px; }
+.crm-nowrap-sm { font-size: 12px; white-space: nowrap; }
+.crm-btn-sm { padding: 4px 10px; font-size: 12px; }
+.crm-btn-xs { padding: 4px 8px; font-size: 12px; }
+.crm-badge-red { background: #fee2e2; color: #991b1b; }
+.crm-badge-indigo { background: #e0e7ff; color: #1e40af; }
+.crm-badge-blue { background: #dbeafe; color: #1e40af; }
+.crm-badge-gray { background: #f3f4f6; color: #6b7280; }
+.crm-flex-badges { display: flex; gap: 4px; flex-wrap: wrap; }
+.crm-doc-link { color: var(--primary); font-weight: 700; text-decoration: none; }
+.crm-doc-link-ok { color: var(--success); font-weight: 700; text-decoration: none; }
+.crm-summary-row { display: flex; justify-content: space-between; margin-bottom: 4px; }
+.crm-table-empty { text-align: center; color: var(--text-muted); padding: 16px; }
+.crm-overflow-x { overflow-x: auto; }
+.crm-danger { color: var(--danger); }
+.crm-success { color: var(--success); }
+.crm-primary { color: var(--primary); }
