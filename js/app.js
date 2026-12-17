@@ -8391,3 +8391,62 @@ let editingSupplyDraft = null;
         const dateTag = new Date().toISOString().slice(0, 10);
         XLSX.writeFile(wb, `Otchet_Marzha_Zakazy_${dateTag}.xlsx`);
     }
+    function downloadOrderTemplateExcel() {
+        if (!requireXlsx()) return;
+        const rows = [
+            ['Артикул', 'Количество', 'Наименование (необязательно)', 'Комментарий'],
+        ];
+        const sampleProds = (products || []).slice(0, 3);
+        if (sampleProds.length > 0) {
+            sampleProds.forEach((p, idx) => {
+                rows.push([
+                    p.sku || '',
+                    0,
+                    p.name || '',
+                    idx === 0 ? 'Пример: укажите нужное количество (> 0)' : 'Строки с количеством 0 игнорируются'
+                ]);
+            });
+        } else {
+            rows.push(['ART-001', 0, 'Название товара', 'Пример: укажите нужное количество (> 0)']);
+        }
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 24 }, { wch: 14 }, { wch: 42 }, { wch: 38 }];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Заявка');
+
+        // Второй лист — актуальный справочник артикулов для удобного копирования
+        if (Array.isArray(products) && products.length > 0) {
+            const refRows = [['Артикул', 'Наименование', 'Ед.', 'Доступно на складе']];
+            products.forEach(p => {
+                const avail = typeof getAvailableStock === 'function' ? (Number(getAvailableStock(p.sku)) || 0) : (Number(p.stock) || 0);
+                refRows.push([p.sku || '', p.name || '', p.unit || 'шт.', avail]);
+            });
+            const wsRef = XLSX.utils.aoa_to_sheet(refRows);
+            wsRef['!cols'] = [{ wch: 24 }, { wch: 46 }, { wch: 8 }, { wch: 20 }];
+            XLSX.utils.book_append_sheet(wb, wsRef, 'Справочник артикулов');
+        }
+
+        XLSX.writeFile(wb, 'Shablon_zakaza.xlsx');
+    }
+
+    function ensureOrderTemplateButton() {
+        if (document.getElementById('downloadOrderTemplateBtn')) return;
+        const inp = document.getElementById('buyerExcelOrderInput');
+        if (!inp || !inp.parentElement) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'downloadOrderTemplateBtn';
+        btn.className = 'btn btn-outline';
+        btn.title = 'Скачать пустой шаблон Excel со справочником артикулов';
+        btn.textContent = '📄 Скачать шаблон заказа';
+        btn.onclick = downloadOrderTemplateExcel;
+        inp.parentElement.insertBefore(btn, inp.nextSibling);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ensureOrderTemplateButton);
+    } else {
+        ensureOrderTemplateButton();
+    }
