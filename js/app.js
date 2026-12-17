@@ -3131,6 +3131,7 @@ async function restoreSupplyToTransit(supplyId) {
 
             '<div class="crm-sidebar-spacer"></div>' +
             '<nav class="crm-nav" style="margin-bottom: 10px;">' +
+                `<button type="button" id="crmBuyerLogoutBtn" data-buyer-only onclick="logoutBuyer()" style="display:none; color:#fca5a5;">${svgIco('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')}Сменить клиента / Выйти</button>` +
                 `<button type="button" data-page="admin-price" data-admin-only>${svgIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/>')}Прайс-лист</button>` +
                 `<button type="button" data-page="admin-company" data-admin-only>${svgIco('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>')}Настройки</button>` +
             '</nav>' +
@@ -3510,6 +3511,8 @@ async function restoreSupplyToTransit(supplyId) {
             const welcome = document.getElementById('crmWelcome');
             if (welcome) welcome.textContent = 'Здравствуйте, ' + clientName + '!';
 
+            const buyerLogoutBtn = document.getElementById('crmBuyerLogoutBtn');
+            if (buyerLogoutBtn) buyerLogoutBtn.style.display = (!isAdmin && currentClient) ? 'flex' : 'none';
             const sideUser = document.getElementById('crmSideUser');
             const sideAvatar = document.querySelector('.crm-user .crm-avatar');
             const activeName = isAdmin ? supplierName : (currentClient ? clientName : 'Гость');
@@ -3808,7 +3811,10 @@ async function restoreSupplyToTransit(supplyId) {
 
         function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
-            sidebar.querySelectorAll('[data-buyer-only]').forEach(x => x.style.display = isBuyer ? 'flex' : 'none');
+            sidebar.querySelectorAll('[data-buyer-only]').forEach(x => {
+                if (x.id === 'crmBuyerLogoutBtn') x.style.display = (isBuyer && currentClient) ? 'flex' : 'none';
+                else x.style.display = isBuyer ? 'flex' : 'none';
+            });
             sidebar.querySelectorAll('[data-admin-only]').forEach(x => x.style.display = isBuyer ? 'none' : (x.classList.contains('crm-side-rate') ? 'block' : 'flex'));
             const sideRole = document.getElementById('crmSideRole');
             if (sideRole) sideRole.textContent = isBuyer ? 'Кабинет покупателя' : 'Кабинет поставщика';
