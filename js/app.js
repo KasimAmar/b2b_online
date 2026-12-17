@@ -919,22 +919,40 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (currentPage > totalPages) currentPage = totalPages;
         const startIdx = (currentPage - 1) * ITEMS_PER_PAGE, paginatedItems = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
 
+        const catTbl = tbody.closest('table');
+        const catHeadRow = catTbl ? catTbl.querySelector('thead tr') : null;
+        if (catHeadRow && catHeadRow.children.length !== 8) {
+            catHeadRow.innerHTML =
+                '<th style="width:42px; text-align:center;">№</th>' +
+                '<th>Артикул</th>' +
+                '<th>Наименование</th>' +
+                '<th style="width:52px; text-align:center;">Ед.</th>' +
+                '<th style="width:96px; text-align:center;">Заяв.</th>' +
+                '<th style="text-align:center;">Свободно</th>' +
+                '<th style="text-align:right;">Базовая цена (без НДС)</th>' +
+                '<th style="text-align:right;">Ваша цена (без НДС)</th>';
+        }
+
         if (paginatedItems.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
         } else {
-            tbody.innerHTML = paginatedItems.map(p => {
+            tbody.innerHTML = paginatedItems.map((p, idx) => {
                 const basePrice = parseFloat(p.price) || 0, personalPrice = getClientPrice(basePrice), qty = cart[p.sku] || '', u = escapeHtml(p.unit || 'шт.');
                 const avail = Number(getAvailableStock(p.sku)) || 0;
                 let stockBadge = `<span class="badge badge-green">${avail} ${u}</span>`;
                 if (avail === 0) stockBadge = `<span class="badge crm-badge-indigo" title="Поставка: ${escapeHtml(settings.preorderTerm || '10–14 раб. дн.')}">Под заказ</span>`;
                 else if (avail <= 10) stockBadge = `<span class="badge badge-yellow">Мало (${avail} ${u})</span>`;
                 const safeSkuJs = escapeJsStr(p.sku), baseByn = getBasePriceBynNoVat(basePrice).toFixed(2);
-                return `<tr><td><strong>${escapeHtml(p.sku)}</strong></td><td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>
-                    <td style="text-align: center;">${stockBadge}</td>
-                    <td class="price-cell" style="color: var(--text-muted); text-decoration: line-through;">${baseByn}${BYN_ICON}</td>
-                    <td class="price-cell" style="font-weight: 700; color: var(--primary);">${personalPrice.toFixed(2)}${BYN_ICON}</td>
-                    <td><input type="number" class="qty-input" min="0" value="${qty}" onclick="event.stopPropagation()" onfocus="event.stopPropagation()"
-                        onkeydown="handleQtyKey(event, '${safeSkuJs}', this)" onchange="setCartQty('${safeSkuJs}', this.value, this)" placeholder="0"></td></tr>`;
+                return `<tr>` +
+                    `<td style="text-align:center; color:var(--text-muted);">${startIdx + idx + 1}</td>` +
+                    `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
+                    `<td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>` +
+                    `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
+                    `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" onclick="event.stopPropagation()" onfocus="event.stopPropagation()" onkeydown="handleQtyKey(event, '${safeSkuJs}', this)" onchange="setCartQty('${safeSkuJs}', this.value, this)" placeholder="0" style="width:76px;"></td>` +
+                    `<td style="text-align: center;">${stockBadge}</td>` +
+                    `<td class="price-cell" style="color: var(--text-muted); text-decoration: line-through;">${baseByn}${BYN_ICON}</td>` +
+                    `<td class="price-cell" style="font-weight: 700; color: var(--primary);">${personalPrice.toFixed(2)}${BYN_ICON}</td>` +
+                `</tr>`;
             }).join('');
         }
 
@@ -9148,6 +9166,29 @@ let editingSupplyDraft = null;
             fieldWrap.remove();
             grid.parentNode.insertBefore(bar, grid.nextSibling);
         });
+
+        const buyerSearch = document.getElementById('searchInput');
+        if (buyerSearch && buyerSearch.dataset.fullBarEnhanced !== '1') {
+            const filterRow = buyerSearch.parentElement;
+            if (filterRow && filterRow.parentNode) {
+                buyerSearch.dataset.fullBarEnhanced = '1';
+                const bar = document.createElement('div');
+                bar.className = 'crm-combo-wrap';
+                bar.style.marginBottom = '10px';
+                bar.innerHTML =
+                    '<div class="crm-combo-input-row">' +
+                        '<span class="crm-combo-search-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>' +
+                        '<span class="crm-combo-kbd-hint">Alt+↓ / ↑↓ • Enter — выбрать</span>' +
+                    '</div>';
+                const row = bar.querySelector('.crm-combo-input-row');
+                buyerSearch.style.flex = '';
+                buyerSearch.style.minWidth = '';
+                buyerSearch.classList.add('crm-combo-input');
+                buyerSearch.placeholder = 'Начните вводить артикул или название...';
+                row.insertBefore(buyerSearch, row.querySelector('.crm-combo-kbd-hint'));
+                filterRow.parentNode.insertBefore(bar, filterRow);
+            }
+        }
     }
 
     if (document.readyState === 'loading') {
