@@ -1899,7 +1899,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (ordTable) {
             const ths = ordTable.querySelectorAll('thead th');
             if (ths[4] && ths[4].textContent.trim() === 'Позиции') {
-                ths[4].textContent = 'Сумма (€)';
+                ths[4].textContent = 'Сумма, EUR';
+            if (ths[5] && ths[5].textContent.trim().startsWith('Сумма')) ths[5].textContent = 'Сумма с НДС, BYN';
             }
         }
         populateOrderClients();
@@ -3301,7 +3302,7 @@ async function restoreSupplyToTransit(supplyId) {
                             '<h3 style="margin:0;">🛒 Последние заказы</h3>' +
                             '<button type="button" class="crm-link-btn" data-page="buyer-orders">Все заказы →</button>' +
                         '</div>' +
-                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ заказа</th><th>Дата</th><th>Товары</th><th>Сумма</th><th>Статус</th><th>Действия</th></tr></thead><tbody id="crmRecentOrdersBody"></tbody></table></div>' +
+                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ заказа</th><th>Дата</th><th>Товары</th><th>Сумма, BYN</th><th>Статус</th><th>Действия</th></tr></thead><tbody id="crmRecentOrdersBody"></tbody></table></div>' +
                     '</div>' +
                 '</div>' +
             '</div>' +
@@ -3347,7 +3348,7 @@ async function restoreSupplyToTransit(supplyId) {
         bReserves.insertAdjacentHTML('beforeend',
             '<div class="card"><h3>Действующие резервы по счетам</h3>' +
             '<div style="overflow-x: auto;"><table><thead><tr>' +
-            '<th>№ Счета</th><th>Дата</th><th>Состав заказа</th><th>Сумма с НДС</th><th>Статус / Срок резерва</th><th>Документ</th>' +
+            '<th>№ Счета</th><th>Дата</th><th>Состав заказа</th><th>Сумма с НДС, BYN</th><th>Статус / Срок резерва</th><th>Документ</th>' +
             '</tr></thead><tbody id="buyerReservesTableBody"></tbody></table></div></div>'
         );
                 const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
@@ -3379,8 +3380,8 @@ async function restoreSupplyToTransit(supplyId) {
                         '<th>Наименование</th>' +
                         '<th style="text-align: center;">Свободный остаток</th>' +
                         '<th style="text-align: center;">В пути</th>' +
-                        '<th style="text-align: right;">Базовая цена EUR (с НДС)</th>' +
-                        '<th style="text-align: right;">Базовая цена BYN (без НДС)</th>' +
+                        '<th style="text-align: right;">Базовая цена, EUR (с НДС)</th>' +
+                        '<th style="text-align: right;">Базовая цена, BYN (без НДС)</th>' +
                     '</tr></thead><tbody id="adminCatalogTableBody"></tbody></table>' +
                 '</div>' +
             '</div>'
@@ -3436,7 +3437,7 @@ async function restoreSupplyToTransit(supplyId) {
                             '<th>Дата</th>' +
                             '<th>Покупатель</th>' +
                             '<th>Док. / п/п</th>' +
-                            '<th style="text-align:right;">Сумма (BYN)</th>' +
+                            '<th style="text-align:right;">Сумма, BYN</th>' +
                             '<th>Примечание</th>' +
                         '</tr></thead>' +
                         '<tbody id="paymentsTableBody"></tbody>' +
@@ -3475,7 +3476,7 @@ async function restoreSupplyToTransit(supplyId) {
                                 '<th>Валюта</th>' +
                                 '<th>Отсрочка по договору</th>' +
                                 '<th>Контакт / Телефон</th>' +
-                                '<th>Сальдо (расчёты)</th>' +
+                                '<th>Сальдо (в валюте)</th>' +
                                 '<th>Действие</th>' +
                             '</tr></thead>' +
                             '<tbody id="suppliersTableBody"></tbody>' +
@@ -3610,7 +3611,7 @@ async function restoreSupplyToTransit(supplyId) {
                             '<h3 style="margin:0;">Последние заказы клиентов</h3>' +
                             '<button type="button" class="crm-link-btn" data-page="admin-journal">Весь журнал →</button>' +
                         '</div>' +
-                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
+                        '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма, BYN</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
                     '</div>' +
                 '</div>' +
             '</div>'
@@ -4489,7 +4490,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:70px;">Сост.</th><th>Счет</th><th>Дата сч.</th><th style="text-align:right;">Сумма с НДС</th><th style="text-align:right;">Оплачено</th><th>Примечание</th><th style="text-align:right;">Действия</th></tr></thead>' +
+                        '<thead><tr><th style="width:70px;">Сост.</th><th>Счет</th><th>Дата сч.</th><th style="text-align:right;">Сумма с НДС, BYN</th><th style="text-align:right;">Оплачено, BYN</th><th>Примечание</th><th style="text-align:right;">Действия</th></tr></thead>' +
                         `<tbody>${topRowsHtml || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Нет счетов на резерве или аннулированных</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
@@ -4500,7 +4501,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th style="text-align:right;">Приход (оплаты)</th><th style="text-align:right;">Расход (отгрузки)</th><th>Примечание</th><th></th></tr></thead>' +
+                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th style="text-align:right;">Приход (оплаты), BYN</th><th style="text-align:right;">Расход (отгрузки), BYN</th><th>Примечание</th><th></th></tr></thead>' +
                         `<tbody>${bottomRowsHtml || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:16px;">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
@@ -6061,7 +6062,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:70px;">Сост.</th><th>Накладная</th><th>Дата</th><th style="text-align:right;">Сумма</th><th style="text-align:right;">Оплачено</th><th>Примечание</th><th style="text-align:right;">Действия</th></tr></thead>' +
+                        '<thead><tr><th style="width:70px;">Сост.</th><th>Накладная</th><th>Дата</th><th style="text-align:right;">Сумма, ${curr}</th><th style="text-align:right;">Оплачено, ${curr}</th><th>Примечание</th><th style="text-align:right;">Действия</th></tr></thead>' +
                         `<tbody>${topRowsHtml || '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:16px;">Нет заказов в пути или аннулированных</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
@@ -6072,7 +6073,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:65px;">Вид</th><th>Документ</th><th>Док. / п/п</th><th>Дата док.</th><th style="text-align:right;">Оплачено нами</th><th style="text-align:right;">Приход товара</th><th>Примечание</th><th></th></tr></thead>' +
+                        '<thead><tr><th style="width:65px;">Вид</th><th>Документ</th><th>Док. / п/п</th><th>Дата док.</th><th style="text-align:right;">Оплачено нами, ${curr}</th><th style="text-align:right;">Приход товара, ${curr}</th><th>Примечание</th><th></th></tr></thead>' +
                         `<tbody>${bottomRowsHtml || '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:16px;">Приходных накладных и оплат пока нет</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
@@ -6863,7 +6864,7 @@ let editingSupplyDraft = null;
             (!isLocked ? `<div style="margin-bottom:8px; display:flex; gap:8px;"><input type="text" placeholder="Поиск товара для добавления..." oninput="filterDraftAddOptions(this.value, 'draftAddSupplySelect', true)" style="flex:1; min-height:34px; padding:4px 10px; font-size:13px;"><select id="draftAddSupplySelect" onchange="addDraftSupplyItem(this)" style="flex:2; font-size:13px; min-height:34px; padding:4px 10px;">${addOpts}</select></div>` : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                 `<table style="font-size:12px;">` +
-                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th style="text-align:center;">Ед.</th><th style="text-align:center;">Заказ</th><th style="text-align:center;">Приход</th><th style="text-align:center;">На складе</th><th style="text-align:right;">Цена (${curr})</th><th style="text-align:right;">Сумма (${curr})</th><th style="width:32px;"></th></tr></thead>` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th style="text-align:center;">Ед.</th><th style="text-align:center;">Заказ</th><th style="text-align:center;">Приход</th><th style="text-align:center;">На складе</th><th style="text-align:right;">Цена, ${curr}</th><th style="text-align:right;">Сумма, ${curr}</th><th style="width:32px;"></th></tr></thead>` +
                     `<tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в поставке</td></tr>'}</tbody>` +
                 `</table>` +
             `</div>` +
@@ -7132,6 +7133,10 @@ let editingSupplyDraft = null;
             const ths = supTable.querySelectorAll('thead th');
             if (ths[4] && ths[4].textContent.trim() === 'Позиции') {
                 ths[4].textContent = '№ ГТД';
+            }
+            if (ths[5]) {
+                const curSet = new Set((supplies || []).map(s => (s.currency || 'EUR').trim()));
+                ths[5].textContent = curSet.size === 1 ? `Сумма, ${[...curSet][0]}` : 'Сумма, EUR';
             }
         }
         const supSearchEl = document.getElementById('supplySearchInput');
@@ -7757,7 +7762,7 @@ let editingSupplyDraft = null;
                         `<th>Артикул</th>` +
                         `<th>Наименование</th>` +
                         `<th style="text-align:center; width:72px;">Кол-во</th>` +
-                        `<th style="text-align:right; width:90px;">Цена</th>` +
+                        `<th style="text-align:right; width:90px;">Цена, ${curr}</th>` +
                         `<th style="text-align:center; width:90px;">Пошлина %</th>` +
                         `<th style="text-align:right; width:95px;">Пошлина</th>` +
                         `<th style="text-align:right; width:100px;">Доля затрат</th>` +
@@ -7911,4 +7916,30 @@ let editingSupplyDraft = null;
         const modal = document.getElementById('supplyCostsModal');
         if (modal) modal.style.display = 'none';
         _supCostsTemp = null;
+    }
+    // Нормализация валютных подписей в статических шапках таблиц (без правок index.html)
+    function normalizeStaticCurrencyHeaders() {
+        const prodTbl = document.getElementById('adminProductsTableBody')?.closest('table');
+        if (prodTbl) {
+            prodTbl.querySelectorAll('thead th').forEach(th => {
+                if (th.textContent.trim() === 'Цена (EUR)') th.textContent = 'Цена, EUR';
+            });
+        }
+        const clientsTbl = document.getElementById('clientsTableBody')?.closest('table');
+        if (clientsTbl) {
+            clientsTbl.querySelectorAll('thead th').forEach(th => {
+                if (th.textContent.trim() === 'Сальдо (баланс)') th.textContent = 'Сальдо, BYN';
+            });
+        }
+        document.querySelectorAll('table thead th').forEach(th => {
+            const t = th.textContent.trim();
+            if (t === 'Сумма с НДС') th.textContent = 'Сумма с НДС, BYN';
+            else if (t === 'Цена EUR (со скидкой)') th.textContent = 'Цена, EUR (со скидкой)';
+            else if (t === 'Цена BYN (без НДС)') th.textContent = 'Цена, BYN (без НДС)';
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', normalizeStaticCurrencyHeaders);
+    } else {
+        normalizeStaticCurrencyHeaders();
     }
