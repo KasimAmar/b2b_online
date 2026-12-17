@@ -1249,8 +1249,38 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     }
     function clearLogoImage() { settings.logo = ''; const inp = document.getElementById('adminLogoInput'); if (inp) inp.value = ''; safeStorageSet('b2b_settings', settings); applySettingsToUI(); }
 
+    let _clientSaldoFilter = 'all';
+    function setClientSaldoFilter(mode) {
+        _clientSaldoFilter = mode || 'all';
+        renderClientsTable();
+    }
+    function ensureClientSaldoFilterBar() {
+        const tbody = document.getElementById('clientsTableBody');
+        if (!tbody) return;
+        const tbl = tbody.closest('table');
+        const tblWrap = tbl && tbl.parentElement ? tbl.parentElement : tbl;
+        if (!tblWrap || !tblWrap.parentElement) return;
+        let bar = document.getElementById('clientSaldoFilterBar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'clientSaldoFilterBar';
+            bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;';
+            bar.innerHTML =
+                `<button type="button" class="btn btn-outline" data-csf="all" style="padding:4px 10px; font-size:12px;" onclick="setClientSaldoFilter('all')">Все</button>` +
+                `<button type="button" class="btn btn-outline" data-csf="debt" style="padding:4px 10px; font-size:12px;" onclick="setClientSaldoFilter('debt')">С долгом</button>` +
+                `<button type="button" class="btn btn-outline" data-csf="advance" style="padding:4px 10px; font-size:12px;" onclick="setClientSaldoFilter('advance')">С авансом</button>` +
+                `<span id="clientSaldoFilterCount" style="margin-left:auto; font-size:12px; color:var(--text-muted); font-weight:600;"></span>`;
+            tblWrap.parentElement.insertBefore(bar, tblWrap);
+        }
+        bar.querySelectorAll('button[data-csf]').forEach(btn => {
+            const act = btn.dataset.csf === _clientSaldoFilter;
+            btn.className = act ? 'btn' : 'btn btn-outline';
+        });
+    }
+
     function renderClientsTable() {
         const tbody = document.getElementById('clientsTableBody');
+        ensureClientSaldoFilterBar();
         const search = (document.getElementById('clientSearchInput')?.value || '').toLowerCase();
         const condFilter = document.getElementById('clientConditionFilter')?.value || 'all';
         const sortMode = document.getElementById('clientSort')?.value || 'default';
@@ -1259,8 +1289,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             let matchCond = true;
             if (condFilter === 'has_discount') matchCond = c.discount > 0;
             else if (condFilter === 'has_delay') matchCond = c.delayDays > 0;
-            return matchText && matchCond;
+            const saldo = getClientRealSaldo(c);
+            let matchSaldo = true;
+            if (_clientSaldoFilter === 'debt') matchSaldo = saldo < -0.009;
+            else if (_clientSaldoFilter === 'advance') matchSaldo = saldo > 0.009;
+            return matchText && matchCond && matchSaldo;
         });
+        const cntEl = document.getElementById('clientSaldoFilterCount');
+        if (cntEl) cntEl.textContent = `Показано: ${list.length} из ${(clients || []).length}`;
         if (sortMode === 'name_asc') list.sort((a, b) => a.c.name.localeCompare(b.c.name));
         else if (sortMode === 'discount_desc') list.sort((a, b) => b.c.discount - a.c.discount);
         else if (sortMode === 'delay_desc') list.sort((a, b) => b.c.delayDays - a.c.delayDays);
@@ -1979,6 +2015,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 expiredBanner.classList.remove('hidden');
                 expiredBanner.style.display = 'flex';
                 expiredText.innerHTML = `⏳ Найдено <strong>${expiredFreeable.length}</strong> неоплаченных счетов с истёкшим сроком резерва.`;
+                if (!expiredBanner.querySelector('button[data-bulk-release]')) {
+                    const relBtn = document.createElement('button');
+                    relBtn.type = 'button';
+                    relBtn.setAttribute('data-bulk-release', '1');
+                    relBtn.className = 'btn btn-danger';
+                    relBtn.style.cssText = 'padding:6px 12px; font-size:12px; white-space:nowrap;';
+                    relBtn.textContent = '🧹 Снять все просроченные';
+                    relBtn.onclick = releaseAllExpiredReserves;
+                    expiredBanner.appendChild(relBtn);
+                }
             } else {
                 expiredBanner.classList.add('hidden');
                 expiredBanner.style.display = 'none';
@@ -5605,9 +5651,39 @@ async function restoreSupplyToTransit(supplyId) {
 
 
 
+    let _supplierSaldoFilter = 'all';
+    function setSupplierSaldoFilter(mode) {
+        _supplierSaldoFilter = mode || 'all';
+        renderSuppliersTable();
+    }
+    function ensureSupplierSaldoFilterBar() {
+        const tbody = document.getElementById('suppliersTableBody');
+        if (!tbody) return;
+        const tbl = tbody.closest('table');
+        const tblWrap = tbl && tbl.parentElement ? tbl.parentElement : tbl;
+        if (!tblWrap || !tblWrap.parentElement) return;
+        let bar = document.getElementById('supplierSaldoFilterBar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'supplierSaldoFilterBar';
+            bar.style.cssText = 'display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px;';
+            bar.innerHTML =
+                `<button type="button" class="btn btn-outline" data-ssf="all" style="padding:4px 10px; font-size:12px;" onclick="setSupplierSaldoFilter('all')">Все</button>` +
+                `<button type="button" class="btn btn-outline" data-ssf="debt" style="padding:4px 10px; font-size:12px;" onclick="setSupplierSaldoFilter('debt')">Наш долг</button>` +
+                `<button type="button" class="btn btn-outline" data-ssf="advance" style="padding:4px 10px; font-size:12px;" onclick="setSupplierSaldoFilter('advance')">Наш аванс</button>` +
+                `<span id="supplierSaldoFilterCount" style="margin-left:auto; font-size:12px; color:var(--text-muted); font-weight:600;"></span>`;
+            tblWrap.parentElement.insertBefore(bar, tblWrap);
+        }
+        bar.querySelectorAll('button[data-ssf]').forEach(btn => {
+            const act = btn.dataset.ssf === _supplierSaldoFilter;
+            btn.className = act ? 'btn' : 'btn btn-outline';
+        });
+    }
+
     function renderSuppliersTable() {
         const tbody = document.getElementById('suppliersTableBody');
         if (!tbody) return;
+        ensureSupplierSaldoFilterBar();
         const search = (document.getElementById('supplierSearchInput')?.value || '').trim().toLowerCase();
         const currFilter = document.getElementById('supplierCurrencyFilter')?.value || 'all';
         const sortMode = document.getElementById('supplierSort')?.value || 'default';
@@ -5619,8 +5695,14 @@ async function restoreSupplyToTransit(supplyId) {
                 String(s.contact || '').toLowerCase().includes(search) ||
                 String(s.phone || '').toLowerCase().includes(search);
             const matchCurr = currFilter === 'all' || (s.currency || 'EUR') === currFilter;
-            return matchText && matchCurr;
+            const saldo = getSupplierRealSaldo(s);
+            let matchSaldo = true;
+            if (_supplierSaldoFilter === 'debt') matchSaldo = saldo < -0.009;
+            else if (_supplierSaldoFilter === 'advance') matchSaldo = saldo > 0.009;
+            return matchText && matchCurr && matchSaldo;
         });
+        const cntEl = document.getElementById('supplierSaldoFilterCount');
+        if (cntEl) cntEl.textContent = `Показано: ${list.length} из ${(suppliers || []).length}`;
 
         if (sortMode === 'name_asc') list.sort((a, b) => a.s.name.localeCompare(b.s.name, 'ru'));
         else if (sortMode === 'delay_desc') list.sort((a, b) => (b.s.delayDays || 0) - (a.s.delayDays || 0));
@@ -7945,4 +8027,41 @@ let editingSupplyDraft = null;
         document.addEventListener('DOMContentLoaded', normalizeStaticCurrencyHeaders);
     } else {
         normalizeStaticCurrencyHeaders();
+    }
+    async function releaseAllExpiredReserves() {
+        const now = Date.now();
+        const targets = (orders || []).filter(o => {
+            if (o.status !== 'reserved' || o.isShipped) return false;
+            const itemsArr = Array.isArray(o.items) ? o.items : [];
+            const totalSt = itemsArr.reduce((s, i) => s + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty || 0)), 0);
+            if (o.hasPreorder && totalSt === 0) return false;
+            const expT = Number(o.expiresAt);
+            return !isNaN(expT) && expT > 0 && expT <= now && getOrderPaidInfo(o).paid === 0;
+        });
+        if (targets.length === 0) {
+            showNotice('Нет неоплаченных просроченных резервов для снятия.', 'Всё чисто', 'ℹ️');
+            return;
+        }
+        const ok = await showConfirm(
+            `Снять бронь со всех ${targets.length} неоплаченных счетов с истёкшим сроком резерва и перенести их в архив (отменённые)? Частично оплаченные счета НЕ затрагиваются.`,
+            'Массовое снятие резервов',
+            '🧹',
+            'Снять бронь',
+            true
+        );
+        if (!ok) return;
+
+        targets.forEach(o => {
+            o.status = 'cancelled';
+            o.cancelReason = 'Автоматическое снятие просроченного резерва';
+        });
+        safeStorageSet('b2b_orders', orders);
+        renderOrdersTable();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderClientsTable === 'function') renderClientsTable();
+        if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') renderClientCard();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showNotice(`Снята бронь с ${targets.length} просроченных счетов. Остатки на складе освобождены.`, 'Резервы сняты', '✅');
     }
