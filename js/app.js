@@ -1859,6 +1859,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             }
         }
 
+        window._lastFilteredOrders = filtered;
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted);">Заказы не найдены</td></tr>';
             return;
@@ -3265,7 +3266,10 @@ async function restoreSupplyToTransit(supplyId) {
                         '<h3 style="margin:0;">Журнал платежей</h3>' +
                         '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                     '</div>' +
-                    '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="exportPaymentsExcel()">📊 Excel</button>' +
+                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
+                    '</div>' +
                 '</div>' +
 
                 '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
@@ -3853,6 +3857,74 @@ async function restoreSupplyToTransit(supplyId) {
         }
         if (dash && login && !login.classList.contains('hidden')) dash.style.display = 'none';
         applySettingsToUI();
+    })();
+
+    function exportOrdersExcel() {
+        if (!requireXlsx()) return;
+        const list = Array.isArray(window._lastFilteredOrders) ? window._lastFilteredOrders : (orders || []);
+        if (list.length === 0) { showNotice('Нет заказов для выгрузки по текущему фильтру.', 'Нет данных', '📄'); return; }
+        const rows = [['№ Счета', 'Тип', 'Дата', 'Покупатель', 'Статус', 'Сумма с НДС (BYN)', 'Оплачено (BYN)', 'Остаток (BYN)', 'ТТН', 'Позиции']];
+        let totalSum = 0, totalPaid = 0, totalLeft = 0;
+        list.forEach(o => {
+            const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
+            const sum = +(Number(o.totalWithVat) || 0).toFixed(2);
+            const kind = o.status === 'deleted' ? 'Аннулирован' : (o.status === 'cancelled' ? 'Отменён' : (o.isShipped ? 'Накладная' : 'Счёт'));
+            const st = o.status === 'deleted' ? 'Удалён' : (o.status === 'cancelled' ? 'Отменён' : (isFull ? 'Оплачен' : (isPartial ? 'Частично оплачен' : 'Не оплачен')));
+            const itemsTxt = (o.items || []).map(i => `${i.sku} (${i.qty} ${i.unit || 'шт.'})`).join('; ');
+            if (o.status !== 'deleted' && o.status !== 'cancelled') {
+                totalSum = +(totalSum + sum).toFixed(2);
+                totalPaid = +(totalPaid + paid).toFixed(2);
+                totalLeft = +(totalLeft + left).toFixed(2);
+            }
+            rows.push([`№ ${o.invoiceNum}`, kind, o.date || '', o.clientName || '', st, sum, paid, left, o.ttnNumber || '', itemsTxt]);
+        });
+        rows.push(['', '', '', 'ИТОГО (активные):', '', totalSum, totalPaid, totalLeft, '', '']);
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 10 }, { wch: 13 }, { wch: 18 }, { wch: 28 }, { wch: 18 }, { wch: 17 }, { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 48 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Заказы');
+        XLSX.writeFile(wb, `Zakazy_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        showToast(`Выгружено заказов: ${list.length}`, 'success');
+    }
+
+    function exportPaymentsExcel() {
+        if (!requireXlsx()) return;
+        const list = Array.isArray(window._lastFilteredPayments) ? window._lastFilteredPayments : [];
+        if (list.length === 0) { showNotice('Нет платежей для выгрузки по текущему фильтру.', 'Нет данных', '📄'); return; }
+        const rows = [['Вид', 'Основание', 'Дата', 'Покупатель', 'Док. / п/п', 'Сумма (BYN)', 'Примечание']];
+        let income = 0, refund = 0;
+        list.forEach(item => {
+            const typeLabel = item.kind === 'refund' ? 'Возврат' : (item.kind === 'direct' ? 'Предоплата' : 'Оплата по счёту');
+            const baseLabel = item.orderId ? `Счёт № ${item.invoiceNum}` : (item.kind === 'refund' ? 'Возврат переплаты' : 'Предоплата по договору');
+            const signedAmt = item.isNegative ? -item.amount : item.amount;
+            if (item.isNegative) refund = +(refund + item.amount).toFixed(2);
+            else income = +(income + item.amount).toFixed(2);
+            rows.push([typeLabel, baseLabel, item.date || '', item.clientName || '', item.docNum || '', signedAmt, item.note || '']);
+        });
+        rows.push(['', '', '', 'ИТОГО (чистый приход):', '', +(income - refund).toFixed(2), `Приход: ${income.toFixed(2)} | Возвраты: ${refund.toFixed(2)}`]);
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [{ wch: 16 }, { wch: 24 }, { wch: 18 }, { wch: 28 }, { wch: 14 }, { wch: 15 }, { wch: 36 }];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Платежи');
+        XLSX.writeFile(wb, `Platezhi_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        showToast(`Выгружено операций: ${list.length}`, 'success');
+    }
+
+    (function injectOrdersExportBtn() {
+        const newOrderBtn = document.querySelector('#crmAdminJournal button[onclick="openAdminNewOrderModal()"]');
+        if (!newOrderBtn || document.getElementById('exportOrdersExcelBtn')) return;
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap;';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.id = 'exportOrdersExcelBtn';
+        btn.className = 'btn btn-outline';
+        btn.style.cssText = 'padding:8px 14px; font-size:13px;';
+        btn.textContent = '📊 Excel';
+        btn.onclick = exportOrdersExcel;
+        newOrderBtn.parentNode.insertBefore(wrap, newOrderBtn);
+        wrap.appendChild(btn);
+        wrap.appendChild(newOrderBtn);
     })();
 
     function exportAdminCatalogExcel() {
@@ -5060,6 +5132,7 @@ async function restoreSupplyToTransit(supplyId) {
         else if (sortMode === 'sum_asc') filtered.sort((a, b) => a.amount - b.amount);
         else filtered.sort((a, b) => b.sortId - a.sortId);
 
+        window._lastFilteredPayments = filtered;
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:20px;">Платежи не найдены</td></tr>';
             return;
