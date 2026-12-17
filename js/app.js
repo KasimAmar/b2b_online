@@ -5033,17 +5033,30 @@ async function restoreSupplyToTransit(supplyId) {
         const tbody = document.getElementById('adminOrderProductsBody');
         const c = getAdminOrderSelectedClient();
         if (!tbody || !c) return;
+        const tbl = tbody.closest('table');
+        const theadRow = tbl ? tbl.querySelector('thead tr') : null;
+        if (theadRow && theadRow.children.length !== 8) {
+            theadRow.innerHTML =
+                '<th style="width:42px; text-align:center;">№</th>' +
+                '<th>Артикул</th>' +
+                '<th>Наименование</th>' +
+                '<th style="width:52px; text-align:center;">Ед.</th>' +
+                '<th style="width:96px; text-align:center;">Заяв.</th>' +
+                '<th style="text-align:center;">Свободно</th>' +
+                '<th style="text-align:right;">Цена, EUR (со скидкой)</th>' +
+                '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
+        }
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
         const allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
-            ? `<tr><td colspan="6" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="6" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            ? `<tr><td colspan="8" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="8" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         const disc = Number(c.discount) || 0;
-        tbody.innerHTML = filtered.map(p => {
+        tbody.innerHTML = filtered.map((p, idx) => {
             const avail = Number(getAvailableStock(p.sku)) || 0;
             const u = escapeHtml(p.unit || 'шт.');
             const discEur = +((Number(p.price) || 0) * (1 - disc / 100)).toFixed(2);
@@ -5054,12 +5067,14 @@ async function restoreSupplyToTransit(supplyId) {
                 ? `<span class="badge badge-green">${avail} ${u}</span>`
                 : '<span class="badge crm-badge-indigo">Под заказ</span>';
             return '<tr>' +
+                `<td style="text-align:center; color:var(--text-muted);">${idx + 1}</td>` +
                 `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
                 `<td>${escapeHtml(p.name)}</td>` +
+                `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
+                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)" style="width:76px;"></td>` +
                 `<td class="crm-text-center">${badge}</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><strong>${priceByn.toFixed(2)}${BYN_ICON}</strong></td>` +
-                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)"></td>` +
             '</tr>';
         }).join('') + moreRow;
     }
