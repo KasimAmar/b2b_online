@@ -1029,3 +1029,11 @@ textarea:focus {
     .crm-combo-kbd-hint { display: none; }
     .crm-combo-input { padding-right: 12px !important; }
 }
+
+/* РџРѕРґСЃРІРµС‚РєР° Р°РєС‚РёРІРЅРѕР№ СЃС‚СЂРѕРєРё РїСЂРё РЅР°РІРёРіР°С†РёРё СЃ РєР»Р°РІРёР°С‚СѓСЂС‹ РІ С‚Р°Р±Р»РёС†Р°С… РїРѕРґР±РѕСЂР° */
+tr.crm-kbd-row-active td {
+    background: #eef2ff !important;
+}
+tr.crm-kbd-row-active td:first-child {
+    box-shadow: inset 3px 0 0 #635bff;
+}
