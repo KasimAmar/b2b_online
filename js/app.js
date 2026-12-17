@@ -2562,6 +2562,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">НДС (20%):</span><strong>${vatByn.toFixed(2)}${BYN_ICON}</strong></div>` +
                         `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong style="color:var(--primary);">${totalBynVat.toFixed(2)}${BYN_ICON}</strong></div>` +
                         `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:var(--text-muted);"><span>Общий вес:</span><span>${totalWeight.toFixed(2)} кг</span></div>` +
+                        (() => {
+                            const m = getOrderMarginInfo(d, sumBynNoVat);
+                            if (m.matchedCount === 0) return '';
+                            const color = m.profitByn >= 0 ? '#065f46' : 'var(--danger)';
+                            const partHint = m.matchedCount < m.totalCount ? ` (${m.matchedCount}/${m.totalCount} поз.)` : '';
+                            return `<div style="display:flex; justify-content:space-between; margin-top:5px; padding-top:5px; border-top:1px dashed var(--border); font-size:12px; color:var(--text-muted);" title="Оценка по последней себестоимости из поставок (с учётом ГТД и затрат, без НДС)">` +
+                                `<span>Маржа${partHint}:</span>` +
+                                `<strong style="color:${color};">${m.profitByn >= 0 ? '+' : ''}${m.profitByn.toFixed(2)}${BYN_ICON} (${m.marginPct.toFixed(1)}%)</strong></div>`;
+                        })() +
                     `</div>` +
                 `</div>` +
             `</div>` +
@@ -3660,6 +3669,21 @@ async function restoreSupplyToTransit(supplyId) {
                         '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма, BYN</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
                     '</div>' +
                 '</div>' +
+            '</div>' +
+            '<div class="card" id="crmAdminReportsCard" style="margin-top:16px; margin-bottom:0;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">' +
+                    '<div>' +
+                        '<h3 style="margin:0;">📊 Отчёты и выгрузки Excel</h3>' +
+                        '<div id="crmAdminReportsMarginSummary" style="font-size:12px; color:var(--text-muted); margin-top:4px;">Расчёт маржи появится после внесения цен закупки в поставках</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="display:flex; flex-wrap:wrap; gap:8px;">' +
+                    '<button type="button" class="btn btn-success" style="padding:7px 14px; font-size:13px;" onclick="exportAllSuppliesCostsExcel()">📦 Себестоимость поставок (Excel)</button>' +
+                    '<button type="button" class="btn" style="padding:7px 14px; font-size:13px;" onclick="exportOrdersMarginExcel()">💰 Маржа по заказам (Excel)</button>' +
+                    '<button type="button" class="btn btn-outline" style="padding:7px 14px; font-size:13px;" onclick="exportOrdersExcel()">📋 Заказы (Excel)</button>' +
+                    '<button type="button" class="btn btn-outline" style="padding:7px 14px; font-size:13px;" onclick="exportPaymentsExcel()">💳 Платежи (Excel)</button>' +
+                    '<button type="button" class="btn btn-outline" style="padding:7px 14px; font-size:13px;" onclick="exportSuppliesExcel()">🚚 Поставки (Excel)</button>' +
+                '</div>' +
             '</div>'
         )
 
@@ -3875,6 +3899,30 @@ async function restoreSupplyToTransit(supplyId) {
             }
 
 
+                        const repSumEl = document.getElementById('crmAdminReportsMarginSummary');
+                        if (repSumEl && typeof getOrderMarginInfo === 'function') {
+                            let totRev = 0, totCost = 0, totOrders = 0;
+                            (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled').forEach(o => {
+                                const m = getOrderMarginInfo(o);
+                                if (m.matchedCount > 0) {
+                                    totRev += m.netRev;
+                                    totCost += m.costBynTotal;
+                                    totOrders++;
+                                }
+                            });
+                            if (totOrders > 0) {
+                                const totProf = +(totRev - totCost).toFixed(2);
+                                const totPct = totRev > 0 ? ((totProf / totRev) * 100) : 0;
+                                const pColor = totProf >= 0 ? '#065f46' : 'var(--danger)';
+                                repSumEl.innerHTML =
+                                    `Отгрузки с известной себест. (${totOrders} док.): ` +
+                                    `Выручка без НДС <strong>${totRev.toFixed(2)} BYN</strong> • ` +
+                                    `Себестоимость <strong>${totCost.toFixed(2)} BYN</strong> • ` +
+                                    `Маржа <strong style="color:${pColor};">${totProf >= 0 ? '+' : ''}${totProf.toFixed(2)} BYN (${totPct.toFixed(1)}%)</strong>`;
+                            } else {
+                                repSumEl.textContent = 'Отгруженных заказов с рассчитанной себестоимостью пока нет';
+                            }
+                        }
                         const adminRecentBody = document.getElementById('crmAdminRecentOrdersBody');
             if (adminRecentBody) {
                 const recentAll = orders.filter(o => o.status !== 'deleted').slice(0, 5);
@@ -7748,6 +7796,7 @@ let editingSupplyDraft = null;
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:12px; margin-top:10px; border-top:1px solid var(--border);">' +
                     '<div id="supCostsFooterSummary" style="font-size:13px;"></div>' +
                     '<div style="display:flex; gap:8px;">' +
+                        '<button type="button" class="btn btn-outline" onclick="exportSupplyCostsExcel()">📊 Excel</button>' +
                         '<button type="button" class="btn btn-outline" onclick="closeSupplyCostsModal()">Отмена</button>' +
                         '<button type="button" id="supCostsSaveBtn" class="btn btn-success" onclick="saveSupplyCostsModal()">✅ Применить к поставке</button>' +
                     '</div>' +
@@ -8064,4 +8113,283 @@ let editingSupplyDraft = null;
         if (window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined && typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
         showNotice(`Снята бронь с ${targets.length} просроченных счетов. Остатки на складе освобождены.`, 'Резервы сняты', '✅');
+    }
+    function exportSupplyCostsExcel() {
+        if (!requireXlsx()) return;
+        const d = editingSupplyDraft;
+        if (!d) return;
+        if (_supCostsTemp) {
+            refreshSupplyCostsPreview(true);
+        }
+        const curr = d.currency || 'EUR';
+        const previewDraft = _supCostsTemp ? {
+            ...d,
+            costs: { ..._supCostsTemp },
+            items: (d.items || []).map((it, i) => ({ ...it, dutyPct: _supCostsTemp.dutyPcts[i] || 0 }))
+        } : d;
+        const calc = calcSupplyLandedCosts(previewDraft);
+        const c = previewDraft.costs || {};
+        const curMap = c.currencies || {};
+        const rate = calc.gtdRate || 0;
+        const showByn = curr === 'EUR' && rate > 0;
+        const allocLabels = { sum: 'Пропорционально сумме', qty: 'Пропорционально количеству', weight: 'Пропорционально весу' };
+
+        const rows = [
+            [`РАСЧЁТ СЕБЕСТОИМОСТИ ПОСТАВКИ № ${d.docNum}`],
+            [`Поставщик: ${d.supplierName || ''}`],
+            [`№ ГТД: ${d.gtdNum || '—'} • Дата: ${d.date || ''}`],
+            [`Валюта учёта: ${curr}` + (showByn ? ` • Курс НБРБ на дату ГТД: ${rate.toFixed(4)} BYN / 1 EUR` : '')],
+            [`База распределения затрат: ${allocLabels[calc.effectiveMode] || calc.effectiveMode}`],
+            [''],
+            ['ОБЩИЕ ЗАТРАТЫ', 'Введённая сумма', 'Валюта', `В пересчёте (${curr})`, showByn ? 'В пересчёте (BYN)' : ''],
+            ['Доставка / фрахт', Number(c.freight) || 0, curMap.freight || curr, calc.converted.freight, showByn ? +(calc.converted.freight * rate).toFixed(2) : ''],
+            ['Таможня / брокер / СВХ', Number(c.customs) || 0, curMap.customs || curr, calc.converted.customs, showByn ? +(calc.converted.customs * rate).toFixed(2) : ''],
+            ['Страхование груза', Number(c.insurance) || 0, curMap.insurance || curr, calc.converted.insurance, showByn ? +(calc.converted.insurance * rate).toFixed(2) : ''],
+            ['Сертификация / маркировка', Number(c.certification) || 0, curMap.certification || curr, calc.converted.certification, showByn ? +(calc.converted.certification * rate).toFixed(2) : ''],
+            ['Прочие (банк, погрузка)', Number(c.other) || 0, curMap.other || curr, calc.converted.other, showByn ? +(calc.converted.other * rate).toFixed(2) : ''],
+            ['ИТОГО ОБЩИЕ ЗАТРАТЫ', '', '', calc.commonCostsTotal, showByn ? +(calc.commonCostsTotal * rate).toFixed(2) : ''],
+            ['']
+        ];
+
+        const header = [
+            'Артикул', 'Наименование', 'Ед.', 'Кол-во',
+            `Цена инвойса (${curr})`, `Сумма инвойса (${curr})`,
+            'Пошлина %', `Пошлина (${curr})`,
+            `Доля затрат (${curr})`, `Себест. всего (${curr})`,
+            `Себест. / ед. (${curr})`
+        ];
+        if (showByn) header.push('Себест. / ед. (BYN)');
+        rows.push(header);
+
+        calc.rows.forEach(r => {
+            const line = [
+                r.sku, r.name, r.unit, r.qty,
+                r.cost, r.baseSum,
+                r.dutyPct, r.dutySum,
+                r.commonShare, r.landedTotal,
+                r.landedUnit
+            ];
+            if (showByn) line.push(+(r.landedUnit * rate).toFixed(4));
+            rows.push(line);
+        });
+
+        const totalRow = [
+            'ИТОГО ПО ПАРТИИ', '', '', '',
+            '', calc.itemsTotal,
+            '', calc.dutyTotal,
+            calc.commonCostsTotal, calc.grandTotal,
+            `+${calc.markupPct.toFixed(1)}%`
+        ];
+        if (showByn) totalRow.push(+(calc.grandTotal * rate).toFixed(2));
+        rows.push(totalRow);
+
+        if (c.note) {
+            rows.push(['']);
+            rows.push([`Примечание к затратам: ${c.note}`]);
+        }
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [
+            { wch: 22 }, { wch: 36 }, { wch: 8 }, { wch: 10 },
+            { wch: 15 }, { wch: 16 }, { wch: 11 }, { wch: 14 },
+            { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 16 }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Себестоимость');
+        const safeNum = String(d.docNum || d.supplyId || 'postavka').replace(/[^a-zA-Zа-яА-Я0-9_-]/g, '_');
+        XLSX.writeFile(wb, `Sebestoimost_Postavka_${safeNum}.xlsx`);
+    }
+
+    function getSkuLatestLandedCostEur(sku) {
+        const target = String(sku || '').trim().toLowerCase();
+        if (!target) return 0;
+        const sortedSupplies = (supplies || [])
+            .filter(s => s && s.status !== 'deleted')
+            .slice()
+            .sort((a, b) => (b.id || 0) - (a.id || 0));
+
+        for (const s of sortedSupplies) {
+            const hasItem = (s.items || []).some(it => String(it.sku || '').trim().toLowerCase() === target);
+            if (!hasItem) continue;
+            const calc = calcSupplyLandedCosts(s);
+            const row = calc.rows.find(r => String(r.sku || '').trim().toLowerCase() === target);
+            if (!row || row.landedUnit <= 0) continue;
+            const curr = s.currency || 'EUR';
+            const rate = Number(s.costs && s.costs.gtdRate) || Number(settings.eurRate) || 3.5;
+            if (curr === 'EUR') return row.landedUnit;
+            if (curr === 'BYN' && rate > 0) return row.landedUnit / rate;
+            return row.landedUnit;
+        }
+        const prod = (products || []).find(p => String(p.sku || '').trim().toLowerCase() === target);
+        if (prod && Number(prod.lastCostPrice) > 0) return Number(prod.lastCostPrice);
+        return 0;
+    }
+
+    function getOrderMarginInfo(orderOrDraft, netRevenueBynOverride = null) {
+        const items = (orderOrDraft && Array.isArray(orderOrDraft.items)) ? orderOrDraft.items : [];
+        const rate = Number(orderOrDraft && orderOrDraft.rate) || Number(settings.eurRate) || 3.5;
+        let costBynTotal = 0;
+        let matchedRevByn = 0;
+        let matchedCount = 0;
+        let totalCount = 0;
+
+        items.forEach(it => {
+            const qty = Number(it.qty) > 0 ? Number(it.qty) : (Number(it.reqQty) || 0);
+            if (qty <= 0) return;
+            totalCount++;
+            const unitCostEur = getSkuLatestLandedCostEur(it.sku);
+            if (unitCostEur <= 0) return;
+            matchedCount++;
+            costBynTotal += unitCostEur * rate * qty;
+            if (Number(it.priceByn) > 0) {
+                matchedRevByn += Number(it.priceByn) * qty;
+            } else if (Number(it.price) > 0) {
+                const disc = Number(orderOrDraft && orderOrDraft.discount) || 0;
+                matchedRevByn += Number(it.price) * rate * (1 - disc / 100) * qty;
+            }
+        });
+
+        const netRev = (matchedCount === totalCount && netRevenueBynOverride !== null)
+            ? Number(netRevenueBynOverride)
+            : matchedRevByn;
+        const profitByn = +(netRev - costBynTotal).toFixed(2);
+        const marginPct = netRev > 0 ? ((profitByn / netRev) * 100) : 0;
+        return {
+            matchedCount,
+            totalCount,
+            costBynTotal: +costBynTotal.toFixed(2),
+            netRev: +netRev.toFixed(2),
+            profitByn,
+            marginPct
+        };
+    }
+    function exportAllSuppliesCostsExcel() {
+        if (!requireXlsx()) return;
+        const activeSupplies = (supplies || []).filter(s => s && s.status !== 'deleted').sort((a, b) => (b.id || 0) - (a.id || 0));
+        if (activeSupplies.length === 0) {
+            showNotice('Нет активных поставок для формирования отчёта.', 'Нет данных', 'ℹ️');
+            return;
+        }
+        const rows = [
+            ['СВОДНЫЙ ОТЧЁТ ПО СЕБЕСТОИМОСТИ ПОСТАВОК'],
+            [`Дата формирования: ${new Date().toLocaleString('ru-RU')}`],
+            [''],
+            [
+                '№ Накладной', '№ ГТД', 'Дата', 'Поставщик', 'Статус', 'Валюта',
+                'Артикул', 'Наименование', 'Кол-во',
+                'Цена инвойса', 'Пошлина %', 'Пошлина', 'Доля затрат',
+                'Себест. / ед. (вал.)', 'Себест. / ед. (BYN)', 'Себест. всего (вал.)'
+            ]
+        ];
+
+        let totalBaseEur = 0, totalDutyEur = 0, totalCommonEur = 0, totalGrandEur = 0;
+        activeSupplies.forEach(s => {
+            const curr = s.currency || 'EUR';
+            const calc = calcSupplyLandedCosts(s);
+            const rate = calc.gtdRate || Number(settings.eurRate) || 3.5;
+            const stLabel = s.status === 'received' ? 'На складе' : 'В пути';
+            if (curr === 'EUR') {
+                totalBaseEur += calc.itemsTotal;
+                totalDutyEur += calc.dutyTotal;
+                totalCommonEur += calc.commonCostsTotal;
+                totalGrandEur += calc.grandTotal;
+            }
+            calc.rows.forEach(r => {
+                const bynUnit = curr === 'EUR' ? +(r.landedUnit * rate).toFixed(4) : (curr === 'BYN' ? r.landedUnit : '');
+                rows.push([
+                    s.docNum || s.id,
+                    s.gtdNum || '—',
+                    s.receivedAt || s.date || '',
+                    s.supplierName || '',
+                    stLabel,
+                    curr,
+                    r.sku,
+                    r.name,
+                    r.qty,
+                    r.cost,
+                    r.dutyPct,
+                    r.dutySum,
+                    r.commonShare,
+                    r.landedUnit,
+                    bynUnit,
+                    r.landedTotal
+                ]);
+            });
+        });
+
+        rows.push(['']);
+        rows.push([
+            'ИТОГО (по поставкам в EUR)', '', '', '', '', 'EUR',
+            '', '', '',
+            +totalBaseEur.toFixed(2), '', +totalDutyEur.toFixed(2), +totalCommonEur.toFixed(2),
+            '', '', +totalGrandEur.toFixed(2)
+        ]);
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [
+            { wch: 13 }, { wch: 22 }, { wch: 16 }, { wch: 20 }, { wch: 11 }, { wch: 8 },
+            { wch: 20 }, { wch: 32 }, { wch: 9 },
+            { wch: 13 }, { wch: 11 }, { wch: 12 }, { wch: 13 },
+            { wch: 16 }, { wch: 16 }, { wch: 16 }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Себестоимость');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Otchet_Sebestoimost_Postavok_${dateTag}.xlsx`);
+    }
+
+    function exportOrdersMarginExcel() {
+        if (!requireXlsx()) return;
+        const activeOrders = (orders || []).filter(o => o && o.status !== 'deleted' && o.status !== 'cancelled').sort((a, b) => (b.id || 0) - (a.id || 0));
+        if (activeOrders.length === 0) {
+            showNotice('Нет активных заказов для отчёта по марже.', 'Нет данных', 'ℹ️');
+            return;
+        }
+        const rows = [
+            ['ОТЧЁТ ПО МАРЖЕ И ПРИБЫЛИ ПО ЗАКАЗАМ'],
+            [`Дата формирования: ${new Date().toLocaleString('ru-RU')}`],
+            ['Примечание: расчёт выполняется без НДС по последней известной себестоимости из поставок (с учётом ГТД, пошлин и затрат).'],
+            [''],
+            [
+                '№ Счёта', 'Дата', 'Покупатель', 'Статус',
+                'Выручка без НДС, BYN', 'Себестоимость, BYN',
+                'Прибыль (маржа), BYN', 'Маржа, %', 'Учтено позиций'
+            ]
+        ];
+
+        let sumRev = 0, sumCost = 0, sumProf = 0;
+        activeOrders.forEach(o => {
+            const sumNoVat = +(Number(o.totalWithoutVat) || (Number(o.totalWithVat || 0) / 1.2)).toFixed(2);
+            const m = getOrderMarginInfo(o, sumNoVat);
+            const stLabel = o.isShipped ? 'Отгружен' : (o.status === 'paid' ? 'Оплачен' : 'Резерв');
+            if (m.matchedCount > 0) {
+                sumRev += m.netRev;
+                sumCost += m.costBynTotal;
+                sumProf += m.profitByn;
+            }
+            rows.push([
+                o.invoiceNum || o.id,
+                o.shippedAt || o.date || '',
+                o.clientName || '',
+                stLabel,
+                m.matchedCount > 0 ? m.netRev : '',
+                m.matchedCount > 0 ? m.costBynTotal : '',
+                m.matchedCount > 0 ? m.profitByn : '',
+                m.matchedCount > 0 ? +m.marginPct.toFixed(1) : '',
+                `${m.matchedCount}/${m.totalCount}`
+            ]);
+        });
+
+        const totalPct = sumRev > 0 ? +((sumProf / sumRev) * 100).toFixed(1) : 0;
+        rows.push(['ИТОГО (по учтённым позициям)', '', '', '', +sumRev.toFixed(2), +sumCost.toFixed(2), +sumProf.toFixed(2), totalPct, '']);
+
+        const ws = XLSX.utils.aoa_to_sheet(rows);
+        ws['!cols'] = [
+            { wch: 11 }, { wch: 17 }, { wch: 24 }, { wch: 12 },
+            { wch: 20 }, { wch: 19 }, { wch: 20 }, { wch: 11 }, { wch: 15 }
+        ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Маржа по заказам');
+        const dateTag = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Otchet_Marzha_Zakazy_${dateTag}.xlsx`);
     }
