@@ -8450,3 +8450,157 @@ let editingSupplyDraft = null;
     } else {
         ensureOrderTemplateButton();
     }
+    // === ЕДИНАЯ СИСТЕМА КОНТУРНЫХ SVG-ИКОНОК (в стиле бокового меню) ===
+    const CRM_SVG_PATHS = {
+        chart: '<path d="M3 3v18h18"/><path d="M7 14l4-4 4 4 5-6"/>',
+        box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+        truck: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+        card: '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+        wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+        file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>',
+        clipboard: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/>',
+        download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
+        save: '<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
+        refresh: '<path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>',
+        zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+        trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+        lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+        clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+        building: '<rect width="16" height="20" x="4" y="2" rx="2" ry="2"/><path d="M9 22v-4h6v4"/><path d="M8 6h.01"/><path d="M16 6h.01"/><path d="M12 6h.01"/><path d="M12 10h.01"/><path d="M12 14h.01"/><path d="M16 10h.01"/><path d="M16 14h.01"/><path d="M8 10h.01"/><path d="M8 14h.01"/>',
+        cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+        check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+        alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+        info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+        search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>'
+    };
+
+    const CRM_EMOJI_MAP = {
+        '📊': 'chart',
+        '📈': 'chart',
+        '📦': 'box',
+        '🚚': 'truck',
+        '💳': 'card',
+        '💰': 'wallet',
+        '💸': 'wallet',
+        '📋': 'clipboard',
+        '📄': 'file',
+        '📝': 'file',
+        '📥': 'download',
+        '💾': 'save',
+        '♻️': 'refresh',
+        '♻': 'refresh',
+        '🔄': 'refresh',
+        '⚡': 'zap',
+        '🧹': 'trash',
+        '🗑️': 'trash',
+        '🗑': 'trash',
+        '🔒': 'lock',
+        '⏳': 'clock',
+        '🏭': 'building',
+        '🛒': 'cart',
+        '✅': 'check',
+        '⚠️': 'alert',
+        '⚠': 'alert',
+        'ℹ️': 'info',
+        'ℹ': 'info',
+        '🔍': 'search'
+    };
+
+    const CRM_EMOJI_REGEX = /(♻️|🗑️|⚠️|ℹ️|📊|📈|📦|🚚|💳|💰|💸|📋|📄|📝|📥|💾|♻|🔄|⚡|🧹|🗑|🔒|⏳|🏭|🛒|✅|⚠|ℹ|🔍)/g;
+
+    function crmIcon(name, size = 15) {
+        const body = CRM_SVG_PATHS[name] || CRM_SVG_PATHS.info;
+        return `<svg class="crm-inline-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block; vertical-align:-0.18em; margin-right:0.28em; flex-shrink:0;" aria-hidden="true">${body}</svg>`;
+    }
+
+    function iconifyElementTree(root) {
+        if (!root || root.nodeType !== 1) return;
+        const skipTags = new Set(['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'SVG', 'PATH', 'CODE']);
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+            acceptNode(node) {
+                const parent = node.parentElement;
+                if (!parent || skipTags.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
+                if (parent.closest && parent.closest('svg, select, option, textarea')) return NodeFilter.FILTER_REJECT;
+                if (!node.nodeValue || !CRM_EMOJI_REGEX.test(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+                CRM_EMOJI_REGEX.lastIndex = 0;
+                return NodeFilter.FILTER_ACCEPT;
+            }
+        });
+        const targets = [];
+        let n;
+        while ((n = walker.nextNode())) targets.push(n);
+
+        targets.forEach(textNode => {
+            const text = textNode.nodeValue;
+            if (!text) return;
+            CRM_EMOJI_REGEX.lastIndex = 0;
+            const frag = document.createDocumentFragment();
+            let lastIdx = 0;
+            let match;
+            const isDialogIcon = textNode.parentElement && (
+                textNode.parentElement.id === 'noticeIcon' ||
+                textNode.parentElement.id === 'confirmIcon' ||
+                textNode.parentElement.id === 'promptIcon'
+            );
+            const iconSize = isDialogIcon ? 34 : 15;
+            while ((match = CRM_EMOJI_REGEX.exec(text)) !== null) {
+                if (match.index > lastIdx) {
+                    frag.appendChild(document.createTextNode(text.slice(lastIdx, match.index)));
+                }
+                const key = CRM_EMOJI_MAP[match[0]];
+                if (key) {
+                    const tmp = document.createElement('span');
+                    tmp.innerHTML = crmIcon(key, iconSize);
+                    const svg = tmp.firstChild;
+                    if (isDialogIcon && svg) {
+                        svg.style.marginRight = '0';
+                        svg.style.color = key === 'alert' ? 'var(--danger, #dc2626)' : (key === 'check' ? 'var(--success, #059669)' : 'var(--primary, #1769e8)');
+                    }
+                    if (svg) frag.appendChild(svg);
+                }
+                lastIdx = match.index + match[0].length;
+            }
+            if (lastIdx < text.length) {
+                frag.appendChild(document.createTextNode(text.slice(lastIdx)));
+            }
+            if (textNode.parentNode) {
+                textNode.parentNode.replaceChild(frag, textNode);
+            }
+        });
+    }
+
+    function initCrmOutlineIcons() {
+        iconifyElementTree(document.body);
+        if (window._crmIconObserver) return;
+        let rafPending = false;
+        const pendingRoots = new Set();
+        const observer = new MutationObserver(mutations => {
+            for (const m of mutations) {
+                if (m.type === 'childList') {
+                    m.addedNodes.forEach(node => {
+                        if (node.nodeType === 1) pendingRoots.add(node);
+                        else if (node.nodeType === 3 && node.parentElement) pendingRoots.add(node.parentElement);
+                    });
+                } else if (m.type === 'characterData' && m.target.parentElement) {
+                    pendingRoots.add(m.target.parentElement);
+                }
+            }
+            if (!rafPending && pendingRoots.size > 0) {
+                rafPending = true;
+                requestAnimationFrame(() => {
+                    rafPending = false;
+                    const batch = Array.from(pendingRoots);
+                    pendingRoots.clear();
+                    batch.forEach(el => iconifyElementTree(el));
+                });
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+        window._crmIconObserver = observer;
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initCrmOutlineIcons);
+    } else {
+        initCrmOutlineIcons();
+    }
