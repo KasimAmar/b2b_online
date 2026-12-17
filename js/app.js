@@ -6719,11 +6719,19 @@ let editingSupplyDraft = null;
             gtdNum: sup.gtdNum || '',
             costs: {
                 allocMode: (sup.costs && sup.costs.allocMode) || 'sum',
+                gtdRate: Number(sup.costs && sup.costs.gtdRate) || Number(settings.eurRate) || 3.5,
                 freight: Number(sup.costs && sup.costs.freight) || 0,
                 customs: Number(sup.costs && sup.costs.customs) || 0,
                 insurance: Number(sup.costs && sup.costs.insurance) || 0,
                 certification: Number(sup.costs && sup.costs.certification) || 0,
                 other: Number(sup.costs && sup.costs.other) || 0,
+                currencies: Object.assign({
+                    freight: sup.currency || 'EUR',
+                    customs: sup.currency || 'EUR',
+                    insurance: sup.currency || 'EUR',
+                    certification: sup.currency || 'EUR',
+                    other: sup.currency || 'EUR'
+                }, (sup.costs && sup.costs.currencies) || {}),
                 note: (sup.costs && sup.costs.note) || ''
             },
             items: (sup.items || []).map(it => {
@@ -7007,11 +7015,13 @@ let editingSupplyDraft = null;
         sup.note = d.note;
         sup.costs = d.costs ? {
             allocMode: d.costs.allocMode || 'sum',
+            gtdRate: Number(d.costs.gtdRate) || Number(settings.eurRate) || 3.5,
             freight: Number(d.costs.freight) || 0,
             customs: Number(d.costs.customs) || 0,
             insurance: Number(d.costs.insurance) || 0,
             certification: Number(d.costs.certification) || 0,
             other: Number(d.costs.other) || 0,
+            currencies: Object.assign({}, d.costs.currencies || {}),
             note: d.costs.note || ''
         } : null;
         sup.totalAmount = +totalAmount.toFixed(2);
@@ -7500,17 +7510,32 @@ let editingSupplyDraft = null;
     }
 
     // === ЗАТРАТЫ, ПОШЛИНЫ И СЕБЕСТОИМОСТЬ ПОСТАВКИ ===
+    function toSupplyBaseCurrency(amount, itemCurr, baseCurr, gtdRate) {
+        const val = Math.max(0, Number(amount) || 0);
+        if (val <= 0) return 0;
+        if (!itemCurr || itemCurr === baseCurr) return val;
+        const rate = Number(gtdRate) || Number(settings.eurRate) || 0;
+        if (baseCurr === 'EUR' && itemCurr === 'BYN' && rate > 0) return val / rate;
+        if (baseCurr === 'BYN' && itemCurr === 'EUR' && rate > 0) return val * rate;
+        return val;
+    }
+
     function calcSupplyLandedCosts(draftOrSup) {
         const items = (draftOrSup && Array.isArray(draftOrSup.items)) ? draftOrSup.items : [];
         const isRec = draftOrSup && draftOrSup.status === 'received';
+        const baseCurr = (draftOrSup && draftOrSup.currency) || 'EUR';
         const c = (draftOrSup && draftOrSup.costs) || {};
         const allocMode = c.allocMode || 'sum';
-        const freight = Math.max(0, Number(c.freight) || 0);
-        const customs = Math.max(0, Number(c.customs) || 0);
-        const insurance = Math.max(0, Number(c.insurance) || 0);
-        const certification = Math.max(0, Number(c.certification) || 0);
-        const other = Math.max(0, Number(c.other) || 0);
-        const commonCostsTotal = +(freight + customs + insurance + certification + other).toFixed(2);
+        const gtdRate = Number(c.gtdRate) || Number(settings.eurRate) || 3.5;
+        const curMap = c.currencies || {};
+
+        const convFreight = toSupplyBaseCurrency(c.freight, curMap.freight || baseCurr, baseCurr, gtdRate);
+        const convCustoms = toSupplyBaseCurrency(c.customs, curMap.customs || baseCurr, baseCurr, gtdRate);
+        const convInsurance = toSupplyBaseCurrency(c.insurance, curMap.insurance || baseCurr, baseCurr, gtdRate);
+        const convCert = toSupplyBaseCurrency(c.certification, curMap.certification || baseCurr, baseCurr, gtdRate);
+        const convOther = toSupplyBaseCurrency(c.other, curMap.other || baseCurr, baseCurr, gtdRate);
+
+        const commonCostsTotal = +(convFreight + convCustoms + convInsurance + convCert + convOther).toFixed(2);
 
         let itemsTotal = 0;
         let totalQty = 0;
@@ -7569,6 +7594,14 @@ let editingSupplyDraft = null;
         return {
             allocMode,
             effectiveMode,
+            gtdRate,
+            converted: {
+                freight: +convFreight.toFixed(2),
+                customs: +convCustoms.toFixed(2),
+                insurance: +convInsurance.toFixed(2),
+                certification: +convCert.toFixed(2),
+                other: +convOther.toFixed(2)
+            },
             itemsTotal,
             commonCostsTotal,
             dutyTotal,
@@ -7588,7 +7621,7 @@ let editingSupplyDraft = null;
         modal.className = 'modal';
         modal.style.zIndex = '660';
         modal.innerHTML =
-            '<div class="modal-content" style="max-width: 1020px; width: 96%; max-height: 92vh; display:flex; flex-direction:column;">' +
+            '<div class="modal-content" style="max-width: 1040px; width: 96%; max-height: 92vh; display:flex; flex-direction:column;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">' +
                     '<div>' +
                         '<h3 id="supCostsTitle" style="margin:0; font-size:17px;">💸 Затраты и себестоимость поставки</h3>' +
@@ -7614,6 +7647,20 @@ let editingSupplyDraft = null;
 
     let _supCostsTemp = null;
 
+    function buildCostInputField(label, id, currId, convId, val, currVal, disAttr) {
+        return `<div>` +
+            `<label style="font-size:11px; display:block; margin-bottom:2px;">${label}</label>` +
+            `<div style="display:flex; gap:4px;">` +
+                `<input type="number" step="0.01" min="0" id="${id}" value="${val || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()" style="flex:1; min-width:0; min-height:32px; padding:3px 7px;">` +
+                `<select id="${currId}" ${disAttr} onchange="refreshSupplyCostsPreview()" style="width:68px; min-height:32px; padding:2px 4px; font-size:12px;">` +
+                    `<option value="EUR" ${currVal === 'EUR' ? 'selected' : ''}>EUR</option>` +
+                    `<option value="BYN" ${currVal === 'BYN' ? 'selected' : ''}>BYN</option>` +
+                `</select>` +
+            `</div>` +
+            `<div id="${convId}" style="font-size:10px; color:var(--text-muted); margin-top:2px; min-height:13px;"></div>` +
+        `</div>`;
+    }
+
     function openSupplyCostsModal() {
         syncDraftSupplyMeta();
         const d = editingSupplyDraft;
@@ -7621,45 +7668,62 @@ let editingSupplyDraft = null;
         const modal = ensureSupplyCostsModal();
         const isLocked = d.status === 'deleted';
         const curr = d.currency || 'EUR';
+        const c = d.costs || {};
+        const curMap = c.currencies || {};
 
         _supCostsTemp = {
-            allocMode: (d.costs && d.costs.allocMode) || 'sum',
-            freight: Number(d.costs && d.costs.freight) || 0,
-            customs: Number(d.costs && d.costs.customs) || 0,
-            insurance: Number(d.costs && d.costs.insurance) || 0,
-            certification: Number(d.costs && d.costs.certification) || 0,
-            other: Number(d.costs && d.costs.other) || 0,
-            note: (d.costs && d.costs.note) || '',
+            allocMode: c.allocMode || 'sum',
+            gtdRate: Number(c.gtdRate) || Number(settings.eurRate) || 3.5,
+            freight: Number(c.freight) || 0,
+            customs: Number(c.customs) || 0,
+            insurance: Number(c.insurance) || 0,
+            certification: Number(c.certification) || 0,
+            other: Number(c.other) || 0,
+            currencies: {
+                freight: curMap.freight || curr,
+                customs: curMap.customs || curr,
+                insurance: curMap.insurance || curr,
+                certification: curMap.certification || curr,
+                other: curMap.other || curr
+            },
+            note: c.note || '',
             dutyPcts: (d.items || []).map(it => Number(it.dutyPct) || 0)
         };
 
         document.getElementById('supCostsTitle').textContent = `💸 Затраты и пошлины — поставка № ${d.docNum}`;
-        document.getElementById('supCostsSubtitle').textContent = `Поставщик: ${d.supplierName} • Валюта: ${curr}${d.gtdNum ? ' • ГТД: ' + d.gtdNum : ''}`;
+        document.getElementById('supCostsSubtitle').textContent = `Поставщик: ${d.supplierName} • Учёт себестоимости в: ${curr}${d.gtdNum ? ' • ГТД: ' + d.gtdNum : ''}`;
         const saveBtn = document.getElementById('supCostsSaveBtn');
         if (saveBtn) saveBtn.style.display = isLocked ? 'none' : '';
 
         const disAttr = isLocked ? 'disabled' : '';
         document.getElementById('supCostsBody').innerHTML =
             `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:12px;">` +
-                `<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">` +
-                    `<div><label style="font-size:11px;">Доставка / фрахт (${curr})</label><input type="number" step="0.01" min="0" id="scFreight" value="${_supCostsTemp.freight || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
-                    `<div><label style="font-size:11px;">Таможня / брокер / СВХ (${curr})</label><input type="number" step="0.01" min="0" id="scCustoms" value="${_supCostsTemp.customs || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
-                    `<div><label style="font-size:11px;">Страхование груза (${curr})</label><input type="number" step="0.01" min="0" id="scInsurance" value="${_supCostsTemp.insurance || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
-                    `<div><label style="font-size:11px;">Сертификация / маркировка (${curr})</label><input type="number" step="0.01" min="0" id="scCert" value="${_supCostsTemp.certification || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
-                    `<div><label style="font-size:11px;">Прочие (банк, погрузка) (${curr})</label><input type="number" step="0.01" min="0" id="scOther" value="${_supCostsTemp.other || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
-                    `<div><label style="font-size:11px;">Распределять общие затраты</label><select id="scAllocMode" ${disAttr} onchange="refreshSupplyCostsPreview()">` +
+                `<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap:10px;">` +
+                    buildCostInputField('Доставка / фрахт', 'scFreight', 'scFreightCurr', 'scFreightConv', _supCostsTemp.freight, _supCostsTemp.currencies.freight, disAttr) +
+                    buildCostInputField('Таможня / брокер / СВХ', 'scCustoms', 'scCustomsCurr', 'scCustomsConv', _supCostsTemp.customs, _supCostsTemp.currencies.customs, disAttr) +
+                    buildCostInputField('Страхование груза', 'scInsurance', 'scInsuranceCurr', 'scInsuranceConv', _supCostsTemp.insurance, _supCostsTemp.currencies.insurance, disAttr) +
+                    buildCostInputField('Сертификация / маркировка', 'scCert', 'scCertCurr', 'scCertConv', _supCostsTemp.certification, _supCostsTemp.currencies.certification, disAttr) +
+                    buildCostInputField('Прочие (банк, погрузка)', 'scOther', 'scOtherCurr', 'scOtherConv', _supCostsTemp.other, _supCostsTemp.currencies.other, disAttr) +
+                    `<div>` +
+                        `<label style="font-size:11px; display:block; margin-bottom:2px;">Курс НБРБ на дату ГТД (BYN / 1 EUR)</label>` +
+                        `<input type="number" step="0.0001" min="0.0001" id="scGtdRate" value="${_supCostsTemp.gtdRate}" ${disAttr} oninput="refreshSupplyCostsPreview()" style="min-height:32px; padding:3px 8px;">` +
+                        `<div style="font-size:10px; color:var(--text-muted); margin-top:2px;">Для пересчёта строк в BYN ↔ EUR</div>` +
+                    `</div>` +
+                `</div>` +
+                `<div style="display:grid; grid-template-columns: 240px 1fr; gap:10px; margin-top:8px;">` +
+                    `<div><label style="font-size:11px;">Распределять общие затраты</label><select id="scAllocMode" ${disAttr} onchange="refreshSupplyCostsPreview()" style="min-height:32px; padding:3px 6px; font-size:12px;">` +
                         `<option value="sum" ${_supCostsTemp.allocMode === 'sum' ? 'selected' : ''}>Пропорционально сумме</option>` +
                         `<option value="qty" ${_supCostsTemp.allocMode === 'qty' ? 'selected' : ''}>Пропорционально кол-ву</option>` +
                         `<option value="weight" ${_supCostsTemp.allocMode === 'weight' ? 'selected' : ''}>Пропорционально весу</option>` +
                     `</select></div>` +
+                    `<div><label style="font-size:11px;">Примечание к затратам</label><input type="text" id="scNote" value="${escapeHtml(_supCostsTemp.note)}" ${disAttr} placeholder="Перевозчик, № акта брокера, исходные суммы..." style="min-height:32px; font-size:12px;"></div>` +
                 `</div>` +
-                `<div style="margin-top:8px;"><input type="text" id="scNote" value="${escapeHtml(_supCostsTemp.note)}" ${disAttr} placeholder="Примечание к затратам (перевозчик, № акта брокера, курс...)" style="min-height:32px; font-size:12px;"></div>` +
             `</div>` +
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">` +
-                `<strong style="font-size:13px;">Пошлины по артикулам и расчёт себестоимости</strong>` +
+                `<strong style="font-size:13px;">Пошлины по артикулам и расчёт себестоимости (${curr})</strong>` +
                 (!isLocked ? `<div style="display:flex; gap:6px; align-items:center;"><input type="number" step="0.1" min="0" id="scBulkDuty" placeholder="% для всех" style="width:110px; min-height:30px; padding:3px 8px; font-size:12px;"><button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="applyBulkDutyPct()">Применить ко всем</button></div>` : '') +
             `</div>` +
-            `<div style="max-height:40vh; overflow:auto; border:1px solid var(--border); border-radius:8px;">` +
+            `<div style="max-height:38vh; overflow:auto; border:1px solid var(--border); border-radius:8px;">` +
                 `<table style="width:100%; font-size:12px; border-collapse:collapse;">` +
                     `<thead><tr>` +
                         `<th>Артикул</th>` +
@@ -7699,11 +7763,21 @@ let editingSupplyDraft = null;
         const curr = d.currency || 'EUR';
 
         const readNum = (id) => Math.max(0, parseFloat(String(document.getElementById(id)?.value || '0').replace(',', '.')) || 0);
+        const readCurr = (id) => document.getElementById(id)?.value || curr;
+
+        _supCostsTemp.gtdRate = Math.max(0.0001, readNum('scGtdRate') || Number(settings.eurRate) || 3.5);
         _supCostsTemp.freight = readNum('scFreight');
         _supCostsTemp.customs = readNum('scCustoms');
         _supCostsTemp.insurance = readNum('scInsurance');
         _supCostsTemp.certification = readNum('scCert');
         _supCostsTemp.other = readNum('scOther');
+        _supCostsTemp.currencies = {
+            freight: readCurr('scFreightCurr'),
+            customs: readCurr('scCustomsCurr'),
+            insurance: readCurr('scInsuranceCurr'),
+            certification: readCurr('scCertCurr'),
+            other: readCurr('scOtherCurr')
+        };
         _supCostsTemp.allocMode = document.getElementById('scAllocMode')?.value || 'sum';
         _supCostsTemp.note = (document.getElementById('scNote')?.value || '').trim();
 
@@ -7713,6 +7787,26 @@ let editingSupplyDraft = null;
             items: (d.items || []).map((it, i) => ({ ...it, dutyPct: _supCostsTemp.dutyPcts[i] || 0 }))
         };
         const calc = calcSupplyLandedCosts(previewDraft);
+
+        // Показываем эквивалент в базовой валюте под полями, если валюта строки отличается от валюты поставки
+        const convHints = [
+            ['scFreightConv', 'freight'],
+            ['scCustomsConv', 'customs'],
+            ['scInsuranceConv', 'insurance'],
+            ['scCertConv', 'certification'],
+            ['scOtherConv', 'other']
+        ];
+        convHints.forEach(([elId, key]) => {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            const rowCurr = _supCostsTemp.currencies[key] || curr;
+            const rawVal = _supCostsTemp[key] || 0;
+            if (rawVal > 0 && rowCurr !== curr) {
+                el.textContent = `≈ ${calc.converted[key].toFixed(2)} ${curr}`;
+            } else {
+                el.textContent = '';
+            }
+        });
 
         const tbody = document.getElementById('scItemsTbody');
         if (tbody && !keepFocus) {
@@ -7759,11 +7853,13 @@ let editingSupplyDraft = null;
         refreshSupplyCostsPreview(true);
         editingSupplyDraft.costs = {
             allocMode: _supCostsTemp.allocMode || 'sum',
+            gtdRate: _supCostsTemp.gtdRate || Number(settings.eurRate) || 3.5,
             freight: _supCostsTemp.freight || 0,
             customs: _supCostsTemp.customs || 0,
             insurance: _supCostsTemp.insurance || 0,
             certification: _supCostsTemp.certification || 0,
             other: _supCostsTemp.other || 0,
+            currencies: Object.assign({}, _supCostsTemp.currencies || {}),
             note: _supCostsTemp.note || ''
         };
         (editingSupplyDraft.items || []).forEach((it, i) => {
