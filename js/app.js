@@ -2201,8 +2201,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     : '';
                 statusHtml = `<span class="badge crm-badge-red">Аннулирован</span>` +
                     `<div style="font-size: 11px; color: #b91c1c; margin-top: 3px;">Причина: ${escapeHtml(o.deleteReason || 'Не указана')}</div>${refHint}`;
-                actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${escapeHtml(o.deletedAt || '')}</span>` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
+                actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">Удален ${escapeHtml(o.deletedAt || '')}</span>`;
             } else if (o.isShipped) {
                 const paidBadge = isFull
                     ? '<span class="badge badge-green">Оплачен</span>'
@@ -2216,27 +2215,23 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 if (o.autoExpired) {
                     statusHtml = `<span class="badge crm-badge-gray" title="Срок резерва истёк, товар возвращён на склад">Автоснятие</span>` +
                         `<div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Срок истёк • в продаже</div>`;
-                    actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">${escapeHtml(o.cancelledAt || '')}</span>` +
-                        `<button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
+                    actionsHtml = `<span style="color: var(--text-muted); font-size: 11px;">${escapeHtml(o.cancelledAt || 'Автоснятие')}</span>`;
                 } else {
                     statusHtml = '<span class="badge crm-badge-gray">Отменен</span>';
                     actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>';
                 }
             } else if (isPurePreorder) {
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
-                actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>` +
-                    `<button type="button" class="btn btn-danger crm-btn-xs" onclick="cancelOrder(${o.id})">Отменить</button>`;
+                actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else if (hasValidExp && expTime <= now) {
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Резерв истек</span>${payBadgeHtml}</div>${payLeftHint}`;
-                actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="cancelOrder(${o.id})">В архив</button>`;
+                actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else {
                 const resLabel = hasValidExp ? `Резерв (ост. ~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
                 const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}</div>${payLeftHint}${resMeta}`;
-                actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>` +
-                    `<button type="button" class="btn btn-danger crm-btn-xs" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
+                actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
 
             const cIdx = findClientIdxForOrder(o);
