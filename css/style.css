@@ -436,12 +436,6 @@ body.crm-redesigned {
     opacity: 1;
 }
 
-.crm-admin-stats-grid .crm-stat:nth-child(1) { border-left-color: #1769e8 !important; }
-.crm-admin-stats-grid .crm-stat:nth-child(2) { border-left-color: #0b9863 !important; }
-.crm-admin-stats-grid .crm-stat:nth-child(3) { border-left-color: #7c3aed !important; }
-.crm-admin-stats-grid .crm-stat:nth-child(4) { border-left-color: #d97706 !important; }
-.crm-admin-stats-grid .crm-stat:nth-child(5) { border-left-color: #0284c7 !important; }
-.crm-admin-stats-grid .crm-stat:nth-child(6) { border-left-color: #e11d48 !important; }
 
 .crm-stat-clickable:hover {
     border-color: var(--b2b-border-strong) !important;
@@ -703,13 +697,9 @@ textarea:focus {
     border-radius: 10px !important;
 }
 
-.crm-home-stats-2x2 .crm-stat:nth-child(1) { border-left-color: #1769e8 !important; }
 .crm-home-stats-2x2 .crm-stat:nth-child(1) .crm-stat-icon { background: #eff6ff !important; color: #1769e8 !important; }
-.crm-home-stats-2x2 .crm-stat:nth-child(2) { border-left-color: #0b9863 !important; }
 .crm-home-stats-2x2 .crm-stat:nth-child(2) .crm-stat-icon { background: #ecfdf5 !important; color: #0b9863 !important; }
-.crm-home-stats-2x2 .crm-stat:nth-child(3) { border-left-color: #7c3aed !important; }
 .crm-home-stats-2x2 .crm-stat:nth-child(3) .crm-stat-icon { background: #f5f3ff !important; color: #7c3aed !important; }
-.crm-home-stats-2x2 .crm-stat:nth-child(4) { border-left-color: #d97706 !important; }
 .crm-home-stats-2x2 .crm-stat:nth-child(4) .crm-stat-icon { background: #fffbeb !important; color: #d97706 !important; }
 
 .crm-reserve-box {
@@ -813,7 +803,7 @@ textarea:focus {
     }
 }
 
-/* === Р¤РёСЂРјРµРЅРЅР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ СЂР°РјРєР° (СЃРІРµСЂС…Сѓ Рё СЃР»РµРІР°) РїСЂРё РЅР°РІРµРґРµРЅРёРё РЅР° РІСЃРµ РєР»РёРєР°Р±РµР»СЊРЅС‹Рµ Р±Р»РѕРєРё === */
+/* === 1px С„РёРѕР»РµС‚РѕРІР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ РѕР±РІРѕРґРєР°, СЃР»РµРґСѓСЋС‰Р°СЏ Р·Р° РєСѓСЂСЃРѕСЂРѕРј РЅР° РІСЃРµС… РєР»РёРєР°Р±РµР»СЊРЅС‹С… Р±Р»РѕРєР°С… === */
 .crm-stat-clickable,
 .crm-admin-stats-grid .crm-stat,
 .crm-home-stats-2x2 .crm-stat,
@@ -823,12 +813,19 @@ textarea:focus {
     position: relative;
     border: 1px solid #eef2f6 !important;
     border-left-width: 1px !important;
+    border-left-color: #eef2f6 !important;
     background: #ffffff !important;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03), 0 4px 12px rgba(15, 23, 42, 0.025) !important;
     transition: box-shadow 0.22s ease, transform 0.18s ease, border-color 0.22s ease !important;
+    --spot-size: 260px;
 }
 
-/* РўРѕРЅРєР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ РѕР±РІРѕРґРєР°, РІС‹С…РѕРґСЏС‰Р°СЏ РёР· Р»РµРІРѕРіРѕ РІРµСЂС…РЅРµРіРѕ СѓРіР»Р° (РїР»Р°РІРЅРѕ РіР°СЃРЅРµС‚ РІРїСЂР°РІРѕ Рё РІРЅРёР·) */
+.crm-report-tile,
+.crm-mini-metric.crm-stat-clickable {
+    --spot-size: 180px;
+}
+
+/* РўРѕРЅРєР°СЏ 1px С„РёРѕР»РµС‚РѕРІР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ СЂР°РјРєР° РІРѕРєСЂСѓРі РїРѕР·РёС†РёРё РєСѓСЂСЃРѕСЂР° */
 .crm-stat-clickable::before,
 .crm-admin-stats-grid .crm-stat::before,
 .crm-home-stats-2x2 .crm-stat::before,
@@ -839,16 +836,14 @@ textarea:focus {
     position: absolute;
     inset: -1px;
     border-radius: inherit;
-    padding: 1.5px;
-    background:
-        radial-gradient(
-            135% 120% at 0% 0%,
-            #635bff 0%,
-            #a855f7 18%,
-            #ec4899 34%,
-            #fb923c 48%,
-            rgba(251, 146, 60, 0) 70%
-        );
+    padding: 1px;
+    background: radial-gradient(
+        var(--spot-size, 260px) circle at var(--mx, 0%) var(--my, 0%),
+        #635bff 0%,
+        #7c3aed 26%,
+        #a855f7 48%,
+        rgba(168, 85, 247, 0) 76%
+    );
     -webkit-mask:
         linear-gradient(#fff 0 0) content-box,
         linear-gradient(#fff 0 0);
@@ -859,7 +854,7 @@ textarea:focus {
     mask-composite: exclude;
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.24s ease;
+    transition: opacity 0.2s ease;
 }
 
 .crm-stat-clickable:hover,
@@ -869,6 +864,7 @@ textarea:focus {
 .crm-reserve-box.crm-stat-clickable:hover,
 .crm-mini-metric.crm-stat-clickable:hover {
     border-color: #eef2f6 !important;
+    border-left-color: #eef2f6 !important;
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04), 0 10px 26px rgba(15, 23, 42, 0.06) !important;
     transform: translateY(-1px);
 }
