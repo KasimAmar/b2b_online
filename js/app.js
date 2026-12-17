@@ -1,4 +1,4 @@
-    const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path d="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
+const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path d="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
 
        let noticeOpenedAt = 0;
     function showNotice(t, title = 'Внимание', icon = '⚠️') {
@@ -157,6 +157,19 @@
         }
     }
 
+    function safeStorageSetRaw(key, value) {
+        try {
+            localStorage.setItem(key, String(value));
+            return true;
+        } catch (e) {
+            if (!_storageQuotaWarned) {
+                _storageQuotaWarned = true;
+                showNotice('Память браузера (localStorage) переполнена. Уменьшите размер логотипа/баннера или сделайте экспорт резервной копии.', 'Ошибка сохранения', '⚠️');
+            }
+            return false;
+        }
+    }
+
     function requireXlsx() {
         if (typeof XLSX !== 'undefined') return true;
         showNotice(
@@ -237,6 +250,7 @@
     ]);
     let supplies = safeStorageGet('b2b_supplies', []);
     window.activeSupplierCardIdx = null;
+    let editingPaymentCtx = null;
 
     function isOrderForClient(o, c) {
         if (!o || !c) return false;
@@ -363,7 +377,7 @@
             }
         });
         order.stockDeducted = true;
-        localStorage.setItem('b2b_products', JSON.stringify(products));
+        safeStorageSet('b2b_products', products);
         return true;
     }
 
@@ -384,7 +398,7 @@
         order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         if (ttn.trim()) order.ttnNumber = ttn.trim();
 
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        safeStorageSet('b2b_orders', orders);
         renderOrdersTable();
         renderAdminProducts();
         if (typeof renderCatalog === 'function') renderCatalog(false);
@@ -441,7 +455,7 @@
             const data = await resp.json();
             if (data && data.Cur_OfficialRate) {
                 settings.eurRate = data.Cur_OfficialRate;
-                localStorage.setItem('b2b_settings', JSON.stringify(settings));
+                safeStorageSet('b2b_settings', settings);
                 applySettingsToUI();
                 if (currentClient) { renderCatalog(false); updateCart(); }
                 if (manualAlert) showNotice(`Курс НБРБ обновлен: 1 EUR = ${settings.eurRate} BYN`, 'Курс обновлен', '💱');
@@ -548,7 +562,7 @@
         const newHash = await hashCode(c1);
         if (clients.some(c => c.id !== currentClient.id && (c.codeHash === newHash || c.code === c1))) { showNotice('Этот код недоступен, придумайте другую комбинацию.', 'Выберите другой код', '⚠️'); return; }
         const idx = clients.findIndex(c => c.id === currentClient.id);
-        if (idx >= 0) { clients[idx].codeHash = newHash; clients[idx].code = ''; currentClient = clients[idx]; localStorage.setItem('b2b_clients', JSON.stringify(clients)); renderClientsTable(); }
+        if (idx >= 0) { clients[idx].codeHash = newHash; clients[idx].code = ''; currentClient = clients[idx]; safeStorageSet('b2b_clients', clients); renderClientsTable(); }
         closeChangeCodeModal(); showNotice('Ваш личный код доступа успешно установлен и зашифрован!', 'Код изменен', '✅');
     }
     function logoutBuyer() {
@@ -906,7 +920,7 @@
         const delivery = document.getElementById('deliveryTerm').value === 'pickup' ? 'Самовывоз' : 'Доставка поставщиком';
         const payText = isPrepay ? 'Предоплата 100%' : `Отсрочка ${currentClient.delayDays} дн.`;
         let invoiceNum = (parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1;
-        localStorage.setItem('b2b_invoice_num', invoiceNum);
+        safeStorageSetRaw('b2b_invoice_num', invoiceNum);
 
         const orderItems = [];
         let sumNoVat = 0, totalStockUnits = 0, totalPreorderUnits = 0;
@@ -1180,7 +1194,7 @@
 
         const realSaldo = Math.max(0, getClientRealSaldo(c));
         c.balance = realSaldo;
-        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        safeStorageSet('b2b_clients', clients);
 
         const bal = realSaldo;
         if (bal <= 0.009) {
@@ -1387,7 +1401,7 @@
         const c = clients[idx], newCode = await showPrompt(`Введите новый временный код доступа для «${c.name}»:`, 'Сброс кода клиента');
         if (!newCode || !newCode.trim()) return;
         clients[idx].code = newCode.trim(); clients[idx].codeHash = '';
-        localStorage.setItem('b2b_clients', JSON.stringify(clients)); renderClientsTable();
+        safeStorageSet('b2b_clients', clients); renderClientsTable();
         showNotice(`Личный код клиента «${c.name}» сброшен. Новый временный код: ${newCode.trim()}`, 'Код сброшен', '✅');
     }
     async function deleteClient(idx) {
@@ -1581,7 +1595,11 @@
                 if (Array.isArray(data.orders)) safeStorageSet('b2b_orders', data.orders);
                 if (Array.isArray(data.suppliers)) safeStorageSet('b2b_suppliers', data.suppliers);
                 if (Array.isArray(data.supplies)) safeStorageSet('b2b_supplies', data.supplies);
-                if (data.invoiceNum) localStorage.setItem('b2b_invoice_num', String(data.invoiceNum));
+                const maxInv = Array.isArray(data.orders)
+                    ? data.orders.reduce((m, o) => Math.max(m, parseInt(o && o.invoiceNum, 10) || 0), 0)
+                    : 0;
+                const nextInv = Math.max(parseInt(data.invoiceNum, 10) || 0, maxInv);
+                if (nextInv > 0) safeStorageSetRaw('b2b_invoice_num', String(nextInv));
                 location.reload();
             } catch (err) {
                 showNotice('Не удалось прочитать JSON-файл резервной копии.', 'Ошибка чтения', '⚠️');
@@ -1655,7 +1673,7 @@
 
     async function deleteSingleProduct(sku) {
         const ok = await showConfirm(`Удалить товар ${sku} из прайс-листа?`, 'Удаление товара', '🗑️', 'Удалить', true);
-        if (!ok) return; products = products.filter(p => p.sku !== sku); localStorage.setItem('b2b_products', JSON.stringify(products)); populateCategories(); renderAdminProducts(); if (currentClient) renderCatalog(true);
+        if (!ok) return; products = products.filter(p => p.sku !== sku); safeStorageSet('b2b_products', products); populateCategories(); renderAdminProducts(); if (currentClient) renderCatalog(true);
     }
 
     function populateOrderClients() {
@@ -1794,10 +1812,10 @@
                 return `${i.sku} (${i.qty} ${i.unit})`;
             }).join(', ');
 
-                     const termsHint = o.paymentTermText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${o.paymentTermText} • ${o.deliveryTermText || ''}</div>` : '';
+                     const termsHint = o.paymentTermText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${escapeHtml(o.paymentTermText)} • ${escapeHtml(o.deliveryTermText || '')}</div>` : '';
             const totalStockInOrder = o.items.reduce((sum, i) => sum + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
             const isPurePreorder = o.hasPreorder && totalStockInOrder === 0;
-            const shipMeta = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${o.shippedAt || ''}${o.ttnNumber ? ` (ТТН: ${o.ttnNumber})` : ''}</div>` : '';
+            const shipMeta = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${escapeHtml(o.shippedAt || '')}${o.ttnNumber ? ` (ТТН: ${escapeHtml(o.ttnNumber)})` : ''}</div>` : '';
 
             const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
             const payBadgeHtml = isPartial
@@ -1871,7 +1889,7 @@
            function getOrderPaidInfo(order) {
         const total = +(Number(order.totalWithVat) || 0).toFixed(2);
         let rawPaid = 0;
-        if (Array.isArray(order.payments)) {
+        if (Array.isArray(order.payments) && order.payments.length > 0) {
             rawPaid = order.payments.reduce((sum, p) => {
                 if (String(p.date || '').includes('зачёт')) return sum;
                 return sum + (Number(p.amount) || 0);
@@ -1989,7 +2007,7 @@
             const payLeftHint = isPartial
                 ? `<div style="font-size:11px; color:#b45309; margin-top:3px;">Остаток к оплате: <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>`
                 : '';
-            const shipNote = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${o.shippedAt || ''}${o.ttnNumber ? ` (ТТН: ${o.ttnNumber})` : ''}</div>` : '';
+            const shipNote = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${escapeHtml(o.shippedAt || '')}${o.ttnNumber ? ` (ТТН: ${escapeHtml(o.ttnNumber)})` : ''}</div>` : '';
 
             const expTime = Number(o.expiresAt);
             const hasValidExp = !isNaN(expTime) && expTime > 0;
@@ -2074,7 +2092,7 @@
 
         order.expiresAt = Math.max(order.expiresAt, Date.now()) + 24 * 3600 * 1000;
         order.extended = true;
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        safeStorageSet('b2b_orders', orders);
         renderOrdersTable();
         renderBuyerOrders();
         renderBuyerReserves();
@@ -2085,14 +2103,21 @@
     async function cancelBuyerReserve(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
-        const ok = await showConfirm(`Вы уверены, что хотите отменить резерв по счету № ${order.invoiceNum}? Товары вернутся в свободную продажу.`, 'Отмена резерва', '🔄', 'Отменить резерв', true);
+        const paidInfo = getOrderPaidInfo(order);
+        const paidWarn = paidInfo.paid > 0
+            ? ` Внимание: по счёту уже учтена оплата ${paidInfo.paid.toFixed(2)} BYN — после отмены обратитесь к поставщику для зачёта или возврата.`
+            : '';
+        const ok = await showConfirm(`Вы уверены, что хотите отменить резерв по счету № ${order.invoiceNum}? Товары вернутся в свободную продажу.${paidWarn}`, 'Отмена резерва', '🔄', 'Отменить резерв', true);
         if (!ok) return;
 
         order.status = 'cancelled';
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        safeStorageSet('b2b_orders', orders);
         renderOrdersTable();
         renderBuyerOrders();
         renderBuyerReserves();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (window.crmUpdateStats) window.crmUpdateStats();
         showNotice(`Резерв по счету № ${order.invoiceNum} отменен.`, 'Резерв отменен', '🔄');
     }
@@ -2275,9 +2300,9 @@
                     `<div>` +
                         `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Списание склада: <strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong></span></div>` +
                         `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; font-size:12px; margin-bottom:10px;">` +
-                            `<div><span style="color:var(--text-muted);">Продавец:</span> <strong>${settings.companyName || ''}</strong></div>` +
-                            `<div><span style="color:var(--text-muted);">Покупатель:</span> <strong>${d.clientName}</strong></div>` +
-                            `<div><span style="color:var(--text-muted);">Дата док.:</span> <strong>${d.date}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Покупатель:</span> <strong>${escapeHtml(d.clientName)}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Дата док.:</span> <strong>${escapeHtml(d.date)}</strong></div>` +
                             `<div><span style="color:var(--text-muted);">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
                         `</div>` +
                         `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
@@ -2684,12 +2709,12 @@
         box.innerHTML =
             `<div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: stretch;">` +
                 `<div style="display: flex; flex-direction: column; gap: 12px;">` +
-                    `<div class="crm-profile-item"><small>Наименование организации</small><strong>${currentClient.name}</strong></div>` +
-                    `<div class="crm-profile-item"><small>УНП компании</small><strong>${currentClient.unp || '—'}</strong></div>` +
-                    `<div class="crm-profile-item"><small>Р/с:</small><strong>${currentClient.bankAccount || '—'}</strong></div>` +
-                    `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${legalAddr}</strong></div>` +
-                    `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${currentClient.postalAddress || '—'}</strong></div>` +
-                    `<div class="crm-profile-item"><small>Телефон</small><strong>${currentClient.phone || '—'}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Наименование организации</small><strong>${escapeHtml(currentClient.name)}</strong></div>` +
+                    `<div class="crm-profile-item"><small>УНП компании</small><strong>${escapeHtml(currentClient.unp || '—')}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Р/с:</small><strong>${escapeHtml(currentClient.bankAccount || '—')}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(legalAddr)}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(currentClient.postalAddress || '—')}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Телефон</small><strong>${escapeHtml(currentClient.phone || '—')}</strong></div>` +
                 `</div>` +
                 `<div style="display: flex; flex-direction: column; justify-content: space-between;">` +
                     `<div style="display: flex; flex-direction: column; gap: 12px;">` +
@@ -2711,11 +2736,20 @@
     async function cancelOrder(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
-        const ok = await showConfirm(`Снять резерв по счету № ${order.invoiceNum}? Товары вернутся в продажу.`, 'Снятие резерва', '🔄', 'Снять резерв', true);
+        const paidInfo = getOrderPaidInfo(order);
+        const paidWarn = paidInfo.paid > 0
+            ? ` Внимание: по счёту уже внесена оплата ${paidInfo.paid.toFixed(2)} BYN — при необходимости оформите возврат или перенесите аванс.`
+            : '';
+        const ok = await showConfirm(`Снять резерв по счету № ${order.invoiceNum}? Товары вернутся в продажу.${paidWarn}`, 'Снятие резерва', '🔄', 'Снять резерв', true);
         if (!ok) return;
         order.status = 'cancelled';
-        localStorage.setItem('b2b_orders', JSON.stringify(orders));
+        safeStorageSet('b2b_orders', orders);
         renderOrdersTable();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderClientCard === 'function' && window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined) renderClientCard();
+        if (window.crmUpdateStats) window.crmUpdateStats();
         showNotice(`Резерв по счету № ${order.invoiceNum} снят.`, 'Резерв отменен', '🔄');
     }
 
@@ -2957,7 +2991,7 @@ async function restoreSupplyToTransit(supplyId) {
                 prod.stock = Math.max(0, (Number(prod.stock) || 0) - (Number(it.qty) || 0));
             }
         });
-        localStorage.setItem('b2b_products', JSON.stringify(products));
+        safeStorageSet('b2b_products', products);
     }
 
     (sup.items || []).forEach(it => {
@@ -2970,7 +3004,7 @@ async function restoreSupplyToTransit(supplyId) {
     delete sup.receivedAt;
     delete sup.deleteReason;
 
-    localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+    safeStorageSet('b2b_supplies', supplies);
     renderAdminProducts();
     if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
     if (typeof renderCatalog === 'function') renderCatalog(false);
@@ -3843,8 +3877,8 @@ async function restoreSupplyToTransit(supplyId) {
             const reserveNote = reserved > 0 ? `<div style="font-size:11px; color:#92400e; margin-top:3px;">Всего: ${totalStock} (в резерве: ${reserved})</div>` : '';
 
             return `<tr>
-                <td><strong>${p.sku}</strong></td>
-                <td>${p.name}<br><small style="color:var(--text-muted)">${p.category || ''}</small></td>
+                <td><strong>${escapeHtml(p.sku)}</strong></td>
+                <td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>
                 <td style="text-align: center;">${stockBadge}${reserveNote}</td>
                 <td style="text-align: center;">${inTransitHtml}</td>
                 <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
@@ -3859,6 +3893,9 @@ async function restoreSupplyToTransit(supplyId) {
               function openClientCard(idx) {
         if (!clients || !clients[idx]) return;
         window.activeClientCardIdx = idx;
+        document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
+            b.classList.toggle('active', b.dataset.page === 'admin-clients');
+        });
 
         const adminRoot = document.getElementById('adminView');
         let adminPages = adminRoot ? adminRoot.querySelector(':scope > .crm-pages') : null;
@@ -3988,7 +4025,7 @@ async function restoreSupplyToTransit(supplyId) {
                     totalPrihod = +(totalPrihod + pSum).toFixed(2);
 
                     ops.push({
-                        sortId: o.id + 0.1 + pIdx * 0.01,
+                        sortId: parseRuDateToTs(p.date, o.id + 0.1 + pIdx * 0.01),
                         type: 'Плат',
                         badgeStyle: 'background:#d1fae5; color:#065f46;',
                         invoiceNum: o.invoiceNum,
@@ -4317,7 +4354,7 @@ async function restoreSupplyToTransit(supplyId) {
         const customRate = getAdminOrderCustomRate();
 
         let invoiceNum = (parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1;
-        localStorage.setItem('b2b_invoice_num', invoiceNum);
+        safeStorageSetRaw('b2b_invoice_num', invoiceNum);
 
         const orderItems = new Array();
         let sumNoVat = 0, totalPreorderUnits = 0;
@@ -4404,7 +4441,7 @@ async function restoreSupplyToTransit(supplyId) {
                     if (ps <= 0) return;
                     prihod = +(prihod + ps).toFixed(2);
                     ledgerOps.push({
-                        sortId: o.id + 0.1 + pIdx * 0.01,
+                        sortId: parseRuDateToTs(p.date, o.id + 0.1 + pIdx * 0.01),
                         row: [p.date || o.date, o.status === 'deleted' ? 'Оплата по аннулир. счёту' : (p.note || 'Оплата по счёту'), `№ ${o.invoiceNum}${p.docNum ? ' (' + p.docNum + ')' : ''}`, ps, '']
                     });
                 });
@@ -4651,12 +4688,12 @@ async function restoreSupplyToTransit(supplyId) {
             }
 
             if (order.status === 'deleted' && order.refundedToBalance > 0) {
-                const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+                const clientObj = findClientForOrder(order);
                 const diff = +(newAmt - oldAmt).toFixed(2);
                 order.refundedToBalance = Math.max(0, +((Number(order.refundedToBalance) || 0) + diff).toFixed(2));
                 if (clientObj) {
-                    clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) + diff).toFixed(2));
-                    localStorage.setItem('b2b_clients', JSON.stringify(clients));
+                    syncClientBalance(clientObj);
+                    safeStorageSet('b2b_clients', clients);
                 }
             }
 
@@ -4683,9 +4720,7 @@ async function restoreSupplyToTransit(supplyId) {
             };
             syncClientBalance(c);
             safeStorageSet('b2b_clients', clients);
-        }
-
-                      if (editingPaymentCtx.mode === 'sup_order') {
+        } else if (editingPaymentCtx.mode === 'sup_order') {
             const sup = supplies.find(x => x.id === editingPaymentCtx.supplyId);
             if (!sup || !sup.payments[editingPaymentCtx.paymentIdx]) return;
             const total = +(Number(sup.totalAmount) || 0).toFixed(2);
@@ -4697,23 +4732,31 @@ async function restoreSupplyToTransit(supplyId) {
             }
             sup.payments[editingPaymentCtx.paymentIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Оплата по поставке' };
             sup.paidAmount = Math.min(total, +(otherPaid + newAmt).toFixed(2));
-            localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+            safeStorageSet('b2b_supplies', supplies);
         } else if (editingPaymentCtx.mode === 'sup_direct') {
             const s = suppliers[editingPaymentCtx.supplierIdx];
             if (!s || !s.directPayments[editingPaymentCtx.directIdx]) return;
-            s.directPayments[editingPaymentCtx.directIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Предоплата поставщику' };
-            localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+            const prevSupDp = s.directPayments[editingPaymentCtx.directIdx];
+            s.directPayments[editingPaymentCtx.directIdx] = {
+                createdAt: prevSupDp.createdAt || parseRuDateToTs(newDate, Date.now()),
+                date: newDate,
+                amount: +newAmt.toFixed(2),
+                docNum: newDoc,
+                note: newNote || 'Предоплата поставщику'
+            };
+            safeStorageSet('b2b_suppliers', suppliers);
         }
 
-               closeEditPaymentModal();
+        const editedMode = editingPaymentCtx.mode;
+        closeEditPaymentModal();
         renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
-        if (typeof renderSupplierCard === 'function') renderSupplierCard();
+        if ((editedMode === 'sup_order' || editedMode === 'sup_direct') && typeof renderSupplierCard === 'function') renderSupplierCard();
+        if ((editedMode === 'order' || editedMode === 'direct') && typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
-        renderClientCard();
         showNotice('Изменения по платёжному документу сохранены!', 'Платёж обновлён', '✅');
     }
 
@@ -4762,13 +4805,13 @@ async function restoreSupplyToTransit(supplyId) {
             if (sup && sup.payments[editingPaymentCtx.paymentIdx]) {
                 sup.payments.splice(editingPaymentCtx.paymentIdx, 1);
                 sup.paidAmount = +(sup.payments.reduce((acc, it) => acc + (Number(it.amount) || 0), 0)).toFixed(2);
-                localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+                safeStorageSet('b2b_supplies', supplies);
             }
         } else if (editingPaymentCtx.mode === 'sup_direct') {
             const s = suppliers[editingPaymentCtx.supplierIdx];
             if (s && s.directPayments[editingPaymentCtx.directIdx]) {
                 s.directPayments.splice(editingPaymentCtx.directIdx, 1);
-                localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+                safeStorageSet('b2b_suppliers', suppliers);
             }
         }
 
@@ -4830,7 +4873,7 @@ async function restoreSupplyToTransit(supplyId) {
                     if (String(p.date || '').includes('зачёт')) return;
                     totalIncome = +(totalIncome + amt).toFixed(2);
                     list.push({
-                        sortId: o.id + pIdx * 0.01,
+                        sortId: parseRuDateToTs(p.date, o.id + pIdx * 0.01),
                         kind: 'order_pay',
                         badge: '<span class="badge badge-green">Плат</span>',
                         date: p.date || o.date,
@@ -4985,46 +5028,8 @@ async function restoreSupplyToTransit(supplyId) {
 
         }).join('');
     }
-       document.getElementById('paymentsTableBody')?.addEventListener('click', function(e) {
-        const btn = e.target.closest('button.crm-link-btn');
-        if (!btn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const clientName = btn.textContent.trim();
-        const idx = clients.findIndex(c => String(c.name).trim() === clientName);
-        if (idx >= 0) {
-            document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
-                b.classList.toggle('active', b.dataset.page === 'admin-clients');
-            });
-            openClientCard(idx);
-        }
-    });
 
-    document.getElementById('clientsTableBody')?.addEventListener('click', function(e) {
-        const link = e.target.closest('a, button.crm-link-btn');
-        if (!link) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const clientName = link.textContent.trim();
-        const idx = clients.findIndex(c => String(c.name).trim() === clientName);
-        if (idx >= 0) {
-            openClientCard(idx);
-        }
-    });
-    document.getElementById('ordersTableBody')?.addEventListener('click', function(e) {
-        const btn = e.target.closest('button.crm-link-btn');
-        if (!btn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const clientName = btn.textContent.trim();
-        const idx = clients.findIndex(c => String(c.name).trim() === clientName);
-        if (idx >= 0) {
-            document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
-                b.classList.toggle('active', b.dataset.page === 'admin-clients');
-            });
-            openClientCard(idx);
-        }
-    });
+
 
 
     function renderSuppliersTable() {
@@ -5189,7 +5194,7 @@ async function restoreSupplyToTransit(supplyId) {
             return;
         }
         suppliers.splice(idx, 1);
-        localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+        safeStorageSet('b2b_suppliers', suppliers);
         if (window.crmNavigate) window.crmNavigate('admin-suppliers');
         else renderSuppliersTable();
         showNotice(`Поставщик «${s.name}» удалён.`, 'Удалено', '🗑️');
@@ -5199,6 +5204,9 @@ async function restoreSupplyToTransit(supplyId) {
     function openSupplierCard(idx) {
         if (!suppliers || !suppliers[idx]) return;
         window.activeSupplierCardIdx = idx;
+        document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
+            b.classList.toggle('active', b.dataset.page === 'admin-suppliers');
+        });
         const adminRoot = document.getElementById('adminView');
         const adminPages = adminRoot ? adminRoot.querySelector(':scope > .crm-pages') : null;
         if (adminPages) {
@@ -5494,8 +5502,8 @@ async function restoreSupplyToTransit(supplyId) {
         sup.status = 'received';
         sup.receivedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-        localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
-        localStorage.setItem('b2b_products', JSON.stringify(products));
+        safeStorageSet('b2b_supplies', supplies);
+        safeStorageSet('b2b_products', products);
         renderAdminProducts();
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (typeof renderCatalog === 'function') renderCatalog(false);
@@ -5523,11 +5531,11 @@ async function restoreSupplyToTransit(supplyId) {
                 const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
                 if (prod) prod.stock = Math.max(0, (Number(prod.stock) || 0) - (Number(it.qty) || 0));
             });
-            localStorage.setItem('b2b_products', JSON.stringify(products));
+            safeStorageSet('b2b_products', products);
         }
         sup.status = 'deleted';
         sup.deleteReason = reason.trim() || 'Ошибка при оформлении';
-        localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+        safeStorageSet('b2b_supplies', supplies);
         renderAdminProducts();
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
                 renderSuppliersTable();
@@ -5862,7 +5870,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         safeStorageSet('b2b_supplies', supplies);
         if (status === 'received') {
-            localStorage.setItem('b2b_products', JSON.stringify(products));
+            safeStorageSet('b2b_products', products);
             renderAdminProducts();
             if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
             if (typeof renderCatalog === 'function') renderCatalog(false);
@@ -5874,18 +5882,7 @@ async function restoreSupplyToTransit(supplyId) {
         showNotice(`Документ № ${docNum} на сумму ${totalAmount.toFixed(2)} ${curr} проведён!${status === 'received' ? ' Остатки на складе пополнены.' : ''}`, 'Поставка оформлена', '✅');
     }
 
-
-    document.getElementById('suppliersTableBody')?.addEventListener('click', function(e) {
-        const btn = e.target.closest('button.crm-link-btn');
-        if (!btn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const name = btn.textContent.trim();
-        const idx = suppliers.findIndex(s => String(s.name).trim() === name);
-        if (idx >= 0) openSupplierCard(idx);
-    });
-
-      let editingSupplyDraft = null;
+let editingSupplyDraft = null;
 
     function viewSupplyDetails(supplyId) {
         const sup = supplies.find(x => x.id === supplyId);
@@ -6169,12 +6166,12 @@ async function restoreSupplyToTransit(supplyId) {
         sup.totalAmount = +totalAmount.toFixed(2);
 
         if (sup.status === 'received') {
-            localStorage.setItem('b2b_products', JSON.stringify(products));
+            safeStorageSet('b2b_products', products);
             renderAdminProducts();
             if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
             if (typeof renderCatalog === 'function') renderCatalog(false);
         }
-                localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+                safeStorageSet('b2b_supplies', supplies);
         renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
@@ -6224,7 +6221,7 @@ async function restoreSupplyToTransit(supplyId) {
             return;
         }
         s.refundHistory.splice(refundIdx, 1);
-        localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+        safeStorageSet('b2b_suppliers', suppliers);
         renderSuppliersTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
         showNotice('Запись о возврате удалена, расчёты пересчитаны.', 'Удалено', '🗑️');
@@ -6404,19 +6401,3 @@ async function restoreSupplyToTransit(supplyId) {
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
         showToast(`Оплата ${addSum.toFixed(2)} ${curr} по поставке № ${sup.docNum || sup.id} проведена`, 'success');
     }
-
-    document.getElementById('suppliesTableBody')?.addEventListener('click', function(e) {
-        const btn = e.target.closest('button.crm-link-btn');
-        if (!btn) return;
-        e.preventDefault();
-        e.stopPropagation();
-        const name = btn.textContent.trim();
-        const idx = suppliers.findIndex(s => String(s.name).trim() === name);
-        if (idx >= 0) {
-            document.querySelectorAll('.crm-nav button[data-page]').forEach(b => {
-                b.classList.toggle('active', b.dataset.page === 'admin-suppliers');
-            });
-            openSupplierCard(idx);
-        }
-    });
-       let editingPaymentCtx = null;
