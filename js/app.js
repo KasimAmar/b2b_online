@@ -2736,9 +2736,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const canReturnToInvoice = isLocked || d.isShipped || isCancelled;
         const isActiveInvoice = !d.isShipped && !isLocked && !isCancelled;
         const statusPills =
-            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="border:1px solid ${isActiveInvoice ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${isActiveInvoice ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${isActiveInvoice ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
-            `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked || isCancelled ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${d.isShipped || isLocked || isCancelled ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
-            `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
+            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="border:1px solid ${isActiveInvoice ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${isActiveInvoice ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${isActiveInvoice ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
+            `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked || isCancelled ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${d.isShipped || isLocked || isCancelled ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
+            `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
 
         const origOrder = orders.find(o => o.id === d.orderId);
         const origWasDeducted = origOrder && (Boolean(origOrder.stockDeducted) || origOrder.status === 'paid' || Boolean(origOrder.isShipped));
@@ -2792,35 +2792,44 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const _sellerUnp = settings.unp ? escapeHtml(settings.unp) : '—';
         const _buyerUnp = (_draftBuyerObj && _draftBuyerObj.unp) ? escapeHtml(_draftBuyerObj.unp) : '—';
 
+        const _stateBadgeTitle = isLocked
+            ? ' <span class="badge crm-badge-red" style="vertical-align:middle; margin-left:8px; font-size:12px;">Аннулирован</span>'
+            : (isCancelled
+                ? (origOrder && origOrder.autoExpired
+                    ? ' <span class="badge crm-badge-gray" style="vertical-align:middle; margin-left:8px; font-size:12px;" title="Резерв снят автоматически по истечении срока">Автоснятие</span>'
+                    : ' <span class="badge crm-badge-gray" style="vertical-align:middle; margin-left:8px; font-size:12px;">Отменён</span>')
+                : '');
+        const _modalTitleEl = document.querySelector('#orderModal h3');
+        if (_modalTitleEl) {
+            const _baseTitle = isLocked
+                ? `Аннулированный документ № ${escapeHtml(d.invoiceNum)}`
+                : (d.isShipped ? `Расходная накладная № ${escapeHtml(d.invoiceNum)}` : `Счёт на оплату № ${escapeHtml(d.invoiceNum)}`);
+            _modalTitleEl.innerHTML = _baseTitle + _stateBadgeTitle;
+        }
+        const _stockStateHtml = (isCancelled || isLocked)
+            ? '<strong style="color:#047857;">Вернулся на склад</strong>'
+            : `<strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong>`;
+
         document.getElementById('orderSummaryText').innerHTML =
             `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
                 `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:stretch;">` +
                     `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
                         `<div>` +
-                            (() => {
-                                const stateBadge = isLocked
-                                    ? '<span class="badge crm-badge-red" style="margin-left:4px;">Аннулирован</span>'
-                                    : (isCancelled
-                                        ? (origOrder && origOrder.autoExpired
-                                            ? '<span class="badge crm-badge-gray" style="margin-left:4px;" title="Резерв снят автоматически по истечении срока">Автоснятие</span>'
-                                            : '<span class="badge crm-badge-gray" style="margin-left:4px;">Отменён</span>')
-                                        : '');
-                                const stockStateHtml = (isCancelled || isLocked)
-                                    ? '<strong style="color:#047857;">Вернулся на склад</strong>'
-                                    : `<strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong>`;
-                                return `<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">${statusPills}${stateBadge} <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">Списание склада: ${stockStateHtml}</span></div>`;
-                            })() +
-                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:12px;">` +
+                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; align-items:center; margin-bottom:12px;">` +
+                                `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${statusPills}</div>` +
+                                `<div style="font-size:13px; color:var(--text-muted);">Списание склада: ${_stockStateHtml}</div>` +
+                            `</div>` +
+                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:13.5px; line-height:1.45;">` +
                                 `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_sellerUnp}</strong></div></div>` +
                                 `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(d.clientName)}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_buyerUnp}</strong></div></div>` +
                                 `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(d.date)}</strong></div>` +
                                 `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
                             `</div>` +
                         `</div>` +
-                        `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
-                            `<span style="font-size:12px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
-                            `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:94px; min-height:30px; padding:3px 8px; font-weight:700; text-align:center;">` +
-                            (!isReadOnly ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:30px; padding:4px 10px; font-size:12px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
+                        `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:6px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:4px 8px; border-radius:7px;">` +
+                            `<span style="font-size:11px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
+                            `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:76px; min-height:26px; height:26px; padding:2px 6px; font-size:12px; font-weight:700; text-align:center;">` +
+                            (!isReadOnly ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:26px; padding:2px 8px; font-size:11px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
