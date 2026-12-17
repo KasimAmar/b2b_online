@@ -915,9 +915,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (sortMode === 'asc') filtered.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
         else if (sortMode === 'desc') filtered.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
 
-        const totalItems = filtered.length, totalPages = Math.ceil(totalItems / ITEMS_PER_PAGE) || 1;
+        const catPageSize = (typeof getCrmPageSize === 'function') ? getCrmPageSize('catalog') : 50;
+        const totalItems = filtered.length;
+        const effectiveSize = catPageSize > 0 ? catPageSize : Math.max(1, totalItems);
+        const totalPages = catPageSize > 0 ? (Math.ceil(totalItems / effectiveSize) || 1) : 1;
         if (currentPage > totalPages) currentPage = totalPages;
-        const startIdx = (currentPage - 1) * ITEMS_PER_PAGE, paginatedItems = filtered.slice(startIdx, startIdx + ITEMS_PER_PAGE);
+        const startIdx = (currentPage - 1) * effectiveSize;
+        const paginatedItems = catPageSize > 0 ? filtered.slice(startIdx, startIdx + effectiveSize) : filtered;
 
         const catTbl = tbody.closest('table');
         const catHeadRow = catTbl ? catTbl.querySelector('thead tr') : null;
@@ -958,13 +962,22 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
         const pagContainer = document.getElementById('paginationControls');
         if (pagContainer) {
-            pagContainer.innerHTML = totalItems === 0 ? '<span style="color: var(--text-muted); font-size: 13px;">Товары не найдены</span>' :
-                `<span style="font-size: 13px; color: var(--text-muted);">Показано <strong>${startIdx + 1}–${Math.min(startIdx + ITEMS_PER_PAGE, totalItems)}</strong> из <strong>${totalItems}</strong> позиций</span>
-                <div style="display: flex; gap: 8px; align-items: center;">
-                    <button type="button" class="btn btn-outline" style="padding: 6px 12px;" ${currentPage <= 1 ? 'disabled' : ''} onclick="changePage(${currentPage - 1})">← Назад</button>
-                    <span style="font-size: 13px; font-weight: 600;">Стр. ${currentPage} из ${totalPages}</span>
-                    <button type="button" class="btn btn-outline" style="padding: 6px 12px;" ${currentPage >= totalPages ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">Вперед →</button>
-                </div>`;
+            pagContainer.className = 'crm-pager-bar';
+            const sizeOpts = [25, 50, 100, 0].map(sz => `<option value="${sz}" ${catPageSize === sz ? 'selected' : ''}>${sz === 0 ? 'Все' : sz}</option>`).join('');
+            const endIdx = catPageSize > 0 ? Math.min(startIdx + effectiveSize, totalItems) : totalItems;
+            const rangeText = totalItems === 0
+                ? 'Товары не найдены'
+                : `Показано <strong>${startIdx + 1}–${endIdx}</strong> из <strong>${totalItems}</strong>`;
+            pagContainer.innerHTML =
+                `<div class="crm-pager-left">` +
+                    `<span>${rangeText}</span>` +
+                    `<label class="crm-pager-size-wrap">Показывать: <select class="crm-pager-size" onchange="setCrmPageSize('catalog', this.value)">${sizeOpts}</select></label>` +
+                `</div>` +
+                `<div class="crm-pager-nav">` +
+                    `<button type="button" class="btn btn-outline" ${currentPage <= 1 ? 'disabled' : ''} onclick="changePage(${currentPage - 1})">← Назад</button>` +
+                    `<span class="crm-pager-page">Стр. ${currentPage} из ${totalPages}</span>` +
+                    `<button type="button" class="btn btn-outline" ${currentPage >= totalPages ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">Вперед →</button>` +
+                `</div>`;
         }
     }
 
@@ -9196,3 +9209,135 @@ let editingSupplyDraft = null;
     } else {
         enhanceModalFullWidthSearch();
     }
+
+    /* === Единая пагинация (25 / 50 / 100 / Все) для всех основных таблиц === */
+    const CRM_PAGER_STORAGE_KEY = 'b2b_table_page_sizes';
+    const _crmTablePages = {};
+    let _crmTableSizes = {};
+    try {
+        _crmTableSizes = JSON.parse(localStorage.getItem(CRM_PAGER_STORAGE_KEY) || '{}') || {};
+    } catch (_) { _crmTableSizes = {}; }
+
+    function getCrmPageSize(key) {
+        if (Object.prototype.hasOwnProperty.call(_crmTableSizes, key)) {
+            const v = Number(_crmTableSizes[key]);
+            if (v === 0 || v === 25 || v === 50 || v === 100) return v;
+        }
+        return 50;
+    }
+
+    function setCrmPageSize(key, val) {
+        const num = Number(val);
+        _crmTableSizes[key] = (num === 0 || num === 25 || num === 50 || num === 100) ? num : 50;
+        try { localStorage.setItem(CRM_PAGER_STORAGE_KEY, JSON.stringify(_crmTableSizes)); } catch (_) {}
+        if (key === 'catalog') {
+            currentPage = 1;
+            if (typeof renderCatalog === 'function') renderCatalog(true);
+            return;
+        }
+        _crmTablePages[key] = 1;
+        const map = CRM_TABLE_PAGER_MAP[key];
+        if (map) applyTablePagination(map.tbodyId, key);
+    }
+
+    function setCrmTablePage(key, nextPage) {
+        _crmTablePages[key] = Math.max(1, Number(nextPage) || 1);
+        const map = CRM_TABLE_PAGER_MAP[key];
+        if (map) applyTablePagination(map.tbodyId, key);
+    }
+
+    const CRM_TABLE_PAGER_MAP = {
+        buyerOrders: { tbodyId: 'buyerOrdersTableBody' },
+        buyerReserves: { tbodyId: 'buyerReservesTableBody' },
+        adminCatalog: { tbodyId: 'adminCatalogTableBody' },
+        clients: { tbodyId: 'clientsTableBody' },
+        orders: { tbodyId: 'ordersTableBody' },
+        payments: { tbodyId: 'paymentsTableBody' },
+        suppliers: { tbodyId: 'suppliersTableBody' },
+        supplies: { tbodyId: 'suppliesTableBody' }
+    };
+
+    function applyTablePagination(tbodyId, key) {
+        const tbody = document.getElementById(tbodyId);
+        if (!tbody) return;
+        const allRows = Array.from(tbody.querySelectorAll('tr'));
+        const dataRows = allRows.filter(tr => {
+            const firstTd = tr.querySelector('td');
+            return !(allRows.length === 1 && firstTd && firstTd.hasAttribute('colspan'));
+        });
+        const total = dataRows.length;
+        const size = getCrmPageSize(key);
+        const effSize = size > 0 ? size : Math.max(1, total);
+        const totalPages = size > 0 ? (Math.ceil(total / effSize) || 1) : 1;
+        let page = _crmTablePages[key] || 1;
+        if (page > totalPages) page = totalPages;
+        if (page < 1) page = 1;
+        _crmTablePages[key] = page;
+
+        const start = (page - 1) * effSize;
+        const end = size > 0 ? Math.min(start + effSize, total) : total;
+
+        dataRows.forEach((tr, idx) => {
+            tr.style.display = (size === 0 || (idx >= start && idx < end)) ? '' : 'none';
+        });
+
+        const table = tbody.closest('table');
+        if (!table) return;
+        let anchor = table.parentElement;
+        if (!anchor || anchor === document.body) anchor = table;
+
+        let bar = document.getElementById('crmPager_' + key);
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'crmPager_' + key;
+            bar.className = 'crm-pager-bar';
+            if (anchor.parentNode) {
+                anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+            }
+        }
+
+        const sizeOpts = [25, 50, 100, 0].map(sz => `<option value="${sz}" ${size === sz ? 'selected' : ''}>${sz === 0 ? 'Все' : sz}</option>`).join('');
+        const rangeText = total === 0
+            ? 'Записей: <strong>0</strong>'
+            : `Показано <strong>${start + 1}–${end}</strong> из <strong>${total}</strong>`;
+        bar.innerHTML =
+            `<div class="crm-pager-left">` +
+                `<span>${rangeText}</span>` +
+                `<label class="crm-pager-size-wrap">Показывать: <select class="crm-pager-size" onchange="setCrmPageSize('${key}', this.value)">${sizeOpts}</select></label>` +
+            `</div>` +
+            `<div class="crm-pager-nav">` +
+                `<button type="button" class="btn btn-outline" ${page <= 1 ? 'disabled' : ''} onclick="setCrmTablePage('${key}', ${page - 1})">← Назад</button>` +
+                `<span class="crm-pager-page">Стр. ${page} из ${totalPages}</span>` +
+                `<button type="button" class="btn btn-outline" ${page >= totalPages ? 'disabled' : ''} onclick="setCrmTablePage('${key}', ${page + 1})">Вперед →</button>` +
+            `</div>`;
+    }
+
+    (function wrapCrmTablesWithPager() {
+        if (window._crmPagerWrapped) return;
+        window._crmPagerWrapped = true;
+        const defs = [
+            ['renderBuyerOrders', 'buyerOrdersTableBody', 'buyerOrders'],
+            ['renderBuyerReserves', 'buyerReservesTableBody', 'buyerReserves'],
+            ['renderAdminCatalogView', 'adminCatalogTableBody', 'adminCatalog'],
+            ['renderClientsTable', 'clientsTableBody', 'clients'],
+            ['renderOrdersTable', 'ordersTableBody', 'orders'],
+            ['renderPaymentsTable', 'paymentsTableBody', 'payments'],
+            ['renderSuppliersTable', 'suppliersTableBody', 'suppliers'],
+            ['renderSuppliesTable', 'suppliesTableBody', 'supplies']
+        ];
+        defs.forEach(([fnName, tbodyId, key]) => {
+            try {
+                const orig = eval(fnName);
+                if (typeof orig === 'function') {
+                    window[fnName] = function() {
+                        const res = orig.apply(this, arguments);
+                        applyTablePagination(tbodyId, key);
+                        return res;
+                    };
+                }
+            } catch (_) {}
+        });
+        setTimeout(() => {
+            defs.forEach(([, tbodyId, key]) => applyTablePagination(tbodyId, key));
+        }, 50);
+    })();
