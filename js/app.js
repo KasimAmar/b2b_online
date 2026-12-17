@@ -2753,7 +2753,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             }
             const activeQty = showWaybillQty ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
             const baseAvail = (Number(getAvailableStock(it.sku)) || 0) + lockedByThisOrder;
-            const avail = Math.max(0, baseAvail - activeQty);
+            const avail = (isCancelled || isLocked)
+                ? Math.max(0, Number(getAvailableStock(it.sku)) || 0)
+                : Math.max(0, baseAvail - activeQty);
             const rowSum = +(it.priceByn * activeQty).toFixed(2);
             const rowVat = +(rowSum * 0.20).toFixed(2);
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
@@ -2795,7 +2797,19 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:stretch;">` +
                     `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
                         `<div>` +
-                            `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Списание склада: <strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong></span></div>` +
+                            (() => {
+                                const stateBadge = isLocked
+                                    ? '<span class="badge crm-badge-red" style="margin-left:4px;">Аннулирован</span>'
+                                    : (isCancelled
+                                        ? (origOrder && origOrder.autoExpired
+                                            ? '<span class="badge crm-badge-gray" style="margin-left:4px;" title="Резерв снят автоматически по истечении срока">Автоснятие</span>'
+                                            : '<span class="badge crm-badge-gray" style="margin-left:4px;">Отменён</span>')
+                                        : '');
+                                const stockStateHtml = (isCancelled || isLocked)
+                                    ? '<strong style="color:#047857;">Вернулся на склад</strong>'
+                                    : `<strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong>`;
+                                return `<div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">${statusPills}${stateBadge} <span style="font-size:12px; color:var(--text-muted); margin-left:6px;">Списание склада: ${stockStateHtml}</span></div>`;
+                            })() +
                             `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:12px;">` +
                                 `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_sellerUnp}</strong></div></div>` +
                                 `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(d.clientName)}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_buyerUnp}</strong></div></div>` +
