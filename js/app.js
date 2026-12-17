@@ -2727,12 +2727,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const totalBynVat = +(sumBynNoVat + vatByn).toFixed(2);
         sumEurWithVat = +sumEurWithVat.toFixed(2);
 
-               const isLocked = d.status === 'deleted';
-        const disAttr = isLocked ? 'disabled' : '';
-        const reqDisAttr = (isLocked || d.isShipped) ? 'disabled' : '';
-        const naklDisAttr = (isLocked || !d.isShipped) ? 'disabled' : '';
-
+        const isLocked = d.status === 'deleted';
         const isCancelled = d.status === 'cancelled';
+        const isReadOnly = isLocked || isCancelled;
+        const disAttr = isReadOnly ? 'disabled' : '';
+        const reqDisAttr = (isReadOnly || d.isShipped) ? 'disabled' : '';
+        const naklDisAttr = (isReadOnly || !d.isShipped) ? 'disabled' : '';
         const canReturnToInvoice = isLocked || d.isShipped || isCancelled;
         const isActiveInvoice = !d.isShipped && !isLocked && !isCancelled;
         const statusPills =
@@ -2760,7 +2760,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             const rowVat = +(rowSum * 0.20).toFixed(2);
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
             const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
-            const reqInputStyle = d.isShipped
+            const reqInputStyle = (d.isShipped || isReadOnly)
                 ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
                 : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#1769e8;';
             const naklInputStyle = !d.isShipped
@@ -2775,12 +2775,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${BYN_ICON}</td>` +
-                `<td class="crm-text-center">${!isLocked ? `<button type="button" onclick="removeDraftItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
+                `<td class="crm-text-center">${!isReadOnly ? `<button type="button" onclick="removeDraftItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
             `</tr>`;
 
         }).join('');
@@ -2820,7 +2820,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
                             `<span style="font-size:12px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
                             `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:94px; min-height:30px; padding:3px 8px; font-weight:700; text-align:center;">` +
-                            (!isLocked ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:30px; padding:4px 10px; font-size:12px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
+                            (!isReadOnly ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:30px; padding:4px 10px; font-size:12px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
@@ -2841,7 +2841,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     `</div>` +
                 `</div>` +
             `</div>` +
-            (!isLocked ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
+            (!isReadOnly ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
@@ -2859,7 +2859,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const footerEl = document.getElementById('orderModalFooter');
         if (footerEl) {
             footerEl.innerHTML =
-                (!isLocked ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
+                (!isReadOnly ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
                 `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Скачать Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="printOrderPdf(${d.orderId})">🖨️ Печать / PDF</button>` +
                 `<button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
