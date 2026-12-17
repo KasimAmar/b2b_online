@@ -3319,13 +3319,13 @@ async function restoreSupplyToTransit(supplyId) {
             '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
                     '<div class="crm-home-stats-2x2">' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-orders"><div class="crm-stat-icon">▣</div><div><strong id="crmOrdersStat">0</strong><span>Ваши заказы</span></div></div>' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-orders"><div class="crm-stat-icon">◷</div><div><strong id="crmReserveStat">0</strong><span>Активные резервы</span></div></div>' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-catalog" data-scroll-cart><div class="crm-stat-icon">🛒</div><div><strong id="crmCartStat">0</strong><span>Позиций в корзине</span></div></div>' +
-                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-profile"><div class="crm-stat-icon">％</div><div><strong id="crmDiscountStat">—</strong><span>Ваша скидка</span></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-orders"><div><span>Ваши заказы</span><strong id="crmOrdersStat">0</strong></div><div class="crm-stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-orders"><div><span>Активные резервы</span><strong id="crmReserveStat">0</strong></div><div class="crm-stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-catalog" data-scroll-cart><div><span>Позиций в корзине</span><strong id="crmCartStat">0</strong></div><div class="crm-stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg></div></div>' +
+                        '<div class="crm-stat crm-stat-clickable" data-page="buyer-profile"><div><span>Ваша скидка</span><strong id="crmDiscountStat">—</strong></div><div class="crm-stat-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="19" x2="5" y1="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></div></div>' +
                     '</div>' +
                     '<div class="crm-reserve-box" id="crmActiveReserveCard">' +
-                        '<div class="crm-reserve-head"><h3>◷ Активный резерв</h3><button type="button" class="crm-link-btn" data-page="buyer-reserves">Управление →</button></div>' +
+                        '<div class="crm-reserve-head"><h3>⏳ Активный резерв</h3><button type="button" class="crm-link-btn" data-page="buyer-reserves">Управление →</button></div>' +
                         '<div id="crmActiveReserveBody" style="font-size:13px; color:var(--text-muted);">Нет активных резервов</div>' +
                     '</div>' +
 
