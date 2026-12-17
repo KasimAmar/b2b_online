@@ -718,3 +718,97 @@ textarea:focus {
     border-radius: 12px;
     box-shadow: var(--b2b-shadow);
 }
+
+/* === РџР»РёС‚РѕС‡РЅС‹Рµ РєРЅРѕРїРєРё РѕС‚С‡С‘С‚РѕРІ РІ 1 СЂСЏРґ + РІС‹СЂР°РІРЅРёРІР°РЅРёРµ РїСЂР°РІРѕР№ РєРѕР»РѕРЅРєРё === */
+.crm-home-col:last-child > .card:first-child {
+    flex: 1 1 auto !important;
+    display: flex;
+    flex-direction: column;
+}
+
+.crm-home-col:last-child > #crmAdminReportsCard {
+    flex: 0 0 auto !important;
+    padding: 16px 18px !important;
+}
+
+.crm-report-tiles {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.crm-report-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-height: 82px;
+    padding: 10px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--b2b-border, #e2e8f0);
+    background: #f8fafc;
+    color: var(--b2b-ink, #0f172a);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.25;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+}
+
+.crm-report-tile:hover {
+    background: #ffffff;
+    border-color: var(--b2b-border-strong, #cbd5e1);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    transform: translateY(-1px);
+}
+
+.crm-report-tile:active {
+    transform: translateY(0);
+}
+
+.crm-rt-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: #eef2f6;
+    color: #334155;
+}
+
+.crm-report-tile.tile-green {
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+    color: #065f46;
+}
+.crm-report-tile.tile-green .crm-rt-icon {
+    background: #dcfce7;
+    color: #059669;
+}
+.crm-report-tile.tile-green:hover {
+    border-color: #4ade80;
+    background: #ecfdf5;
+}
+
+.crm-report-tile.tile-blue {
+    border-color: #bfdbfe;
+    background: #eff6ff;
+    color: #1e40af;
+}
+.crm-report-tile.tile-blue .crm-rt-icon {
+    background: #dbeafe;
+    color: #1769e8;
+}
+.crm-report-tile.tile-blue:hover {
+    border-color: #60a5fa;
+    background: #eff6ff;
+}
+
+@media (max-width: 720px) {
+    .crm-report-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
