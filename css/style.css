@@ -1037,3 +1037,67 @@ tr.crm-kbd-row-active td {
 tr.crm-kbd-row-active td:first-child {
     box-shadow: inset 3px 0 0 #635bff;
 }
+
+/* === Р•РґРёРЅС‹Р№ С„РёРєСЃРёСЂРѕРІР°РЅРЅС‹Р№ СЂР°Р·РјРµСЂ Рё РІРЅСѓС‚СЂРµРЅРЅСЏСЏ РїСЂРѕРєСЂСѓС‚РєР° РґР»СЏ РІСЃРµС… РѕРєРѕРЅ СЃ С‚Р°Р±Р»РёС†Р°РјРё === */
+#orderModal .modal-content,
+#supplyDetailModal .modal-content,
+#adminNewOrderModal .modal-content,
+#adminNewSupplyModal .modal-content {
+    width: min(1240px, 95vw) !important;
+    max-width: min(1240px, 95vw) !important;
+    height: min(86vh, 780px) !important;
+    max-height: 88vh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    padding: 20px 24px !important;
+}
+
+#orderSummaryText,
+#supplyDetailBody {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    margin-bottom: 12px !important;
+}
+
+#orderModal div[style*="overflow-y: auto"],
+#supplyDetailModal div[style*="overflow-y: auto"],
+#adminNewOrderModal div[style*="overflow-y: auto"],
+#adminNewSupplyModal div[style*="overflow-y: auto"] {
+    flex: 1 1 auto !important;
+    min-height: 220px !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    overflow-x: auto !important;
+}
+
+#orderModal div[style*="overflow-y: auto"] table thead th,
+#supplyDetailModal div[style*="overflow-y: auto"] table thead th,
+#adminNewOrderModal div[style*="overflow-y: auto"] table thead th,
+#adminNewSupplyModal div[style*="overflow-y: auto"] table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f8fafc;
+}
+
+#orderModalFooter,
+#supplyDetailFooter {
+    flex: 0 0 auto;
+}
+
+@media (max-width: 768px) {
+    #orderModal .modal-content,
+    #supplyDetailModal .modal-content,
+    #adminNewOrderModal .modal-content,
+    #adminNewSupplyModal .modal-content {
+        width: 96vw !important;
+        max-width: 96vw !important;
+        height: 92vh !important;
+        max-height: 92vh !important;
+        padding: 14px 16px !important;
+    }
+}
