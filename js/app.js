@@ -2657,7 +2657,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     `</div>` +
                 `</div>` +
             `</div>` +
-            (!isLocked ? `<div style="margin-bottom:8px; display:flex; gap:8px;"><input type="text" placeholder="Поиск товара для добавления..." oninput="filterDraftAddOptions(this.value, 'draftAddProdSelect', false)" style="flex:1; min-height:34px; padding:4px 10px; font-size:13px;"><select id="draftAddProdSelect" onchange="addDraftItemFromSelect(this)" style="flex:2; font-size:13px; min-height:34px; padding:4px 10px;">${addSelectOpts}</select></div>` : '') +
+            (!isLocked ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
@@ -2918,6 +2918,171 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             });
         }
         renderAdminOrderEditor();
+    }
+
+
+    /* === Быстрый подбор товара (MS Access: ввод → ↑/↓ или Alt+↓ → Enter) === */
+    const _crmComboState = {};
+
+    function buildProductComboHtml(comboId, placeholder, forSupply) {
+        const supFlag = forSupply ? 'true' : 'false';
+        return `<div class="crm-combo-wrap" data-combo-id="${comboId}">` +
+            `<div class="crm-combo-input-row">` +
+                `<span class="crm-combo-search-ico"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>` +
+                `<input type="text" id="${comboId}Input" class="crm-combo-input" autocomplete="off" placeholder="${escapeHtml(placeholder)}" ` +
+                    `onfocus="openProductCombo('${comboId}', ${supFlag})" ` +
+                    `oninput="renderProductComboList('${comboId}', this.value, ${supFlag}, true)" ` +
+                    `onkeydown="handleProductComboKey(event, '${comboId}', ${supFlag})" ` +
+                    `onblur="closeProductComboDelayed('${comboId}')">` +
+                `<span class="crm-combo-kbd-hint">Alt+↓ / ↑↓ • Enter — добавить</span>` +
+            `</div>` +
+            `<div id="${comboId}List" class="crm-combo-list"></div>` +
+        `</div>`;
+    }
+
+    function getFilteredComboProducts(query, forSupply) {
+        const q = String(query || '').trim().toLowerCase();
+        const all = Array.isArray(products) ? products : [];
+        let list = all.filter(p => {
+            if (!q) return true;
+            return String(p.sku || '').toLowerCase().includes(q) || String(p.name || '').toLowerCase().includes(q);
+        });
+        if (q) {
+            list.sort((a, b) => {
+                const as = String(a.sku || '').toLowerCase().startsWith(q) ? 0 : 1;
+                const bs = String(b.sku || '').toLowerCase().startsWith(q) ? 0 : 1;
+                if (as !== bs) return as - bs;
+                const an = String(a.name || '').toLowerCase().startsWith(q) ? 0 : 1;
+                const bn = String(b.name || '').toLowerCase().startsWith(q) ? 0 : 1;
+                return an - bn;
+            });
+        }
+        return list.slice(0, 40).map(p => ({
+            sku: p.sku,
+            name: p.name,
+            stock: forSupply ? (Number(p.stock) || 0) : (Number(getAvailableStock(p.sku)) || 0)
+        }));
+    }
+
+    function openProductCombo(comboId, forSupply) {
+        const inp = document.getElementById(comboId + 'Input');
+        if (!inp) return;
+        renderProductComboList(comboId, inp.value, forSupply, true);
+    }
+
+    function closeProductCombo(comboId) {
+        const listEl = document.getElementById(comboId + 'List');
+        if (listEl) listEl.classList.remove('is-open');
+    }
+
+    function closeProductComboDelayed(comboId) {
+        setTimeout(() => closeProductCombo(comboId), 150);
+    }
+
+    function renderProductComboList(comboId, query, forSupply, resetIdx) {
+        const listEl = document.getElementById(comboId + 'List');
+        if (!listEl) return;
+        const items = getFilteredComboProducts(query, forSupply);
+        const st = _crmComboState[comboId] || { idx: 0, items: [] };
+        st.items = items;
+        if (resetIdx) st.idx = items.length > 0 ? 0 : -1;
+        else if (st.idx >= items.length) st.idx = Math.max(0, items.length - 1);
+        _crmComboState[comboId] = st;
+
+        if (items.length === 0) {
+            listEl.innerHTML = '<div class="crm-combo-empty">Товар не найден</div>';
+            listEl.classList.add('is-open');
+            return;
+        }
+        const supFlag = forSupply ? 'true' : 'false';
+        listEl.innerHTML = items.map((it, idx) => {
+            const act = idx === st.idx ? ' is-active' : '';
+            const stCls = it.stock > 0 ? 'in-stock' : 'no-stock';
+            return `<div class="crm-combo-item${act}" data-combo-idx="${idx}" ` +
+                `onmouseenter="setProductComboActive('${comboId}', ${idx})" ` +
+                `onmousedown="event.preventDefault(); selectProductComboItem('${comboId}', ${idx}, ${supFlag})">` +
+                `<span class="crm-combo-sku">${escapeHtml(it.sku)}</span>` +
+                `<span class="crm-combo-name">${escapeHtml(it.name)}</span>` +
+                `<span class="crm-combo-stock ${stCls}">ост: ${it.stock}</span>` +
+            `</div>`;
+        }).join('');
+        listEl.classList.add('is-open');
+        const actEl = listEl.querySelector('.crm-combo-item.is-active');
+        if (actEl) actEl.scrollIntoView({ block: 'nearest' });
+    }
+
+    function setProductComboActive(comboId, idx) {
+        const st = _crmComboState[comboId];
+        if (!st) return;
+        st.idx = idx;
+        const listEl = document.getElementById(comboId + 'List');
+        if (!listEl) return;
+        listEl.querySelectorAll('.crm-combo-item').forEach((el, i) => {
+            el.classList.toggle('is-active', i === idx);
+        });
+    }
+
+    function handleProductComboKey(e, comboId, forSupply) {
+        const listEl = document.getElementById(comboId + 'List');
+        const isOpen = listEl && listEl.classList.contains('is-open');
+        if (e.key === 'ArrowDown' || (e.altKey && e.key === 'ArrowDown')) {
+            e.preventDefault();
+            if (!isOpen) {
+                openProductCombo(comboId, forSupply);
+                return;
+            }
+            const st = _crmComboState[comboId];
+            if (!st || !st.items.length) return;
+            const next = Math.min(st.items.length - 1, st.idx + 1);
+            setProductComboActive(comboId, next);
+            const actEl = listEl.querySelector('.crm-combo-item.is-active');
+            if (actEl) actEl.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp' || (e.altKey && e.key === 'ArrowUp')) {
+            e.preventDefault();
+            if (!isOpen) {
+                openProductCombo(comboId, forSupply);
+                return;
+            }
+            const st = _crmComboState[comboId];
+            if (!st || !st.items.length) return;
+            const prev = Math.max(0, st.idx - 1);
+            setProductComboActive(comboId, prev);
+            const actEl = listEl.querySelector('.crm-combo-item.is-active');
+            if (actEl) actEl.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+            if (!isOpen) return;
+            e.preventDefault();
+            const st = _crmComboState[comboId];
+            if (!st || !st.items.length) return;
+            const pickIdx = st.idx >= 0 ? st.idx : 0;
+            selectProductComboItem(comboId, pickIdx, forSupply);
+        } else if (e.key === 'Escape') {
+            if (isOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeProductCombo(comboId);
+            }
+        }
+    }
+
+    function selectProductComboItem(comboId, idx, forSupply) {
+        const st = _crmComboState[comboId];
+        if (!st || !st.items || !st.items[idx]) return;
+        const sku = st.items[idx].sku;
+        closeProductCombo(comboId);
+        if (forSupply) {
+            addDraftSupplyItem({ value: sku });
+            setTimeout(() => {
+                const inp = document.getElementById('supplyAddComboInput');
+                if (inp) inp.focus();
+            }, 20);
+        } else {
+            addDraftItemFromSelect({ value: sku });
+            setTimeout(() => {
+                const inp = document.getElementById('orderAddComboInput');
+                if (inp) inp.focus();
+            }, 20);
+        }
     }
 
     function filterDraftAddOptions(query, selectId, forSupply) {
@@ -7091,7 +7256,7 @@ let editingSupplyDraft = null;
                     `</div>` +
                 `</div>` +
             `</div>` +
-            (!isLocked ? `<div style="margin-bottom:8px; display:flex; gap:8px;"><input type="text" placeholder="Поиск товара для добавления..." oninput="filterDraftAddOptions(this.value, 'draftAddSupplySelect', true)" style="flex:1; min-height:34px; padding:4px 10px; font-size:13px;"><select id="draftAddSupplySelect" onchange="addDraftSupplyItem(this)" style="flex:2; font-size:13px; min-height:34px; padding:4px 10px;">${addOpts}</select></div>` : '') +
+            (!isLocked ? buildProductComboHtml('supplyAddCombo', 'Начните вводить артикул или название...', true) : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                 `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заказ</th><th class="crm-text-center">Приход</th><th class="crm-text-center">На складе</th><th class="crm-text-right">Цена, ${curr}</th><th class="crm-text-right">Сумма, ${curr}</th><th style="width:32px;"></th></tr></thead>` +
