@@ -2175,7 +2175,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     `<button type="button" class="btn btn-outline crm-btn-xs" onclick="cancelOrder(${o.id})">В архив</button>`;
             } else {
                 const resLabel = hasValidExp ? `Резерв (ост. ~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
-                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}</div>${payLeftHint}`;
+                const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
+                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}</div>${payLeftHint}${resMeta}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>` +
                     `<button type="button" class="btn btn-danger crm-btn-xs" onclick="cancelOrder(${o.id})">Снять бронь</button>`;
             }
@@ -2348,8 +2350,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             else if (hasValidExp && expTime <= now) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
             else {
                 const resLabel = hasValidExp ? `Резерв (~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
+                const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const extBtn = !o.extended ? ` <button type="button" class="btn btn-outline" style="padding:2px 7px; font-size:11px; margin-left:4px;" onclick="extendBuyerReserve(${o.id})">↻ +1 дн.</button>` : '';
-                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}${extBtn}</div>${payLeftHint}`;
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}${extBtn}</div>${payLeftHint}${resMeta}`;
             }
 
             return `<tr>
