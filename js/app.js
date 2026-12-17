@@ -2798,7 +2798,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 ? (origOrder && origOrder.autoExpired
                     ? ' <span class="badge crm-badge-gray" style="vertical-align:middle; margin-left:8px; font-size:12px;" title="Резерв снят автоматически по истечении срока">Автоснятие</span>'
                     : ' <span class="badge crm-badge-gray" style="vertical-align:middle; margin-left:8px; font-size:12px;">Отменён</span>')
-                : '');
+                : (d.isShipped
+                    ? ' <span class="badge crm-badge-blue" style="vertical-align:middle; margin-left:8px; font-size:12px;">Отгружен</span>'
+                    : ''));
         const _modalTitleEl = document.querySelector('#orderModal h3');
         if (_modalTitleEl) {
             const _baseTitle = isLocked
@@ -2828,8 +2830,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         `</div>` +
                         `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:6px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:4px 8px; border-radius:7px;">` +
                             `<span style="font-size:11px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
-                            `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:76px; min-height:26px; height:26px; padding:2px 6px; font-size:12px; font-weight:700; text-align:center;">` +
-                            (!isReadOnly ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:26px; padding:2px 8px; font-size:11px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
+                            `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:76px; min-height:26px; height:26px; max-height:26px; padding:0 6px; font-size:12px; font-weight:700; text-align:center; box-sizing:border-box;">` +
+                            (!isReadOnly ? `<button type="button" class="btn btn-outline" style="height:26px; min-height:26px; max-height:26px; line-height:1; padding:0 10px; font-size:11px; font-weight:600; border-radius:6px; box-sizing:border-box;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
