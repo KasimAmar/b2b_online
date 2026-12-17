@@ -2593,13 +2593,18 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             ? `<div style="display:flex; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); font-size:12px;"><span class="crm-muted">Оплачено / Остаток:</span><span><strong style="color:var(--success);">${paid.toFixed(2)}${BYN_ICON}</strong> / <strong>${left.toFixed(2)}${BYN_ICON}</strong></span></div>`
             : '';
 
+        if (titleEl) {
+            const _bTitle = modalTitle || `Счёт на оплату № ${order.invoiceNum}`;
+            titleEl.innerHTML = escapeHtml(_bTitle) + ' ' + statusBadge.replace('class="badge ', 'style="vertical-align:middle; margin-left:8px; font-size:12px;" class="badge ');
+        }
+
         document.getElementById('orderSummaryText').innerHTML =
             `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
                 `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:stretch;">` +
                     `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
                         `<div>` +
-                            `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">${statusBadge}${cancelBtnHtml}</div>` +
-                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:12px;">` +
+                            (cancelBtnHtml ? `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px;">${cancelBtnHtml}</div>` : '') +
+                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:13.5px; line-height:1.45;">` +
                                 `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${sellerUnp}</strong></div></div>` +
                                 `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(order.clientName)}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${buyerUnp}</strong></div></div>` +
                                 `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(order.date)}</strong></div>` +
