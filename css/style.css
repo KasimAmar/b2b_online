@@ -258,3 +258,74 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
 @media(max-width: 1024px) { .crm-home-grid { grid-template-columns: 1fr; } .crm-promo-banner { flex-direction: column; align-items: flex-start; } }
 @media(max-width: 720px) { body.crm-redesigned { padding-left: 0; padding-bottom: 72px; } .crm-sidebar { inset: auto 0 0; width: 100%; height: 66px; padding: 6px 8px; flex-direction: row; align-items: center; justify-content: center; } .crm-brand, .crm-nav-label, .crm-sidebar-spacer, .crm-user, .crm-side-switch, .crm-side-rate { display: none !important; } .crm-nav { width: 100%; display: flex; flex-direction: row; justify-content: space-around; gap: 4px; } .crm-nav button { width: auto; flex: 1; justify-content: center; flex-direction: column; gap: 3px; padding: 7px 3px; font-size: 10px; } .crm-mobile-switch { display: inline-flex !important; } body.crm-redesigned .container { padding: 14px 12px 30px; } .crm-admin-overview { grid-template-columns: 1fr; } }
 
+/* === Mobile & Tablet Polish === */
+.card [style*="overflow-x: auto"],
+.card [style*="overflow-x:auto"] {
+    -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 900px) {
+    .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    .crm-dashboard-banner { padding: 20px; }
+    .crm-dashboard-banner h1 { font-size: 21px; }
+    .crm-page-heading h1 { font-size: 23px; }
+}
+
+@media (max-width: 720px) {
+    .grid-2,
+    .grid-3,
+    .crm-home-stats-2x2,
+    .crm-admin-stats-grid,
+    .crm-reserve-actions {
+        grid-template-columns: 1fr;
+    }
+    .crm-admin-stats-grid .crm-stat {
+        min-height: 92px;
+        padding: 16px 18px;
+    }
+    .crm-admin-stats-grid .crm-stat strong {
+        font-size: 26px;
+    }
+    .card {
+        padding: 14px;
+        border-radius: 13px;
+    }
+    .modal {
+        padding: 10px;
+    }
+    .modal-content {
+        width: 100% !important;
+        max-height: 92vh;
+        padding: 16px !important;
+        border-radius: 14px;
+    }
+    .crm-sidebar {
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        justify-content: flex-start;
+    }
+    .crm-nav {
+        width: max-content;
+        min-width: 100%;
+        justify-content: flex-start;
+        gap: 2px;
+    }
+    .crm-nav button {
+        flex: 0 0 auto;
+        min-width: 66px;
+        padding: 6px 8px;
+        white-space: nowrap;
+    }
+    .crm-toast-stack {
+        left: 12px;
+        right: 12px;
+        bottom: 78px;
+        max-width: none;
+    }
+    th, td {
+        padding: 9px 10px;
+    }
+    .cart-panel {
+        position: static;
+    }
+}
