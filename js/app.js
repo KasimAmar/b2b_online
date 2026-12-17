@@ -505,6 +505,26 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         updateRatePreview();
         const hintEl = document.getElementById('settingsSummaryHint');
         if (hintEl) hintEl.textContent = `(${settings.companyName} • Курс: ${effectiveRate} BYN)`;
+        updateLastBackupHint();
+    }
+
+    function updateLastBackupHint() {
+        const exportBtn = document.querySelector('button[onclick="exportAllDataBackup()"]');
+        if (!exportBtn || !exportBtn.parentElement) return;
+        let badge = document.getElementById('lastBackupHint');
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.id = 'lastBackupHint';
+            badge.style.cssText = 'font-size:12px; color:var(--text-muted); align-self:center; margin-left:4px;';
+            exportBtn.parentElement.appendChild(badge);
+        }
+        if (settings && settings.lastBackupAt) {
+            const d = new Date(settings.lastBackupAt);
+            const fmt = isNaN(d.getTime()) ? '' : d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            badge.textContent = fmt ? `Последний бэкап: ${fmt}` : '';
+        } else {
+            badge.textContent = 'Бэкап ещё не создавался';
+        }
     }
 
     function updateRatePreview() {
@@ -537,6 +557,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         } else {
             document.getElementById('buyerView').classList.add('hidden');
             document.getElementById('adminView').classList.remove('hidden');
+            if (typeof maybeRemindBackup === 'function') maybeRemindBackup();
         }
         if (window.crmSetMode) window.crmSetMode(mode, targetPage);
         return true;
@@ -1165,27 +1186,52 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     }
 
 
-    function getClientRealSaldo(c) {
-        if (!c) return 0;
+    function buildClientLedger(c) {
+        if (!c) return { ops: [], prihod: 0, rashod: 0, saldo: 0 };
         const clientOrders = orders.filter(o => isOrderForClient(o, c));
+        const ops = [];
         let prihod = 0, rashod = 0;
         clientOrders.forEach(o => {
-            if (o.isShipped && o.status !== 'deleted') rashod += Number(o.totalWithVat) || 0;
-            if (Array.isArray(o.payments)) {
-                o.payments.forEach(p => {
-                    if (!String(p.date || '').includes('зачёт')) prihod += Number(p.amount) || 0;
+            if (o.isShipped && o.status !== 'deleted') {
+                const sum = +(Number(o.totalWithVat) || 0).toFixed(2);
+                rashod = +(rashod + sum).toFixed(2);
+                ops.push({ sortId: parseRuDateToTs(o.shippedAt || o.date, o.id + 0.5), kind: 'shipment', order: o, amount: sum });
+            }
+            if (Array.isArray(o.payments) && o.payments.length > 0) {
+                o.payments.forEach((p, pIdx) => {
+                    if (String(p.date || '').includes('зачёт')) return;
+                    const pSum = +(Number(p.amount) || 0).toFixed(2);
+                    if (pSum <= 0) return;
+                    prihod = +(prihod + pSum).toFixed(2);
+                    ops.push({ sortId: parseRuDateToTs(p.date, o.id + 0.1 + pIdx * 0.01), kind: 'order_pay', order: o, payment: p, paymentIdx: pIdx, amount: pSum });
                 });
             } else if (o.status === 'paid') {
-                prihod += Number(o.totalWithVat) || 0;
+                const pSum = +(Number(o.totalWithVat) || 0).toFixed(2);
+                prihod = +(prihod + pSum).toFixed(2);
+                ops.push({ sortId: parseRuDateToTs(o.date, o.id + 0.1), kind: 'order_pay_legacy', order: o, paymentIdx: -1, amount: pSum });
             }
         });
         if (Array.isArray(c.directPayments)) {
-            c.directPayments.forEach(dp => { prihod += Number(dp.amount) || 0; });
+            c.directPayments.forEach((dp, dpIdx) => {
+                const dpSum = +(Number(dp.amount) || 0).toFixed(2);
+                if (dpSum <= 0) return;
+                prihod = +(prihod + dpSum).toFixed(2);
+                ops.push({ sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx), kind: 'direct_pay', payment: dp, directIdx: dpIdx, amount: dpSum });
+            });
         }
         if (Array.isArray(c.refundHistory)) {
-            c.refundHistory.forEach(r => { rashod += Number(r.amount) || 0; });
+            c.refundHistory.forEach((r, rIdx) => {
+                const rSum = +(Number(r.amount) || 0).toFixed(2);
+                if (rSum <= 0) return;
+                rashod = +(rashod + rSum).toFixed(2);
+                ops.push({ sortId: r.createdAt || parseRuDateToTs(r.date, rIdx), kind: 'refund', refund: r, refundIdx: rIdx, amount: rSum });
+            });
         }
-        return +(prihod - rashod).toFixed(2);
+        return { ops, prihod, rashod, saldo: +(prihod - rashod).toFixed(2) };
+    }
+
+    function getClientRealSaldo(c) {
+        return buildClientLedger(c).saldo;
     }
 
         async function refundClientBalance(idx, maxOverride = null) {
@@ -1573,6 +1619,23 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         a.click();
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
+        settings.lastBackupAt = backup.exportedAt;
+        safeStorageSet('b2b_settings', settings);
+        updateLastBackupHint();
+        showToast('Резервная копия базы сохранена', 'success');
+    }
+
+    function maybeRemindBackup() {
+        if (sessionStorage.getItem('b2b_backup_reminded') === '1') return;
+        const last = settings && settings.lastBackupAt ? Date.parse(settings.lastBackupAt) : 0;
+        const daysAgo = last ? Math.floor((Date.now() - last) / 86400000) : 999;
+        if (daysAgo >= 7) {
+            sessionStorage.setItem('b2b_backup_reminded', '1');
+            const msg = last
+                ? `Последний бэкап базы был ${daysAgo} дн. назад. Рекомендуем сохранить копию в Настройках.`
+                : 'Вы ещё не делали резервную копию базы (.json). Сделайте это в разделе «Настройки».';
+            setTimeout(() => showToast(msg, 'warn'), 800);
+        }
     }
 
     function importAllDataBackup(e) {
@@ -2060,17 +2123,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             return;
         }
         tbody.innerHTML = activeReserves.map(o => {
-            const itemsSummary = o.items.map(i => `${i.sku} (${i.qty} ${i.unit})`).join(', ');
+            const itemsSummary = o.items.map(i => `${escapeHtml(i.sku)} (${i.qty} ${escapeHtml(i.unit || 'шт.')})`).join(', ');
             const hoursLeft = Math.max(1, Math.round((o.expiresAt - now) / 3600000));
             const expDate = new Date(o.expiresAt).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-            const statusHtml = `<span class="badge badge-yellow">Резерв до ${expDate} (~${hoursLeft} ч.)</span>`;
+            const statusHtml = `<span class="badge badge-yellow">Резерв до ${escapeHtml(expDate)} (~${hoursLeft} ч.)</span>`;
             const extendBtnHtml = o.extended
                 ? `<button type="button" class="btn btn-outline" style="padding: 5px 10px; font-size: 12px; opacity: 0.6;" disabled>✓ Продлено</button>`
                 : `<button type="button" class="btn" style="padding: 5px 10px; font-size: 12px;" onclick="extendBuyerReserve(${o.id})">↻ Продлить (+1 дн.)</button>`;
 
             return `<tr>
-                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${o.invoiceNum}</a></td>
-                <td style="font-size: 13px;">${o.date}</td>
+                <td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав заказа">№ ${escapeHtml(o.invoiceNum)}</a></td>
+                <td style="font-size: 13px;">${escapeHtml(o.date)}</td>
                 <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
                 <td>${statusHtml}</td>
@@ -2142,26 +2205,26 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 let noteBadge = '';
                 if (i.preorderQty > 0) {
                     noteBadge = i.stockQty > 0
-                        ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${i.stockQty} склад + ⏳ ${i.preorderQty} под заказ (${term})</span></div>`
-                        : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">⏳ Под заказ (${term})</span></div>`;
+                        ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${i.stockQty} склад + ⏳ ${i.preorderQty} под заказ (${escapeHtml(term)})</span></div>`
+                        : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">⏳ Под заказ (${escapeHtml(term)})</span></div>`;
                 }
                 const rowSum = +(i.price * i.qty).toFixed(2);
                 return `<tr>
                     <td style="text-align:center;">${idx + 1}</td>
-                    <td><strong>${i.sku}</strong></td>
-                    <td>${i.name}${noteBadge}</td>
-                    <td style="white-space:nowrap;">${i.qty} ${i.unit}</td>
+                    <td><strong>${escapeHtml(i.sku)}</strong></td>
+                    <td>${escapeHtml(i.name)}${noteBadge}</td>
+                    <td style="white-space:nowrap;">${i.qty} ${escapeHtml(i.unit || 'шт.')}</td>
                     <td style="white-space:nowrap;">${i.price.toFixed(2)}${BYN_ICON}</td>
                     <td style="white-space:nowrap;"><strong>${rowSum.toFixed(2)}${BYN_ICON}</strong></td>
                 </tr>`;
             }).join('');
 
             const { paid, left } = getOrderPaidInfo(order);
-            const shipBlock = order.isShipped ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">🚚 <strong>Отгружен:</strong> ${order.shippedAt || ''}${order.ttnNumber ? ` • <strong>ТТН:</strong> ${order.ttnNumber}` : ''}</div>` : '';
+            const shipBlock = order.isShipped ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;">🚚 <strong>Отгружен:</strong> ${escapeHtml(order.shippedAt || '')}${order.ttnNumber ? ` • <strong>ТТН:</strong> ${escapeHtml(order.ttnNumber)}` : ''}</div>` : '';
             const paymentsBlock = paid > 0 ? `<div style="background:#f8fafc; border:1px solid var(--border); padding:8px 12px; border-radius:6px; font-size:13px; margin-bottom:10px;"><strong>Оплачено:</strong> <span style="color:var(--success); font-weight:700;">${paid.toFixed(2)}${BYN_ICON}</span> | <strong>Остаток:</strong> <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>` : '';
 
             document.getElementById('orderSummaryText').innerHTML =
-                `<div style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:13px; color:var(--text-muted);"><span><strong>Дата:</strong> ${order.date}</span><span><strong>Покупатель:</strong> ${order.clientName}</span></div>` +
+                `<div style="display:flex; justify-content:space-between; margin-bottom:12px; font-size:13px; color:var(--text-muted);"><span><strong>Дата:</strong> ${escapeHtml(order.date)}</span><span><strong>Покупатель:</strong> ${escapeHtml(order.clientName)}</span></div>` +
                 shipBlock + paymentsBlock +
                 `<div style="max-height:55vh; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;"><table style="font-size:13px;"><thead><tr><th>№</th><th>Артикул</th><th>Наименование</th><th>Кол-во</th><th>Цена</th><th>Сумма</th></tr></thead><tbody>${itemsHtml}</tbody></table></div>` +
                 `<div style="text-align:right; font-size:16px;"><strong>Итого с НДС: <span style="color:var(--primary);">${order.totalWithVat.toFixed(2)}${BYN_ICON}</span></strong></div>`;
@@ -3982,11 +4045,11 @@ async function restoreSupplyToTransit(supplyId) {
 
             return `<tr style="${rowBg}">` +
                 `<td>${stateBadge}</td>` +
-                `<td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ${o.invoiceNum}</a></td>` +
-                `<td style="font-size:12px; white-space:nowrap;">${o.date}</td>` +
+                `<td><a href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" style="color:var(--primary); font-weight:700; text-decoration:none;">№ ${escapeHtml(o.invoiceNum)}</a></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(o.date)}</td>` +
                 `<td class="price-cell" style="text-align:right;"><strong>${Number(o.totalWithVat).toFixed(2)}${BYN_ICON}</strong></td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success);">${paid > 0 ? paid.toFixed(2) + BYN_ICON : '—'}</td>` +
-                `<td style="font-size:12px; color:var(--text-muted);">${noteText}</td>` +
+                `<td style="font-size:12px; color:var(--text-muted);">${escapeHtml(noteText)}</td>` +
                 `<td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>` +
             `</tr>`;
         }).join('');
@@ -4273,30 +4336,34 @@ async function restoreSupplyToTransit(supplyId) {
         const c = getAdminOrderSelectedClient();
         if (!tbody || !c) return;
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
-        const filtered = (products || []).filter(p =>
+        const allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
-        ).slice(0, 60);
+        );
+        const filtered = allMatches.slice(0, 60);
+        const moreRow = allMatches.length > 60
+            ? `<tr><td colspan="6" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="6" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         const disc = Number(c.discount) || 0;
         tbody.innerHTML = filtered.map(p => {
             const avail = Number(getAvailableStock(p.sku)) || 0;
-            const u = p.unit || 'шт.';
+            const u = escapeHtml(p.unit || 'шт.');
             const discEur = +((Number(p.price) || 0) * (1 - disc / 100)).toFixed(2);
             const priceByn = getAdminClientPrice(p.price, c);
             const qty = adminOrderCart[p.sku] || '';
-            const safeSku = String(p.sku).replace(/'/g, "\\'");
+            const safeSku = escapeJsStr(p.sku);
             const badge = avail > 0
                 ? `<span class="badge badge-green">${avail} ${u}</span>`
                 : '<span class="badge" style="background:#e0e7ff; color:#1e40af;">Под заказ</span>';
             return '<tr>' +
-                `<td><strong>${p.sku}</strong></td>` +
-                `<td>${p.name}</td>` +
+                `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
+                `<td>${escapeHtml(p.name)}</td>` +
                 `<td style="text-align:center;">${badge}</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><strong>${priceByn.toFixed(2)}${BYN_ICON}</strong></td>` +
                 `<td style="text-align:center;"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)"></td>` +
             '</tr>';
-        }).join('');
+        }).join('') + moreRow;
     }
 
     function setAdminOrderQty(sku, val, inputEl) {
@@ -5235,25 +5302,51 @@ async function restoreSupplyToTransit(supplyId) {
         return { total, paid, left, isFull, isPartial };
     }
 
-    function getSupplierRealSaldo(s) {
-        if (!s) return 0;
+    function buildSupplierLedger(s) {
+        if (!s) return { ops: [], paidTotal: 0, receivedTotal: 0, saldo: 0 };
         const supList = supplies.filter(x => isSupplyForSupplier(x, s) && x.status !== 'deleted');
+        const ops = [];
         let paidTotal = 0, receivedTotal = 0;
         supList.forEach(x => {
-            if (x.status === 'received') receivedTotal += Number(x.totalAmount) || 0;
-            if (Array.isArray(x.payments)) {
-                x.payments.forEach(p => { paidTotal += Number(p.amount) || 0; });
+            if (x.status === 'received') {
+                const v = +(Number(x.totalAmount) || 0).toFixed(2);
+                receivedTotal = +(receivedTotal + v).toFixed(2);
+                ops.push({ sortId: parseRuDateToTs(x.receivedAt || x.date, x.id + 0.5), kind: 'receipt', supply: x, amount: v });
+            }
+            if (Array.isArray(x.payments) && x.payments.length > 0) {
+                x.payments.forEach((p, pIdx) => {
+                    const pv = +(Number(p.amount) || 0).toFixed(2);
+                    if (pv <= 0) return;
+                    paidTotal = +(paidTotal + pv).toFixed(2);
+                    ops.push({ sortId: parseRuDateToTs(p.date, x.id + 0.1 + pIdx * 0.01), kind: 'sup_pay', supply: x, payment: p, paymentIdx: pIdx, amount: pv });
+                });
             } else if (x.paidAmount > 0) {
-                paidTotal += Number(x.paidAmount) || 0;
+                const pv = +(Number(x.paidAmount) || 0).toFixed(2);
+                paidTotal = +(paidTotal + pv).toFixed(2);
+                ops.push({ sortId: parseRuDateToTs(x.date, x.id + 0.1), kind: 'sup_pay_legacy', supply: x, amount: pv });
             }
         });
         if (Array.isArray(s.directPayments)) {
-            s.directPayments.forEach(dp => { paidTotal += Number(dp.amount) || 0; });
+            s.directPayments.forEach((dp, dpIdx) => {
+                const dv = +(Number(dp.amount) || 0).toFixed(2);
+                if (dv <= 0) return;
+                paidTotal = +(paidTotal + dv).toFixed(2);
+                ops.push({ sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx), kind: 'sup_direct_pay', payment: dp, directIdx: dpIdx, amount: dv });
+            });
         }
         if (Array.isArray(s.refundHistory)) {
-            s.refundHistory.forEach(r => { receivedTotal += Number(r.amount) || 0; });
+            s.refundHistory.forEach((r, rIdx) => {
+                const rv = +(Number(r.amount) || 0).toFixed(2);
+                if (rv <= 0) return;
+                receivedTotal = +(receivedTotal + rv).toFixed(2);
+                ops.push({ sortId: r.createdAt || parseRuDateToTs(r.date, rIdx), kind: 'sup_refund', refund: r, refundIdx: rIdx, amount: rv });
+            });
         }
-        return +(paidTotal - receivedTotal).toFixed(2);
+        return { ops, paidTotal, receivedTotal, saldo: +(paidTotal - receivedTotal).toFixed(2) };
+    }
+
+    function getSupplierRealSaldo(s) {
+        return buildSupplierLedger(s).saldo;
     }
 
     function renderSupplierCard() {
@@ -5306,12 +5399,12 @@ async function restoreSupplyToTransit(supplyId) {
 
                         return `<tr style="${rowBg}">` +
                 `<td>${stateBadge}</td>` +
-                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать поставку">№ ${x.docNum || x.id}</a></td>` +
-                `<td style="font-size:12px; white-space:nowrap;">${x.date}</td>` +
+                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать поставку">№ ${escapeHtml(x.docNum || x.id)}</a></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(x.date)}</td>` +
 
                 `<td class="price-cell" style="text-align:right;"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${curr}</strong></td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success);">${paid > 0 ? paid.toFixed(2) + ' ' + curr : '—'}</td>` +
-                `<td style="font-size:12px; color:var(--text-muted);">${noteText}</td>` +
+                `<td style="font-size:12px; color:var(--text-muted);">${escapeHtml(noteText)}</td>` +
                 `<td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>` +
             `</tr>`;
         }).join('');
@@ -5771,21 +5864,25 @@ async function restoreSupplyToTransit(supplyId) {
         const tbody = document.getElementById('supplyProductsBody');
         if (!tbody) return;
         const search = (document.getElementById('supplyProdSearch')?.value || '').trim().toLowerCase();
-        const filtered = (products || []).filter(p =>
+        const allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
-        ).slice(0, 60);
+        );
+        const filtered = allMatches.slice(0, 60);
+        const moreRow = allMatches.length > 60
+            ? `<tr><td colspan="5" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="5" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         tbody.innerHTML = filtered.map(p => {
-            const safeSku = String(p.sku).replace(/'/g, "\\'");
+            const safeSku = escapeJsStr(p.sku);
             const entry = adminSupplyCart[p.sku] || { qty: '', cost: Number(p.lastCostPrice ?? p.price ?? 0).toFixed(2) };
             return '<tr>' +
-                `<td><strong>${p.sku}</strong></td>` +
-                `<td>${p.name}</td>` +
-                `<td style="text-align:center;"><span class="badge badge-green">${p.stock || 0} ${p.unit || 'шт.'}</span></td>` +
+                `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
+                `<td>${escapeHtml(p.name)}</td>` +
+                `<td style="text-align:center;"><span class="badge badge-green">${p.stock || 0} ${escapeHtml(p.unit || 'шт.')}</span></td>` +
                 `<td style="text-align:right;"><input type="number" step="0.01" min="0" value="${entry.cost}" onchange="setSupplyItemCost('${safeSku}', this.value)" style="width:96px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
                 `<td style="text-align:center;"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" onchange="setSupplyItemQty('${safeSku}', this.value, this)"></td>` +
             '</tr>';
-        }).join('');
+        }).join('') + moreRow;
     }
 
     function setSupplyItemCost(sku, val) {
@@ -5965,9 +6062,9 @@ let editingSupplyDraft = null;
 
             return `<tr>` +
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
-                `<td><strong>${it.sku}</strong></td>` +
-                `<td style="max-width:260px;">${it.name}</td>` +
-                `<td style="text-align:center;">${it.unit}</td>` +
+                `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
+                `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
+                `<td style="text-align:center;">${escapeHtml(it.unit)}</td>` +
                 `<td style="text-align:center;"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" style="${reqStyle}"></td>` +
                 `<td style="text-align:center;"><input type="number" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" style="${recStyle}"></td>` +
                 `<td style="text-align:center;"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
@@ -6253,7 +6350,7 @@ let editingSupplyDraft = null;
         if (supSel) {
             const prevVal = supSel.value;
             const names = [...new Set([...(suppliers || []).map(s => String(s.name || '').trim()), ...(supplies || []).map(x => String(x.supplierName || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
-            supSel.innerHTML = '<option value="">Все поставщики</option>' + names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+            supSel.innerHTML = '<option value="">Все поставщики</option>' + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
             if (names.includes(prevVal)) supSel.value = prevVal;
         }
 
@@ -6319,7 +6416,7 @@ let editingSupplyDraft = null;
 
             if (x.status === 'deleted') {
     kindBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
-    statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${x.deleteReason || ''}</div>`;
+    statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${escapeHtml(x.deleteReason || '')}</div>`;
     actionsHtml = `<span style="color:var(--text-muted); font-size:11px;">Удалён</span>` +
         `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть в заказ в пути">♻️ Восстановить</button>`;
 
@@ -6358,8 +6455,8 @@ let editingSupplyDraft = null;
             const rowStyle = x.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>` +
                 `<td>${kindBadge}</td>` +
-                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть поставку">№ ${x.docNum || x.id}</a></td>` +
-                `<td style="font-size:12px; white-space:nowrap;">${x.date}</td>` +
+                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть поставку">№ ${escapeHtml(x.docNum || x.id)}</a></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(x.date)}</td>` +
                 `<td>${supCell}</td>` +
                 `<td style="font-size:12px; max-width:260px;">${itemsSummary}${noteHint}</td>` +
                 `<td class="price-cell"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${curr}</strong></td>` +
