@@ -8623,3 +8623,16 @@ let editingSupplyDraft = null;
     } else {
         initCrmOutlineIcons();
     }
+
+    /* === Отслеживание курсора для градиентной обводки кликабельных карточек === */
+    if (!window._crmSpotHoverInit) {
+        window._crmSpotHoverInit = true;
+        const SPOT_CARD_SELECTOR = '.crm-stat-clickable, .crm-admin-stats-grid .crm-stat, .crm-home-stats-2x2 .crm-stat, .crm-report-tile, .crm-reserve-box.crm-stat-clickable, .crm-mini-metric.crm-stat-clickable';
+        document.addEventListener('pointermove', function(e) {
+            const card = e.target && e.target.closest ? e.target.closest(SPOT_CARD_SELECTOR) : null;
+            if (!card) return;
+            const rect = card.getBoundingClientRect();
+            card.style.setProperty('--mx', (e.clientX - rect.left).toFixed(1) + 'px');
+            card.style.setProperty('--my', (e.clientY - rect.top).toFixed(1) + 'px');
+        }, { passive: true });
+    }
