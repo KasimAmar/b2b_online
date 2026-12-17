@@ -2679,16 +2679,22 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const addSelectOpts = '<option value="">+ Добавить товар в документ...</option>' +
             (products || []).slice(0, 300).map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.sku)} — ${escapeHtml(p.name)} (ост: ${getAvailableStock(p.sku)})</option>`).join('');
 
+        const _draftBuyerObj = (clients || []).find(cl => (d.clientId !== undefined && d.clientId !== null && String(cl.id) === String(d.clientId)) || String(cl.name || '').trim() === String(d.clientName || '').trim());
+        const _sellerUnp = settings.unp ? escapeHtml(settings.unp) : '—';
+        const _buyerUnp = (_draftBuyerObj && _draftBuyerObj.unp) ? escapeHtml(_draftBuyerObj.unp) : '—';
+
         document.getElementById('orderSummaryText').innerHTML =
             `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
-                `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:start;">` +
-                    `<div>` +
-                        `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Списание склада: <strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong></span></div>` +
-                        `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; font-size:12px; margin-bottom:10px;">` +
-                            `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
-                            `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(d.clientName)}</strong></div>` +
-                            `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(d.date)}</strong></div>` +
-                            `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
+                `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:stretch;">` +
+                    `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
+                        `<div>` +
+                            `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Списание склада: <strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong></span></div>` +
+                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:12px;">` +
+                                `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_sellerUnp}</strong></div></div>` +
+                                `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(d.clientName)}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_buyerUnp}</strong></div></div>` +
+                                `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(d.date)}</strong></div>` +
+                                `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
+                            `</div>` +
                         `</div>` +
                         `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
                             `<span style="font-size:12px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
