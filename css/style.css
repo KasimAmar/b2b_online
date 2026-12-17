@@ -353,3 +353,232 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
 .crm-danger { color: var(--danger); }
 .crm-success { color: var(--success); }
 .crm-primary { color: var(--primary); }
+
+/* === Р”РµР»РѕРІРѕР№ B2B-СЂРµРґРёР·Р°Р№РЅ (Stripe / Linear СЃС‚РёР»СЊ) === */
+:root {
+    --b2b-border: #e2e8f0;
+    --b2b-border-strong: #cbd5e1;
+    --b2b-surface: #ffffff;
+    --b2b-bg: #f4f6fa;
+    --b2b-ink: #0f172a;
+    --b2b-muted: #64748b;
+    --b2b-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.03);
+    --b2b-shadow-hover: 0 2px 6px rgba(15, 23, 42, 0.05), 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+body.crm-redesigned {
+    background: var(--b2b-bg);
+    color: var(--b2b-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* РљР°СЂС‚РѕС‡РєРё Рё Р°РЅР°Р»РёС‚РёС‡РµСЃРєР°СЏ РїРѕР»РѕСЃР° */
+.card,
+.crm-mini-metric {
+    background: var(--b2b-surface);
+    border: 1px solid var(--b2b-border);
+    border-radius: 12px;
+    box-shadow: var(--b2b-shadow);
+}
+
+.crm-mini-metric {
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.crm-mini-metric small {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--b2b-muted);
+}
+
+.crm-mini-metric strong {
+    color: var(--b2b-ink);
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Р¤РёРєСЃ РІС‹СЃРѕС‚С‹ РїСЂР°РІРѕР№ РєРѕР»РѕРЅРєРё РіР»Р°РІРЅРѕР№: РїРѕСЃР»РµРґРЅРёРµ Р·Р°РєР°Р·С‹ РїРѕ СЃРѕРґРµСЂР¶РёРјРѕРјСѓ, РѕС‚С‡С‘С‚С‹ СЃРЅРёР·Сѓ */
+.crm-home-col:last-child > .card:first-child {
+    flex: 0 0 auto;
+}
+.crm-home-col:last-child > #crmAdminReportsCard {
+    flex: 1 1 auto;
+}
+
+/* РЎС‚СЂРѕРіРёРµ Р±РµР»С‹Рµ KPI-РїР»РёС‚РєРё СЃ С‚РѕРЅРєРѕР№ Р»РµРІРѕР№ Р°РєС†РµРЅС‚РЅРѕР№ РїРѕР»РѕСЃРєРѕР№ РІРјРµСЃС‚Рѕ РїР°СЃС‚РµР»СЊРЅС‹С… С„РѕРЅРѕРІ */
+.crm-admin-stats-grid .crm-stat {
+    background: #ffffff !important;
+    border: 1px solid var(--b2b-border) !important;
+    border-left-width: 3px !important;
+    border-radius: 12px !important;
+    box-shadow: var(--b2b-shadow);
+    padding: 18px 20px;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+}
+
+.crm-admin-stats-grid .crm-stat strong {
+    color: var(--b2b-ink) !important;
+    font-size: 30px;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+    font-variant-numeric: tabular-nums;
+}
+
+.crm-admin-stats-grid .crm-stat span {
+    color: var(--b2b-muted) !important;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 1;
+}
+
+.crm-admin-stats-grid .crm-stat:nth-child(1) { border-left-color: #1769e8 !important; }
+.crm-admin-stats-grid .crm-stat:nth-child(2) { border-left-color: #0b9863 !important; }
+.crm-admin-stats-grid .crm-stat:nth-child(3) { border-left-color: #7c3aed !important; }
+.crm-admin-stats-grid .crm-stat:nth-child(4) { border-left-color: #d97706 !important; }
+.crm-admin-stats-grid .crm-stat:nth-child(5) { border-left-color: #0284c7 !important; }
+.crm-admin-stats-grid .crm-stat:nth-child(6) { border-left-color: #e11d48 !important; }
+
+.crm-stat-clickable:hover {
+    border-color: var(--b2b-border-strong) !important;
+    box-shadow: var(--b2b-shadow-hover);
+    transform: translateY(-1px);
+}
+
+/* РўР°Р±Р»РёС†С‹: СЃРїРѕРєРѕР№РЅР°СЏ С€Р°РїРєР°, РІРѕР·РґСѓС…, С‚Р°Р±Р»РёС‡РЅС‹Рµ С†РёС„СЂС‹ */
+table {
+    font-variant-numeric: tabular-nums;
+}
+
+thead th {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.045em;
+    color: var(--b2b-muted);
+    background: #f8fafc;
+    border-bottom: 1px solid var(--b2b-border);
+    padding: 10px 12px;
+}
+
+tbody td {
+    padding: 11px 12px;
+    border-bottom: 1px solid #f1f5f9;
+    color: var(--b2b-ink);
+}
+
+tbody tr {
+    transition: background-color 0.12s ease;
+}
+
+tbody tr:hover {
+    background: #f8fafc;
+}
+
+tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* РљРЅРѕРїРєРё: Р°РєРєСѓСЂР°С‚РЅРѕРµ СЃРєСЂСѓРіР»РµРЅРёРµ 8px Рё РјСЏРіРєРёР№ РѕС‚РєР»РёРє */
+.btn {
+    border-radius: 8px;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+}
+
+.btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+
+.btn-outline {
+    background: #ffffff;
+    border-color: var(--b2b-border-strong);
+    color: #1e293b;
+}
+
+.btn-outline:hover {
+    background: #f8fafc;
+    color: var(--b2b-ink) !important;
+    border-color: #94a3b8;
+}
+
+/* РџРѕР»СЏ РІРІРѕРґР° Рё РІС‹РїР°РґР°СЋС‰РёРµ СЃРїРёСЃРєРё */
+input[type="text"],
+input[type="number"],
+input[type="password"],
+input[type="date"],
+input[type="email"],
+select,
+textarea {
+    border-radius: 8px;
+    border-color: var(--b2b-border-strong);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="password"]:focus,
+input[type="date"]:focus,
+input[type="email"]:focus,
+select:focus,
+textarea:focus {
+    outline: none;
+    border-color: var(--primary, #1769e8);
+    box-shadow: 0 0 0 3px rgba(23, 105, 232, 0.12);
+}
+
+/* РЎРґРµСЂР¶Р°РЅРЅС‹Рµ СЃС‚Р°С‚СѓСЃРЅС‹Рµ Р±РµР№РґР¶Рё СЃ С‚РѕРЅРєРѕР№ РѕР±РІРѕРґРєРѕР№ */
+.badge {
+    border-radius: 6px;
+    padding: 3px 9px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.06);
+}
+
+.badge-green {
+    background: #ecfdf5;
+    color: #047857;
+    box-shadow: inset 0 0 0 1px rgba(4, 120, 87, 0.15);
+}
+
+.badge-yellow {
+    background: #fffbeb;
+    color: #b45309;
+    box-shadow: inset 0 0 0 1px rgba(180, 83, 9, 0.16);
+}
+
+.crm-badge-red {
+    background: #fef2f2;
+    color: #b91c1c;
+    box-shadow: inset 0 0 0 1px rgba(185, 28, 28, 0.15);
+}
+
+.crm-badge-blue {
+    background: #eff6ff;
+    color: #1d4ed8;
+    box-shadow: inset 0 0 0 1px rgba(29, 78, 216, 0.15);
+}
+
+.crm-badge-indigo {
+    background: #eef2ff;
+    color: #4338ca;
+    box-shadow: inset 0 0 0 1px rgba(67, 56, 202, 0.15);
+}
+
+.crm-badge-gray {
+    background: #f8fafc;
+    color: #475569;
+    box-shadow: inset 0 0 0 1px rgba(71, 85, 105, 0.15);
+}
+
+/* РљРѕРЅС‚СѓСЂРЅС‹Рµ SVG-РёРєРѕРЅРєРё РІ РєРЅРѕРїРєР°С… Рё Р·Р°РіРѕР»РѕРІРєР°С… */
+.crm-inline-icon {
+    opacity: 0.88;
+}
