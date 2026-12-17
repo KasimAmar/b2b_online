@@ -593,6 +593,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         document.getElementById('loginBox').classList.remove('hidden');
         document.getElementById('catalogBox').classList.add('hidden');
         document.getElementById('accessCodeInput').value = '';
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showToast('Вы вышли из кабинета покупателя', 'info');
     }
     function downloadClientPriceExcel() {
         if (!currentClient) return;
@@ -1392,7 +1394,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         await deleteClient(idx);
     }
 
-        function addClient() {
+        async function addClient() {
         const editId = document.getElementById('editClientId').value, name = document.getElementById('newClientName').value.trim();
         const unp = document.getElementById('newClientUnp').value.trim(), bankAccount = document.getElementById('newClientBank').value.trim();
         const legalAddress = document.getElementById('newClientLegalAddr').value.trim(), postalAddress = document.getElementById('newClientPostalAddr').value.trim();
@@ -1408,6 +1410,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             if (idx >= 0) {
                 const existing = clients[idx];
                 if (!existing.codeHash && !code) { showNotice('Укажите код доступа для клиента!', 'Заполните поля', '⚠️'); return; }
+                if (!existing.codeHash) {
+                    const codeHash = await hashCode(code);
+                    if (clients.some(cl => String(cl.id) !== String(existing.id) && (cl.codeHash ? cl.codeHash === codeHash : String(cl.code || '').trim() === code))) {
+                        showNotice(`Код доступа «${code}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
+                        return;
+                    }
+                }
                 const oldName = String(existing.name || '').trim();
                 clients[idx] = { ...existing, ...extraFields, code: existing.codeHash ? '' : code, codeHash: existing.codeHash || '' };
                 if (oldName !== name) {
@@ -1427,6 +1436,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             }
         } else {
             if (!code) { showNotice('Укажите код доступа для нового клиента!', 'Заполните поля', '⚠️'); return; }
+            const codeHash = await hashCode(code);
+            if (clients.some(cl => cl.codeHash ? cl.codeHash === codeHash : String(cl.code || '').trim() === code)) {
+                showNotice(`Код доступа «${code}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
+                return;
+            }
             clients.push({ id: Date.now(), ...extraFields, code, codeHash: '' });
         }
         safeStorageSet('b2b_clients', clients);
@@ -1446,7 +1460,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     async function resetClientCode(idx) {
         const c = clients[idx], newCode = await showPrompt(`Введите новый временный код доступа для «${c.name}»:`, 'Сброс кода клиента');
         if (!newCode || !newCode.trim()) return;
-        clients[idx].code = newCode.trim(); clients[idx].codeHash = '';
+        const trimmed = newCode.trim();
+        const newHash = await hashCode(trimmed);
+        if (clients.some((cl, i) => i !== idx && (cl.codeHash ? cl.codeHash === newHash : String(cl.code || '').trim() === trimmed))) {
+            showNotice(`Код доступа «${trimmed}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
+            return;
+        }
+        clients[idx].code = trimmed; clients[idx].codeHash = '';
         safeStorageSet('b2b_clients', clients); renderClientsTable();
         showNotice(`Личный код клиента «${c.name}» сброшен. Новый временный код: ${newCode.trim()}`, 'Код сброшен', '✅');
     }
