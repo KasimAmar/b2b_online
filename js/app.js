@@ -953,17 +953,26 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     function handleQtyKey(e, sku, inputEl) {
         if (e.key === 'Enter') {
             e.preventDefault();
-            setCartQty(sku, inputEl.value, inputEl);
-            const sInp = document.getElementById('searchInput');
-            if (sInp) {
-                sInp.value = '';
-                renderCatalog(true);
-                setTimeout(() => { sInp.focus(); }, 20);
-            } else {
-                inputEl.blur();
+            const val = String(inputEl.value || '');
+            const alreadyConfirmed = window._crmQtyConfirmedBuyer && window._crmQtyConfirmedBuyer.sku === sku && window._crmQtyConfirmedBuyer.val === val;
+            if (alreadyConfirmed) {
+                window._crmQtyConfirmedBuyer = null;
+                const sInp = document.getElementById('searchInput');
+                if (sInp) {
+                    sInp.value = '';
+                    renderCatalog(true);
+                    setTimeout(() => { sInp.focus(); }, 20);
+                } else {
+                    inputEl.blur();
+                }
+                return;
             }
+            setCartQty(sku, inputEl.value, inputEl);
+            window._crmQtyConfirmedBuyer = { sku, val: String(inputEl.value || '') };
+            flashQtyConfirmed(inputEl);
         } else if (e.key === 'Escape') {
             e.preventDefault();
+            window._crmQtyConfirmedBuyer = null;
             const sInp = document.getElementById('searchInput');
             if (sInp) sInp.focus();
         }
@@ -3082,21 +3091,39 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         }
     }
 
+    function flashQtyConfirmed(el) {
+        if (!el) return;
+        el.style.borderColor = '#10b981';
+        el.style.boxShadow = '0 0 0 2px rgba(16, 185, 129, 0.2)';
+        setTimeout(() => {
+            if (el) { el.style.borderColor = ''; el.style.boxShadow = ''; }
+        }, 550);
+    }
+
     function handleDraftQtyEnter(e, forSupply) {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        window._crmRefocusComboAfterQty = forSupply ? 'supplyAddComboInput' : 'orderAddComboInput';
-        if (typeof e.target.onchange === 'function') {
-            e.target.onchange();
+        const el = e.target;
+        const id = el.id || '';
+        const val = String(el.value || '');
+        const alreadyConfirmed = window._crmQtyConfirmedDraft && window._crmQtyConfirmedDraft.id === id && window._crmQtyConfirmedDraft.val === val;
+        if (alreadyConfirmed) {
+            window._crmQtyConfirmedDraft = null;
+            const searchInp = document.getElementById(forSupply ? 'supplyAddComboInput' : 'orderAddComboInput');
+            if (searchInp) searchInp.focus();
+            return;
+        }
+        window._crmQtyConfirmedDraft = { id, val };
+        if (typeof el.onchange === 'function') {
+            el.onchange();
         } else {
-            e.target.dispatchEvent(new Event('change', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
         }
         setTimeout(() => {
-            const targetId = window._crmRefocusComboAfterQty;
-            window._crmRefocusComboAfterQty = null;
-            if (targetId) {
-                const searchInp = document.getElementById(targetId);
-                if (searchInp) { searchInp.focus(); }
+            const sameEl = id ? document.getElementById(id) : null;
+            if (sameEl && !sameEl.disabled) {
+                sameEl.focus();
+                flashQtyConfirmed(sameEl);
             }
         }, 30);
     }
@@ -8954,17 +8981,26 @@ let editingSupplyDraft = null;
     function handleAdminNewOrderQtyKey(e, sku, inputEl) {
         if (e.key === 'Enter') {
             e.preventDefault();
-            setAdminOrderQty(sku, inputEl.value, inputEl);
-            const sInp = document.getElementById('adminOrderProdSearch');
-            if (sInp) {
-                sInp.value = '';
-                renderAdminNewOrderProducts();
-                setTimeout(() => { sInp.focus(); }, 20);
-            } else {
-                inputEl.blur();
+            const val = String(inputEl.value || '');
+            const alreadyConfirmed = window._crmQtyConfirmedNewOrder && window._crmQtyConfirmedNewOrder.sku === sku && window._crmQtyConfirmedNewOrder.val === val;
+            if (alreadyConfirmed) {
+                window._crmQtyConfirmedNewOrder = null;
+                const sInp = document.getElementById('adminOrderProdSearch');
+                if (sInp) {
+                    sInp.value = '';
+                    renderAdminNewOrderProducts();
+                    setTimeout(() => { sInp.focus(); }, 20);
+                } else {
+                    inputEl.blur();
+                }
+                return;
             }
+            setAdminOrderQty(sku, inputEl.value, inputEl);
+            window._crmQtyConfirmedNewOrder = { sku, val: String(inputEl.value || '') };
+            flashQtyConfirmed(inputEl);
         } else if (e.key === 'Escape') {
             e.preventDefault();
+            window._crmQtyConfirmedNewOrder = null;
             const sInp = document.getElementById('adminOrderProdSearch');
             if (sInp) sInp.focus();
         }
