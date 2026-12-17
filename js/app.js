@@ -7246,8 +7246,9 @@ let editingSupplyDraft = null;
                 '<div id="skuMoveFilters" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">' +
                     '<button type="button" class="btn btn-outline" data-skuf="all" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27all\x27)">Все</button>' +
                     '<button type="button" class="btn btn-outline" data-skuf="in" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27in\x27)">Приходы</button>' +
-                    '<button type="button" class="btn btn-outline" data-skuf="out" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27out\x27)">Отгрузки / оплаты</button>' +
-                    '<button type="button" class="btn btn-outline" data-skuf="pending" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27pending\x27)">Резерв / в пути</button>' +
+                    '<button type="button" class="btn btn-outline" data-skuf="out" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\x27out\x27)">Отгрузки</button>' +
+                    '<button type="button" class="btn btn-outline" data-skuf="reserve" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\'reserve\')">Резерв</button>' +
+                    '<button type="button" class="btn btn-outline" data-skuf="transit" style="padding:4px 10px; font-size:12px;" onclick="setSkuMovementFilter(\'transit\')">В пути</button>' +
                 '</div>' +
                 '<div style="flex:1; overflow:auto; border:1px solid var(--border); border-radius:8px; max-height:52vh;">' +
                     '<table style="width:100%; border-collapse:collapse;">' +
@@ -7299,7 +7300,7 @@ let editingSupplyDraft = null;
 
                 rows.push({
                     sortTs: parseRuDateToTs(dateStr, s.id || 0),
-                    group: isReceived ? 'in' : 'pending',
+                    group: isReceived ? 'in' : 'transit',
                     badgeText: isReceived ? 'Приход' : 'В пути',
                     badgeStyle: isReceived ? 'background:#d1fae5; color:#065f46;' : 'background:#e0e7ff; color:#1e40af;',
                     date: dateStr,
@@ -7356,7 +7357,7 @@ let editingSupplyDraft = null;
                     note = 'Ожидает отгрузки';
                     totalOut += qty;
                 } else if (!isShipped && isActiveRes) {
-                    group = 'pending';
+                    group = 'reserve';
                     badgeText = isPurePreorderOrder(o) ? 'Под заказ' : 'Резерв';
                     badgeStyle = 'background:#fef3c7; color:#92400e;';
                     dateStr = o.date || '';
