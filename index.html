@@ -1231,11 +1231,11 @@
         return suppliers.findIndex(s => String(s.name || '').trim() === String(x.supplierName || '').trim());
     }
 
-    function syncClientBalance(c) {
+   function syncClientBalance(c) {
         if (!c) return 0;
-        const realSaldo = getClientRealSaldo(c);
+        const realSaldo = +(Number(getClientRealSaldo(c)) || 0).toFixed(2);
         c.balance = Math.max(0, realSaldo);
-        if (currentClient && String(currentClient.id) === String(c.id)) {
+        if (typeof currentClient !== 'undefined' && currentClient && String(currentClient.id) === String(c.id)) {
             currentClient.balance = c.balance;
         }
         return realSaldo;
@@ -2100,13 +2100,124 @@
         }).join('');
     }
 
+    function calcClientLedger(c) {
+        if (!c) {
+            return { totalPaidIn: 0, totalShippedOut: 0, saldo: 0, ops: [] };
+        }
 
-    function getClientRealSaldo(c) {
+        const cName = String(c.name || '').trim();
+        const clientOrders = (orders || []).filter(o => {
+            if (typeof findClientForOrder === 'function') {
+                const found = findClientForOrder(o);
+                if (found) return found === c;
+            }
+            return String(o.clientName || '').trim() === cName;
+        });
+
+        let totalPaidIn = 0;
+        let totalShippedOut = 0;
+        const ops = [];
+
+        clientOrders.forEach(o => {
+            const isDeleted = o.status === 'deleted' || o.status === 'cancelled';
+
+            // 1. Отгрузки (начисление долга клиента) — учитываем только неаннулированные заказы,
+            // которые уже отгружены (или полностью закрыты по вашей логике)
+            if (!isDeleted && o.isShipped) {
+                const sum = +(Number(o.totalWithVat) || 0).toFixed(2);
+                totalShippedOut = +(totalShippedOut + sum).toFixed(2);
+                ops.push({
+                    sortId: (o.shippedAtTs || o.id || 0) + 0.5,
+                    type: 'Отгрузка',
+                    docNum: String(o.docNum || o.id),
+                    date: o.shippedAt || o.date || '',
+                    paidSum: 0,
+                    shippedSum: sum,
+                    isRefund: false,
+                    note: o.note || 'Отгрузка по счёту',
+                    orderId: o.id
+                });
+            }
+
+            // 2. Оплаты по счёту
+            if (Array.isArray(o.payments) && o.payments.length > 0) {
+                o.payments.forEach((p, pIdx) => {
+                    const pSum = +(Number(p.amount) || 0).toFixed(2);
+                    if (pSum <= 0) return;
+                    // Если заказ аннулирован и сумма уже возвращена на баланс,
+                    // избегаем двойного учёта, если возврат фиксируется отдельно
+                    totalPaidIn = +(totalPaidIn + pSum).toFixed(2);
+                    ops.push({
+                        sortId: (o.id || 0) + 0.1 + pIdx * 0.01,
+                        type: 'Оплата',
+                        docNum: p.docNum || 'п/п',
+                        date: p.date || o.date || '',
+                        paidSum: pSum,
+                        shippedSum: 0,
+                        isRefund: false,
+                        note: p.note || `Оплата по счёту № ${o.docNum || o.id}`,
+                        orderId: o.id,
+                        paymentIdx: pIdx
+                    });
+                });
+            }
+        });
+
+        // 3. Прямые предоплаты по договору
+        if (Array.isArray(c.directPayments)) {
+            c.directPayments.forEach((dp, dpIdx) => {
+                const dpSum = +(Number(dp.amount) || 0).toFixed(2);
+                if (dpSum <= 0) return;
+                totalPaidIn = +(totalPaidIn + dpSum).toFixed(2);
+                ops.push({
+                    sortId: dp.createdAt || (typeof parseRuDateToTs === 'function' ? parseRuDateToTs(dp.date, dpIdx) : dpIdx),
+                    type: 'Предопл.',
+                    docNum: dp.docNum || 'п/п',
+                    date: dp.date || '',
+                    paidSum: dpSum,
+                    shippedSum: 0,
+                    isRefund: false,
+                    note: dp.note || 'Предоплата по договору',
+                    directIdx: dpIdx
+                });
+            });
+        }
+
+        // 4. Возвраты клиенту (уменьшают его предоплату / увеличивают его задолженность)
+        if (Array.isArray(c.refundHistory)) {
+            c.refundHistory.forEach((r, rIdx) => {
+                const rSum = +(Number(r.amount) || 0).toFixed(2);
+                if (rSum <= 0) return;
+                totalShippedOut = +(totalShippedOut + rSum).toFixed(2);
+                ops.push({
+                    sortId: r.createdAt || (typeof parseRuDateToTs === 'function' ? parseRuDateToTs(r.date, rIdx) : rIdx),
+                    type: 'Возвр.',
+                    docNum: 'Возвр.',
+                    date: r.date || '',
+                    paidSum: 0,
+                    shippedSum: rSum,
+                    isRefund: true,
+                    note: r.note || 'Возврат денежных средств клиенту',
+                    refundIdx: rIdx
+                });
+            });
+        }
+
+        const saldo = +(totalPaidIn - totalShippedOut).toFixed(2);
+        return { totalPaidIn, totalShippedOut, saldo, ops };
+    }
+
+   function getClientRealSaldo(c) {
         if (!c) return 0;
-        const clientOrders = orders.filter(o => isOrderForClient(o, c));
+        if (typeof calcClientLedger === 'function') {
+            return calcClientLedger(c).saldo;
+        }
+        const clientOrders = (orders || []).filter(o => isOrderForClient(o, c));
         let prihod = 0, rashod = 0;
         clientOrders.forEach(o => {
-            if (o.isShipped && o.status !== 'deleted') rashod += Number(o.totalWithVat) || 0;
+            if (o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled') {
+                rashod += Number(o.totalWithVat) || 0;
+            }
             if (Array.isArray(o.payments)) {
                 o.payments.forEach(p => {
                     if (!String(p.date || '').includes('зачёт')) prihod += Number(p.amount) || 0;
@@ -2124,13 +2235,14 @@
         return +(prihod - rashod).toFixed(2);
     }
 
-        async function refundClientBalance(idx, maxOverride = null) {
+    async function refundClientBalance(idx, maxOverride = null) {
         const c = clients[idx];
         if (!c) return;
 
-        const realSaldo = Math.max(0, getClientRealSaldo(c));
+        const rawSaldo = getClientRealSaldo(c);
+        const realSaldo = Math.max(0, maxOverride !== null ? Math.min(rawSaldo, Number(maxOverride) || 0) : rawSaldo);
         c.balance = realSaldo;
-        localStorage.setItem('b2b_clients', JSON.stringify(clients));
+        safeStorageSet('b2b_clients', clients);
 
         const bal = realSaldo;
         if (bal <= 0.009) {
@@ -2139,7 +2251,7 @@
         }
 
         const rawVal = await showPrompt(
-            `У клиента «${c.name}» числится переплата ${bal.toFixed(2)} BYN. Укажите сумму возврата на расчётный счёт (или оставьте ${bal.toFixed(2)} для полного возврата):`,
+            `У клиента «${escapeHtml(String(c.name || ''))}» числится переплата ${bal.toFixed(2)} BYN. Укажите сумму возврата на расчётный счёт (или оставьте ${bal.toFixed(2)} для полного возврата):`,
             'Возврат переплаты клиенту',
             'number',
             'Сумма возврата в BYN',
@@ -2184,7 +2296,7 @@
                             date: p.date,
                             amount: detachAmt,
                             docNum: p.docNum || 'п/п',
-                            note: `${p.note || 'Оплата'} (по сч. № ${o.invoiceNum})`
+                            note: `${p.note || 'Оплата'} (по сч. № ${o.invoiceNum || o.docNum || o.id})`
                         });
                         const leftOnOrder = +(pAmt - detachAmt).toFixed(2);
                         if (leftOnOrder > 0.009) {
@@ -2197,9 +2309,13 @@
                 });
 
                 o.payments = keptPayments;
-                o.paidAmount = +(keptPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0)).toFixed(2);
-                if (o.status === 'paid' && o.paidAmount < (Number(o.totalWithVat) || 0) - 0.009) {
-                    o.status = 'reserved';
+                if (typeof recalcOrderAfterPaymentEdit === 'function') {
+                    recalcOrderAfterPaymentEdit(o);
+                } else {
+                    o.paidAmount = +(keptPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0)).toFixed(2);
+                    if (o.status === 'paid' && o.paidAmount < (Number(o.totalWithVat) || 0) - 0.009) {
+                        o.status = o.isShipped ? 'shipped' : 'reserved';
+                    }
                 }
             });
             safeStorageSet('b2b_orders', orders);
@@ -2212,7 +2328,11 @@
             amount: +refSum.toFixed(2),
             note: 'возврат на счет'
         });
-        syncClientBalance(c);
+        if (typeof syncClientBalance === 'function') {
+            syncClientBalance(c);
+        } else {
+            c.balance = Math.max(0, getClientRealSaldo(c));
+        }
         safeStorageSet('b2b_clients', clients);
         if (typeof renderClientCard === 'function' && window.activeClientCardIdx === idx) renderClientCard();
 
@@ -2223,9 +2343,8 @@
         renderOrdersTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (window.crmUpdateStats) window.crmUpdateStats();
-        showNotice(`Возврат ${refSum.toFixed(2)} BYN зафиксирован. Остаток аванса клиента «${c.name}»: ${c.balance.toFixed(2)} BYN.`, 'Возврат выполнен', '✅');
+        showNotice(`Возврат ${refSum.toFixed(2)} BYN зафиксирован. Остаток аванса клиента «${escapeHtml(String(c.name || ''))}»: ${Number(c.balance || 0).toFixed(2)} BYN.`, 'Возврат выполнен', '✅');
     }
-
        function editClient(idx) {
         const c = clients[idx];
         document.getElementById('editClientId').value = c.id;
