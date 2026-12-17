@@ -3554,7 +3554,7 @@ async function restoreSupplyToTransit(supplyId) {
             '<div class="crm-analytics-strip">' +
                 '<div class="crm-mini-metric"><small>Отгрузки (выручка с НДС)</small><strong id="crmAdminRevenueSum">0.00</strong><div class="sub" id="crmAdminRevenueSub">За текущий месяц: 0.00</div></div>' +
                 '<div class="crm-mini-metric"><small>Оценка склада (в базовых ценах)</small><strong id="crmAdminStockValByn">0.00</strong><div class="sub" id="crmAdminStockValSub">0.00 € • 0 ед. на складе</div></div>' +
-                '<div class="crm-mini-metric crm-stat-clickable" data-page="admin-journal"><small>Контроль резервов и остатков</small><strong id="crmAdminAlertsVal">Всё в норме</strong><div class="sub" id="crmAdminAlertsSub">Просроченных резервов нет</div></div>' +
+                '<div class="crm-mini-metric crm-stat-clickable" id="crmAdminAlertsCard" data-page="admin-journal"><small>Контроль резервов и остатков</small><strong id="crmAdminAlertsVal">Всё в норме</strong><div class="sub" id="crmAdminAlertsSub">Просроченных резервов нет</div></div>' +
             '</div>' +
             '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
@@ -3790,16 +3790,24 @@ async function restoreSupplyToTransit(supplyId) {
             }).length;
             const alVal = document.getElementById('crmAdminAlertsVal');
             const alSub = document.getElementById('crmAdminAlertsSub');
+            const alCard = document.getElementById('crmAdminAlertsCard');
             if (alVal && alSub) {
+                if (alCard) {
+                    alCard.removeAttribute('data-filter-expired');
+                    alCard.removeAttribute('data-filter-low-stock');
+                }
                 if (expiredResCount > 0) {
                     alVal.innerHTML = `<span style="color:var(--danger);">Истекло резервов: ${expiredResCount}</span>`;
                     alSub.textContent = `Нажмите, чтобы освободить • Мало остатка: ${lowStockCount} поз.`;
+                    if (alCard) { alCard.dataset.page = 'admin-journal'; alCard.setAttribute('data-filter-expired', '1'); }
                 } else if (lowStockCount > 0) {
                     alVal.innerHTML = `<span style="color:#d58b09;">Малый остаток: ${lowStockCount} поз.</span>`;
-                    alSub.textContent = 'Просроченных резервов нет';
+                    alSub.textContent = 'Просроченных резервов нет • Нажмите, чтобы открыть позиции';
+                    if (alCard) { alCard.dataset.page = 'admin-catalog'; alCard.setAttribute('data-filter-low-stock', '1'); }
                 } else {
                     alVal.innerHTML = `<span style="color:var(--success);">Всё в норме</span>`;
                     alSub.textContent = 'Просроченных резервов нет';
+                    if (alCard) { alCard.dataset.page = 'admin-catalog'; }
                 }
             }
 
@@ -3954,6 +3962,11 @@ async function restoreSupplyToTransit(supplyId) {
                 await window.switchMode('admin', page);
                 if (b.hasAttribute('data-filter-reserves')) {
                     setJournalStatusFilter('reserved');
+                } else if (b.hasAttribute('data-filter-expired')) {
+                    setJournalStatusFilter('expired');
+                } else if (b.hasAttribute('data-filter-low-stock')) {
+                    const stSel = document.getElementById('adminCatStock');
+                    if (stSel) { stSel.value = 'low'; renderAdminCatalogView(); }
                 }
             } else {
 
