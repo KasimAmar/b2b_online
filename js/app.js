@@ -6716,6 +6716,16 @@ let editingSupplyDraft = null;
             currency: sup.currency || 'EUR',
             status: sup.status || 'received',
             note: sup.note || '',
+            gtdNum: sup.gtdNum || '',
+            costs: {
+                allocMode: (sup.costs && sup.costs.allocMode) || 'sum',
+                freight: Number(sup.costs && sup.costs.freight) || 0,
+                customs: Number(sup.costs && sup.costs.customs) || 0,
+                insurance: Number(sup.costs && sup.costs.insurance) || 0,
+                certification: Number(sup.costs && sup.costs.certification) || 0,
+                other: Number(sup.costs && sup.costs.other) || 0,
+                note: (sup.costs && sup.costs.note) || ''
+            },
             items: (sup.items || []).map(it => {
                 const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
                 return {
@@ -6724,7 +6734,8 @@ let editingSupplyDraft = null;
                     unit: it.unit || (prod ? prod.unit : 'шт.') || 'шт.',
                     reqQty: it.reqQty !== undefined ? Number(it.reqQty) : Number(it.qty),
                     qty: Number(it.qty),
-                    cost: Number(it.cost) || 0
+                    cost: Number(it.cost) || 0,
+                    dutyPct: Number(it.dutyPct) || 0
                 };
             })
         };
@@ -6799,22 +6810,29 @@ let editingSupplyDraft = null;
         const addOpts = '<option value="">+ Добавить товар в поставку...</option>' +
             (products || []).slice(0, 300).map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.sku)} — ${escapeHtml(p.name)} (ост: ${p.stock || 0})</option>`).join('');
 
+        const supCostsCalc = calcSupplyLandedCosts(d);
         document.getElementById('supplyDetailBody').innerHTML =
             `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
                 `<div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:16px; align-items:start;">` +
                     `<div>` +
                         `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Склад: <strong>${isReceived ? 'Оприходован' : 'Не оприходован'}</strong></span></div>` +
-                        `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; font-size:12px;">` +
+                        `<div style="display:grid; grid-template-columns: 1fr 1fr 1.25fr; gap:8px 12px; font-size:12px;">` +
                             `<div><span style="color:var(--text-muted);">Поставщик:</span> <strong>${escapeHtml(d.supplierName)}</strong></div>` +
-                            `<div><span style="color:var(--text-muted);">Получатель:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
+                            `<div style="grid-column: 2 / 4;"><span style="color:var(--text-muted);">Получатель:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
                             `<div><label style="font-size:11px; margin-bottom:2px;">№ Накладной / инвойса</label><input type="text" id="draftSupDocNum" value="${escapeHtml(d.docNum)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
                             `<div><label style="font-size:11px; margin-bottom:2px;">Дата документа</label><input type="text" id="draftSupDate" value="${escapeHtml(d.date)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
+                            `<div><label style="font-size:11px; margin-bottom:2px;">№ ГТД</label><input type="text" id="draftSupGtdNum" value="${escapeHtml(d.gtdNum || '')}" ${disAttr} placeholder="14325/301126/0011779" style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
                         `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Позиций в накладной:</span><strong>${d.items.length}</strong></div>` +
-                        `<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span style="color:var(--text-muted);">Всего единиц:</span><strong>${totalUnits}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Всего единиц:</span><strong>${totalUnits}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Затраты и пошлины:</span><strong>${supCostsCalc.allCostsTotal > 0 ? '+' + supCostsCalc.allCostsTotal.toFixed(2) + ' ' + curr : '—'}</strong></div>` +
                         `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Итого по поставке:</strong></span><strong style="color:var(--primary);">${totalSum.toFixed(2)} ${curr}</strong></div>` +
+                        (supCostsCalc.allCostsTotal > 0 ? `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:#065f46;"><span>Себестоимость партии (+${supCostsCalc.markupPct.toFixed(1)}%):</span><strong>${supCostsCalc.grandTotal.toFixed(2)} ${curr}</strong></div>` : '') +
+                        `<div style="margin-top:8px; display:flex; justify-content:flex-end;">` +
+                            `<button type="button" class="btn btn-outline" style="padding:4px 12px; font-size:12px; border-color:var(--primary); color:var(--primary);" onclick="openSupplyCostsModal()">💸 Затраты и пошлины</button>` +
+                        `</div>` +
                     `</div>` +
                 `</div>` +
             `</div>` +
@@ -6838,6 +6856,8 @@ let editingSupplyDraft = null;
         if (!editingSupplyDraft) return;
         const docEl = document.getElementById('draftSupDocNum');
         const dateEl = document.getElementById('draftSupDate');
+        const gtdEl = document.getElementById('draftSupGtdNum');
+        if (gtdEl) editingSupplyDraft.gtdNum = gtdEl.value.trim();
         const noteEl = document.getElementById('draftSupNote');
         if (docEl) editingSupplyDraft.docNum = docEl.value.trim();
         if (dateEl) editingSupplyDraft.date = dateEl.value.trim();
@@ -6976,13 +6996,24 @@ let editingSupplyDraft = null;
                 unit: it.unit,
                 reqQty: it.reqQty,
                 qty: finalQty,
-                cost: cost
+                cost: cost,
+                dutyPct: Number(it.dutyPct) || 0
             };
         });
 
         sup.docNum = d.docNum || String(sup.id);
         sup.date = d.date;
+        sup.gtdNum = d.gtdNum || '';
         sup.note = d.note;
+        sup.costs = d.costs ? {
+            allocMode: d.costs.allocMode || 'sum',
+            freight: Number(d.costs.freight) || 0,
+            customs: Number(d.costs.customs) || 0,
+            insurance: Number(d.costs.insurance) || 0,
+            certification: Number(d.costs.certification) || 0,
+            other: Number(d.costs.other) || 0,
+            note: d.costs.note || ''
+        } : null;
         sup.totalAmount = +totalAmount.toFixed(2);
 
         if (sup.status === 'received') {
@@ -7088,7 +7119,7 @@ let editingSupplyDraft = null;
                 String(x.docNum || x.id).toLowerCase().includes(search) ||
                 String(x.supplierName || '').toLowerCase().includes(search) ||
                 itemsText.includes(search) ||
-                String(x.note || '').toLowerCase().includes(search);
+                (String(x.note || '').toLowerCase().includes(search) || String(x.gtdNum || '').toLowerCase().includes(search));
             const matchSup = !supFilter || String(x.supplierName || '').trim() === supFilter;
 
             let matchSt = true;
@@ -7466,4 +7497,285 @@ let editingSupplyDraft = null;
     function closeSkuMovementModal() {
         const modal = document.getElementById('skuMovementModal');
         if (modal) modal.style.display = 'none';
+    }
+
+    // === ЗАТРАТЫ, ПОШЛИНЫ И СЕБЕСТОИМОСТЬ ПОСТАВКИ ===
+    function calcSupplyLandedCosts(draftOrSup) {
+        const items = (draftOrSup && Array.isArray(draftOrSup.items)) ? draftOrSup.items : [];
+        const isRec = draftOrSup && draftOrSup.status === 'received';
+        const c = (draftOrSup && draftOrSup.costs) || {};
+        const allocMode = c.allocMode || 'sum';
+        const freight = Math.max(0, Number(c.freight) || 0);
+        const customs = Math.max(0, Number(c.customs) || 0);
+        const insurance = Math.max(0, Number(c.insurance) || 0);
+        const certification = Math.max(0, Number(c.certification) || 0);
+        const other = Math.max(0, Number(c.other) || 0);
+        const commonCostsTotal = +(freight + customs + insurance + certification + other).toFixed(2);
+
+        let itemsTotal = 0;
+        let totalQty = 0;
+        let totalWeight = 0;
+        const prepared = items.map(it => {
+            const qty = isRec ? (Number(it.qty) || 0) : (Number(it.reqQty) || Number(it.qty) || 0);
+            const cost = Number(it.cost) || 0;
+            const dutyPct = Math.max(0, Number(it.dutyPct) || 0);
+            const baseSum = +(cost * qty).toFixed(2);
+            const dutySum = +(baseSum * dutyPct / 100).toFixed(2);
+            const prod = (products || []).find(p => String(p.sku).trim() === String(it.sku).trim());
+            const unitWeight = prod ? (parseFloat(String(prod.weight || '').replace(',', '.')) || 0) : 0;
+            const weightSum = unitWeight * qty;
+            itemsTotal += baseSum;
+            totalQty += qty;
+            totalWeight += weightSum;
+            return { it, qty, cost, dutyPct, baseSum, dutySum, unitWeight, weightSum };
+        });
+
+        let effectiveMode = allocMode;
+        if (effectiveMode === 'weight' && totalWeight <= 0) effectiveMode = 'sum';
+        if (effectiveMode === 'qty' && totalQty <= 0) effectiveMode = 'sum';
+        if (effectiveMode === 'sum' && itemsTotal <= 0 && totalQty > 0) effectiveMode = 'qty';
+
+        let dutyTotal = 0;
+        const rows = prepared.map(p => {
+            let ratio = 0;
+            if (effectiveMode === 'weight' && totalWeight > 0) ratio = p.weightSum / totalWeight;
+            else if (effectiveMode === 'qty' && totalQty > 0) ratio = p.qty / totalQty;
+            else if (itemsTotal > 0) ratio = p.baseSum / itemsTotal;
+            const commonShare = +(commonCostsTotal * ratio).toFixed(2);
+            const landedTotal = +(p.baseSum + p.dutySum + commonShare).toFixed(2);
+            const landedUnit = p.qty > 0 ? +(landedTotal / p.qty).toFixed(4) : p.cost;
+            dutyTotal += p.dutySum;
+            return {
+                sku: p.it.sku,
+                name: p.it.name,
+                unit: p.it.unit || 'шт.',
+                qty: p.qty,
+                cost: p.cost,
+                dutyPct: p.dutyPct,
+                baseSum: p.baseSum,
+                dutySum: p.dutySum,
+                commonShare,
+                landedTotal,
+                landedUnit
+            };
+        });
+
+        itemsTotal = +itemsTotal.toFixed(2);
+        dutyTotal = +dutyTotal.toFixed(2);
+        const allCostsTotal = +(commonCostsTotal + dutyTotal).toFixed(2);
+        const grandTotal = +(itemsTotal + allCostsTotal).toFixed(2);
+        const markupPct = itemsTotal > 0 ? ((allCostsTotal / itemsTotal) * 100) : 0;
+
+        return {
+            allocMode,
+            effectiveMode,
+            itemsTotal,
+            commonCostsTotal,
+            dutyTotal,
+            allCostsTotal,
+            grandTotal,
+            markupPct,
+            totalWeight: +totalWeight.toFixed(2),
+            rows
+        };
+    }
+
+    function ensureSupplyCostsModal() {
+        let modal = document.getElementById('supplyCostsModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'supplyCostsModal';
+        modal.className = 'modal';
+        modal.style.zIndex = '660';
+        modal.innerHTML =
+            '<div class="modal-content" style="max-width: 1020px; width: 96%; max-height: 92vh; display:flex; flex-direction:column;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:12px; padding-bottom:10px; border-bottom:1px solid var(--border);">' +
+                    '<div>' +
+                        '<h3 id="supCostsTitle" style="margin:0; font-size:17px;">💸 Затраты и себестоимость поставки</h3>' +
+                        '<div id="supCostsSubtitle" style="font-size:12px; color:var(--text-muted); margin-top:3px;"></div>' +
+                    '</div>' +
+                    '<button type="button" onclick="closeSupplyCostsModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>' +
+                '</div>' +
+                '<div id="supCostsBody" style="flex:1; overflow:auto;"></div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:12px; margin-top:10px; border-top:1px solid var(--border);">' +
+                    '<div id="supCostsFooterSummary" style="font-size:13px;"></div>' +
+                    '<div style="display:flex; gap:8px;">' +
+                        '<button type="button" class="btn btn-outline" onclick="closeSupplyCostsModal()">Отмена</button>' +
+                        '<button type="button" id="supCostsSaveBtn" class="btn btn-success" onclick="saveSupplyCostsModal()">✅ Применить к поставке</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeSupplyCostsModal();
+        });
+        document.body.appendChild(modal);
+        return modal;
+    }
+
+    let _supCostsTemp = null;
+
+    function openSupplyCostsModal() {
+        syncDraftSupplyMeta();
+        const d = editingSupplyDraft;
+        if (!d) return;
+        const modal = ensureSupplyCostsModal();
+        const isLocked = d.status === 'deleted';
+        const curr = d.currency || 'EUR';
+
+        _supCostsTemp = {
+            allocMode: (d.costs && d.costs.allocMode) || 'sum',
+            freight: Number(d.costs && d.costs.freight) || 0,
+            customs: Number(d.costs && d.costs.customs) || 0,
+            insurance: Number(d.costs && d.costs.insurance) || 0,
+            certification: Number(d.costs && d.costs.certification) || 0,
+            other: Number(d.costs && d.costs.other) || 0,
+            note: (d.costs && d.costs.note) || '',
+            dutyPcts: (d.items || []).map(it => Number(it.dutyPct) || 0)
+        };
+
+        document.getElementById('supCostsTitle').textContent = `💸 Затраты и пошлины — поставка № ${d.docNum}`;
+        document.getElementById('supCostsSubtitle').textContent = `Поставщик: ${d.supplierName} • Валюта: ${curr}${d.gtdNum ? ' • ГТД: ' + d.gtdNum : ''}`;
+        const saveBtn = document.getElementById('supCostsSaveBtn');
+        if (saveBtn) saveBtn.style.display = isLocked ? 'none' : '';
+
+        const disAttr = isLocked ? 'disabled' : '';
+        document.getElementById('supCostsBody').innerHTML =
+            `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 14px; margin-bottom:12px;">` +
+                `<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap:10px;">` +
+                    `<div><label style="font-size:11px;">Доставка / фрахт (${curr})</label><input type="number" step="0.01" min="0" id="scFreight" value="${_supCostsTemp.freight || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
+                    `<div><label style="font-size:11px;">Таможня / брокер / СВХ (${curr})</label><input type="number" step="0.01" min="0" id="scCustoms" value="${_supCostsTemp.customs || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
+                    `<div><label style="font-size:11px;">Страхование груза (${curr})</label><input type="number" step="0.01" min="0" id="scInsurance" value="${_supCostsTemp.insurance || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
+                    `<div><label style="font-size:11px;">Сертификация / маркировка (${curr})</label><input type="number" step="0.01" min="0" id="scCert" value="${_supCostsTemp.certification || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
+                    `<div><label style="font-size:11px;">Прочие (банк, погрузка) (${curr})</label><input type="number" step="0.01" min="0" id="scOther" value="${_supCostsTemp.other || ''}" ${disAttr} placeholder="0.00" oninput="refreshSupplyCostsPreview()"></div>` +
+                    `<div><label style="font-size:11px;">Распределять общие затраты</label><select id="scAllocMode" ${disAttr} onchange="refreshSupplyCostsPreview()">` +
+                        `<option value="sum" ${_supCostsTemp.allocMode === 'sum' ? 'selected' : ''}>Пропорционально сумме</option>` +
+                        `<option value="qty" ${_supCostsTemp.allocMode === 'qty' ? 'selected' : ''}>Пропорционально кол-ву</option>` +
+                        `<option value="weight" ${_supCostsTemp.allocMode === 'weight' ? 'selected' : ''}>Пропорционально весу</option>` +
+                    `</select></div>` +
+                `</div>` +
+                `<div style="margin-top:8px;"><input type="text" id="scNote" value="${escapeHtml(_supCostsTemp.note)}" ${disAttr} placeholder="Примечание к затратам (перевозчик, № акта брокера, курс...)" style="min-height:32px; font-size:12px;"></div>` +
+            `</div>` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">` +
+                `<strong style="font-size:13px;">Пошлины по артикулам и расчёт себестоимости</strong>` +
+                (!isLocked ? `<div style="display:flex; gap:6px; align-items:center;"><input type="number" step="0.1" min="0" id="scBulkDuty" placeholder="% для всех" style="width:110px; min-height:30px; padding:3px 8px; font-size:12px;"><button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="applyBulkDutyPct()">Применить ко всем</button></div>` : '') +
+            `</div>` +
+            `<div style="max-height:40vh; overflow:auto; border:1px solid var(--border); border-radius:8px;">` +
+                `<table style="width:100%; font-size:12px; border-collapse:collapse;">` +
+                    `<thead><tr>` +
+                        `<th>Артикул</th>` +
+                        `<th>Наименование</th>` +
+                        `<th style="text-align:center; width:72px;">Кол-во</th>` +
+                        `<th style="text-align:right; width:90px;">Цена</th>` +
+                        `<th style="text-align:center; width:90px;">Пошлина %</th>` +
+                        `<th style="text-align:right; width:95px;">Пошлина</th>` +
+                        `<th style="text-align:right; width:100px;">Доля затрат</th>` +
+                        `<th style="text-align:right; width:110px;">Себест. / ед.</th>` +
+                    `</tr></thead>` +
+                    `<tbody id="scItemsTbody"></tbody>` +
+                `</table>` +
+            `</div>`;
+
+        refreshSupplyCostsPreview();
+        modal.style.display = 'flex';
+    }
+
+    function applyBulkDutyPct() {
+        if (!_supCostsTemp || !editingSupplyDraft) return;
+        const val = Math.max(0, parseFloat(String(document.getElementById('scBulkDuty')?.value || '0').replace(',', '.')) || 0);
+        _supCostsTemp.dutyPcts = (editingSupplyDraft.items || []).map(() => val);
+        refreshSupplyCostsPreview();
+    }
+
+    function updateTempDutyPct(idx, val) {
+        if (!_supCostsTemp) return;
+        _supCostsTemp.dutyPcts[idx] = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
+        refreshSupplyCostsPreview(true);
+    }
+
+    function refreshSupplyCostsPreview(keepFocus = false) {
+        const d = editingSupplyDraft;
+        if (!d || !_supCostsTemp) return;
+        const isLocked = d.status === 'deleted';
+        const curr = d.currency || 'EUR';
+
+        const readNum = (id) => Math.max(0, parseFloat(String(document.getElementById(id)?.value || '0').replace(',', '.')) || 0);
+        _supCostsTemp.freight = readNum('scFreight');
+        _supCostsTemp.customs = readNum('scCustoms');
+        _supCostsTemp.insurance = readNum('scInsurance');
+        _supCostsTemp.certification = readNum('scCert');
+        _supCostsTemp.other = readNum('scOther');
+        _supCostsTemp.allocMode = document.getElementById('scAllocMode')?.value || 'sum';
+        _supCostsTemp.note = (document.getElementById('scNote')?.value || '').trim();
+
+        const previewDraft = {
+            ...d,
+            costs: { ..._supCostsTemp },
+            items: (d.items || []).map((it, i) => ({ ...it, dutyPct: _supCostsTemp.dutyPcts[i] || 0 }))
+        };
+        const calc = calcSupplyLandedCosts(previewDraft);
+
+        const tbody = document.getElementById('scItemsTbody');
+        if (tbody && !keepFocus) {
+            const disAttr = isLocked ? 'disabled' : '';
+            tbody.innerHTML = calc.rows.map((r, i) =>
+                `<tr>` +
+                    `<td><strong>${escapeHtml(r.sku)}</strong></td>` +
+                    `<td style="max-width:220px;">${escapeHtml(r.name)}</td>` +
+                    `<td style="text-align:center; white-space:nowrap;">${r.qty} ${escapeHtml(r.unit)}</td>` +
+                    `<td style="text-align:right; white-space:nowrap;">${r.cost.toFixed(2)} ${curr}</td>` +
+                    `<td style="text-align:center;"><input type="number" step="0.1" min="0" value="${r.dutyPct}" ${disAttr} onchange="updateTempDutyPct(${i}, this.value)" style="width:72px; min-height:28px; padding:2px 6px; text-align:center;"></td>` +
+                    `<td style="text-align:right; white-space:nowrap; color:#92400e;">${r.dutySum > 0 ? '+' + r.dutySum.toFixed(2) + ' ' + curr : '—'}</td>` +
+                    `<td style="text-align:right; white-space:nowrap; color:var(--text-muted);">${r.commonShare > 0 ? '+' + r.commonShare.toFixed(2) + ' ' + curr : '—'}</td>` +
+                    `<td style="text-align:right; white-space:nowrap; font-weight:700; color:#065f46;">${r.landedUnit.toFixed(2)} ${curr}</td>` +
+                `</tr>`
+            ).join('') || '<tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text-muted);">В поставке нет позиций</td></tr>';
+        } else if (tbody && keepFocus) {
+            const trs = tbody.querySelectorAll('tr');
+            calc.rows.forEach((r, i) => {
+                const tr = trs[i];
+                if (!tr) return;
+                const tds = tr.querySelectorAll('td');
+                if (tds[5]) tds[5].textContent = r.dutySum > 0 ? `+${r.dutySum.toFixed(2)} ${curr}` : '—';
+                if (tds[6]) tds[6].textContent = r.commonShare > 0 ? `+${r.commonShare.toFixed(2)} ${curr}` : '—';
+                if (tds[7]) tds[7].textContent = `${r.landedUnit.toFixed(2)} ${curr}`;
+            });
+        }
+
+        const sumEl = document.getElementById('supCostsFooterSummary');
+        if (sumEl) {
+            const modeNote = (calc.allocMode === 'weight' && calc.effectiveMode !== 'weight')
+                ? ' <span style="color:#92400e;">(вес не заполнен — распределено по сумме)</span>'
+                : '';
+            sumEl.innerHTML =
+                `Инвойс: <strong>${calc.itemsTotal.toFixed(2)}</strong> • ` +
+                `Пошлины: <strong style="color:#92400e;">+${calc.dutyTotal.toFixed(2)}</strong> • ` +
+                `Общие затраты: <strong>+${calc.commonCostsTotal.toFixed(2)}</strong> • ` +
+                `Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong>${modeNote}`;
+        }
+    }
+
+    function saveSupplyCostsModal() {
+        if (!editingSupplyDraft || !_supCostsTemp) return;
+        refreshSupplyCostsPreview(true);
+        editingSupplyDraft.costs = {
+            allocMode: _supCostsTemp.allocMode || 'sum',
+            freight: _supCostsTemp.freight || 0,
+            customs: _supCostsTemp.customs || 0,
+            insurance: _supCostsTemp.insurance || 0,
+            certification: _supCostsTemp.certification || 0,
+            other: _supCostsTemp.other || 0,
+            note: _supCostsTemp.note || ''
+        };
+        (editingSupplyDraft.items || []).forEach((it, i) => {
+            it.dutyPct = _supCostsTemp.dutyPcts[i] || 0;
+        });
+        closeSupplyCostsModal();
+        renderSupplyDetailEditor();
+        showToast('Затраты и пошлины применены. Нажмите «Сохранить изменения» в поставке.');
+    }
+
+    function closeSupplyCostsModal() {
+        const modal = document.getElementById('supplyCostsModal');
+        if (modal) modal.style.display = 'none';
+        _supCostsTemp = null;
     }
