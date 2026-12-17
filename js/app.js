@@ -2690,7 +2690,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                             `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(d.date)}</strong></div>` +
                             `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
                         `</div>` +
-                        `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
+                        `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
                             `<span style="font-size:12px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
                             `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:94px; min-height:30px; padding:3px 8px; font-weight:700; text-align:center;">` +
                             (!isLocked ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:30px; padding:4px 10px; font-size:12px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
