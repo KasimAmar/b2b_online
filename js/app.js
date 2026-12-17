@@ -3660,29 +3660,27 @@ async function restoreSupplyToTransit(supplyId) {
                         '</div>' +
                     '</div>' +
                 '</div>' +
-                '<div class="crm-home-col">' +
-                    '<div class="card" style="margin-bottom:0;">' +
-                        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">' +
+                '<div class="crm-home-col" style="display:flex; flex-direction:column; gap:16px;">' +
+                    '<div class="card" style="margin-bottom:0; flex:0 0 auto;">' +
+                        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">' +
                             '<h3 style="margin:0;">Последние заказы клиентов</h3>' +
                             '<button type="button" class="crm-link-btn" data-page="admin-journal">Весь журнал →</button>' +
                         '</div>' +
                         '<div style="overflow-x:auto;"><table><thead><tr><th>№ счета</th><th>Клиент</th><th>Позиций</th><th>Сумма, BYN</th><th>Статус</th></tr></thead><tbody id="crmAdminRecentOrdersBody"></tbody></table></div>' +
                     '</div>' +
-                '</div>' +
-            '</div>' +
-            '<div class="card" id="crmAdminReportsCard" style="margin-top:16px; margin-bottom:0;">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">' +
-                    '<div>' +
-                        '<h3 style="margin:0;">📊 Отчёты и выгрузки Excel</h3>' +
-                        '<div id="crmAdminReportsMarginSummary" style="font-size:12px; color:var(--text-muted); margin-top:4px;">Расчёт маржи появится после внесения цен закупки в поставках</div>' +
+                    '<div class="card" id="crmAdminReportsCard" style="margin-bottom:0; flex:1 1 auto;">' +
+                        '<div style="margin-bottom:12px;">' +
+                            '<h3 style="margin:0;">📊 Отчёты и выгрузки Excel</h3>' +
+                            '<div id="crmAdminReportsMarginSummary" style="font-size:12px; color:var(--text-muted); margin-top:4px; line-height:1.45;">Расчёт маржи появится после внесения цен закупки в поставках</div>' +
+                        '</div>' +
+                        '<div style="display:flex; flex-wrap:wrap; gap:8px;">' +
+                            '<button type="button" class="btn btn-success" style="padding:7px 12px; font-size:12px;" onclick="exportAllSuppliesCostsExcel()">📦 Себестоимость поставок (Excel)</button>' +
+                            '<button type="button" class="btn" style="padding:7px 12px; font-size:12px;" onclick="exportOrdersMarginExcel()">💰 Маржа по заказам (Excel)</button>' +
+                            '<button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:12px;" onclick="exportOrdersExcel()">📋 Заказы (Excel)</button>' +
+                            '<button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:12px;" onclick="exportPaymentsExcel()">💳 Платежи (Excel)</button>' +
+                            '<button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:12px;" onclick="exportSuppliesExcel()">🚚 Поставки (Excel)</button>' +
+                        '</div>' +
                     '</div>' +
-                '</div>' +
-                '<div style="display:flex; flex-wrap:wrap; gap:8px;">' +
-                    '<button type="button" class="btn btn-success" style="padding:7px 14px; font-size:13px;" onclick="exportAllSuppliesCostsExcel()">📦 Себестоимость поставок (Excel)</button>' +
-                    '<button type="button" class="btn" style="padding:7px 14px; font-size:13px;" onclick="exportOrdersMarginExcel()">💰 Маржа по заказам (Excel)</button>' +
-                    '<button type="button" class="btn btn-outline" style="padding:7px 14px; font-size:13px;" onclick="exportOrdersExcel()">📋 Заказы (Excel)</button>' +
-                    '<button type="button" class="btn btn-outline" style="padding:7px 14px; font-size:13px;" onclick="exportPaymentsExcel()">💳 Платежи (Excel)</button>' +
-                    '<button type="button" class="btn btn-outline" style="padding:7px 14px; font-size:13px;" onclick="exportSuppliesExcel()">🚚 Поставки (Excel)</button>' +
                 '</div>' +
             '</div>'
         )
