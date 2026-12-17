@@ -950,7 +950,24 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         }
     }
 
-    function handleQtyKey(e, sku, inputEl) { if (e.key === 'Enter') { e.preventDefault(); setCartQty(sku, inputEl.value, inputEl); inputEl.blur(); } }
+    function handleQtyKey(e, sku, inputEl) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            setCartQty(sku, inputEl.value, inputEl);
+            const sInp = document.getElementById('searchInput');
+            if (sInp) {
+                sInp.value = '';
+                renderCatalog(true);
+                setTimeout(() => { sInp.focus(); }, 20);
+            } else {
+                inputEl.blur();
+            }
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            const sInp = document.getElementById('searchInput');
+            if (sInp) sInp.focus();
+        }
+    }
             function setCartQty(sku, val, inputEl = null) {
         const prod = products.find(p => p.sku === sku), u = prod ? (prod.unit || 'шт.') : 'шт.', avail = Number(getAvailableStock(sku)) || 0;
         let qty = parseInt(val, 10) || 0;
@@ -5015,7 +5032,7 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td class="crm-text-center">${badge}</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><strong>${priceByn.toFixed(2)}${BYN_ICON}</strong></td>` +
-                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)"></td>` +
+                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)"></td>` +
             '</tr>';
         }).join('') + moreRow;
     }
@@ -8932,4 +8949,93 @@ let editingSupplyDraft = null;
             card.style.setProperty('--mx', (e.clientX - rect.left).toFixed(1) + 'px');
             card.style.setProperty('--my', (e.clientY - rect.top).toFixed(1) + 'px');
         }, { passive: true });
+    }
+
+    function handleAdminNewOrderQtyKey(e, sku, inputEl) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            setAdminOrderQty(sku, inputEl.value, inputEl);
+            const sInp = document.getElementById('adminOrderProdSearch');
+            if (sInp) {
+                sInp.value = '';
+                renderAdminNewOrderProducts();
+                setTimeout(() => { sInp.focus(); }, 20);
+            } else {
+                inputEl.blur();
+            }
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            const sInp = document.getElementById('adminOrderProdSearch');
+            if (sInp) sInp.focus();
+        }
+    }
+
+    /* === Клавиатурная навигация в таблицах «Новый счёт» и «Каталог клиента» (↑↓ / Alt+↓ → Enter → кол-во → Enter) === */
+    if (!window._crmTableSearchKbdInit) {
+        window._crmTableSearchKbdInit = true;
+        const TABLE_SEARCH_MAP = {
+            adminOrderProdSearch: 'adminOrderProductsBody',
+            searchInput: 'catalogTableBody'
+        };
+        const _activeRowIdx = {};
+
+        function getNavRows(tbodyId) {
+            const tb = document.getElementById(tbodyId);
+            if (!tb) return [];
+            return Array.from(tb.querySelectorAll('tr')).filter(tr => tr.querySelector('input.qty-input'));
+        }
+
+        function setNavRow(tbodyId, idx) {
+            const rows = getNavRows(tbodyId);
+            rows.forEach((tr, i) => tr.classList.toggle('crm-kbd-row-active', i === idx));
+            _activeRowIdx[tbodyId] = idx;
+            if (rows[idx]) rows[idx].scrollIntoView({ block: 'nearest' });
+        }
+
+        document.addEventListener('keydown', function(e) {
+            const t = e.target;
+            if (!t || !t.id || !TABLE_SEARCH_MAP[t.id]) return;
+            const tbodyId = TABLE_SEARCH_MAP[t.id];
+            const rows = getNavRows(tbodyId);
+            if (!rows.length) return;
+            let cur = typeof _activeRowIdx[tbodyId] === 'number' ? _activeRowIdx[tbodyId] : -1;
+            if (cur >= rows.length) cur = rows.length - 1;
+
+            if (e.key === 'ArrowDown' || (e.altKey && e.key === 'ArrowDown')) {
+                e.preventDefault();
+                setNavRow(tbodyId, cur < rows.length - 1 ? cur + 1 : 0);
+            } else if (e.key === 'ArrowUp' || (e.altKey && e.key === 'ArrowUp')) {
+                e.preventDefault();
+                setNavRow(tbodyId, cur > 0 ? cur - 1 : rows.length - 1);
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                const pick = cur >= 0 ? cur : 0;
+                const row = rows[pick];
+                if (!row) return;
+                setNavRow(tbodyId, pick);
+                const qtyInp = row.querySelector('input.qty-input');
+                if (qtyInp && !qtyInp.disabled) {
+                    qtyInp.focus();
+                    qtyInp.select();
+                    qtyInp.scrollIntoView({ block: 'nearest' });
+                }
+            } else if (e.key === 'Escape') {
+                rows.forEach(tr => tr.classList.remove('crm-kbd-row-active'));
+                _activeRowIdx[tbodyId] = -1;
+            }
+        });
+
+        document.addEventListener('input', function(e) {
+            const t = e.target;
+            if (!t || !t.id || !TABLE_SEARCH_MAP[t.id]) return;
+            const tbodyId = TABLE_SEARCH_MAP[t.id];
+            setTimeout(() => {
+                const rows = getNavRows(tbodyId);
+                if (t.value.trim() && rows.length > 0) setNavRow(tbodyId, 0);
+                else {
+                    rows.forEach(tr => tr.classList.remove('crm-kbd-row-active'));
+                    _activeRowIdx[tbodyId] = -1;
+                }
+            }, 0);
+        });
     }
