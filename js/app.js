@@ -7436,8 +7436,8 @@ let editingSupplyDraft = null;
         const prod = (products || []).find(p => String(p.sku).trim() === String(sku).trim());
         const unit = (prod && prod.unit) ? prod.unit : 'шт.';
         const totalStock = prod ? (Number(prod.stock) || 0) : 0;
-        const reserved = typeof getReservedStock === 'function' ? (Number(getReservedStock(sku)) || 0) : 0;
         const avail = typeof getAvailableStock === 'function' ? (Number(getAvailableStock(sku)) || 0) : totalStock;
+        const reserved = Math.max(0, totalStock - avail);
         const hist = buildSkuMovementHistory(sku);
 
         _skuMovementCtx = { sku, rows: hist.rows, filter: 'all', unit };
