@@ -4303,18 +4303,15 @@ async function restoreSupplyToTransit(supplyId) {
             `</tr>`;
         }).join('');
 
-                     const ops = new Array();
-        let totalPrihod = 0;
-        let totalRashod = 0;
-
-        clientOrders.forEach(o => {
-            if (o.isShipped && o.status !== 'deleted') {
-                const sum = +(Number(o.totalWithVat) || 0).toFixed(2);
-                totalRashod = +(totalRashod + sum).toFixed(2);
-                const { isFull, left } = getOrderPaidInfo(o);
+        const ledger = buildClientLedger(c);
+        const totalPrihod = ledger.prihod;
+        const totalRashod = ledger.rashod;
+        const ops = ledger.ops.map(item => {
+            if (item.kind === 'shipment') {
+                const o = item.order;
                 const shipDateOnly = String(o.shippedAt || o.date || '').split(',')[0].trim();
-                ops.push({
-                    sortId: o.id + 0.5,
+                return {
+                    sortId: item.sortId,
                     type: 'Накл',
                     badgeStyle: 'background:#dbeafe; color:#1e40af;',
                     invoiceNum: o.invoiceNum,
@@ -4322,40 +4319,33 @@ async function restoreSupplyToTransit(supplyId) {
                     docNum: o.ttnNumber || '—',
                     date: o.shippedAt || o.date,
                     prihod: 0,
-                    rashod: sum,
+                    rashod: item.amount,
                     note: `Отгрузка : ${shipDateOnly}`,
                     canPay: false
-                });
-
+                };
             }
-
-                                   if (Array.isArray(o.payments) && o.payments.length > 0) {
-                o.payments.forEach((p, pIdx) => {
-                    const pSum = +(Number(p.amount) || 0).toFixed(2);
-                    if (pSum <= 0) return;
-                    if (String(p.date || '').includes('зачёт')) return;
-                    totalPrihod = +(totalPrihod + pSum).toFixed(2);
-
-                    ops.push({
-                        sortId: parseRuDateToTs(p.date, o.id + 0.1 + pIdx * 0.01),
-                        type: 'Плат',
-                        badgeStyle: 'background:#d1fae5; color:#065f46;',
-                        invoiceNum: o.invoiceNum,
-                        orderId: o.id,
-                        paymentIdx: pIdx,
-                        docNum: p.docNum || 'п/п',
-                        date: p.date,
-                        prihod: pSum,
-                        rashod: 0,
-                        note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту'),
-                        canPay: false
-                    });
-                  });
-            } else if (o.status === 'paid') {
-                const pSum = +(Number(o.totalWithVat) || 0).toFixed(2);
-                totalPrihod = +(totalPrihod + pSum).toFixed(2);
-                ops.push({
-                    sortId: o.id + 0.1,
+            if (item.kind === 'order_pay') {
+                const o = item.order;
+                const p = item.payment;
+                return {
+                    sortId: item.sortId,
+                    type: 'Плат',
+                    badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    invoiceNum: o.invoiceNum,
+                    orderId: o.id,
+                    paymentIdx: item.paymentIdx,
+                    docNum: p.docNum || 'п/п',
+                    date: p.date,
+                    prihod: item.amount,
+                    rashod: 0,
+                    note: o.status === 'deleted' ? 'Оплата по аннулированному счёту (в предоплату)' : (p.note || 'Оплата по счёту'),
+                    canPay: false
+                };
+            }
+            if (item.kind === 'order_pay_legacy') {
+                const o = item.order;
+                return {
+                    sortId: item.sortId,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
                     invoiceNum: o.invoiceNum,
@@ -4363,88 +4353,76 @@ async function restoreSupplyToTransit(supplyId) {
                     paymentIdx: -1,
                     docNum: 'п/п',
                     date: o.date,
-                    prihod: pSum,
+                    prihod: item.amount,
                     rashod: 0,
                     note: 'Оплата по счёту',
                     canPay: false
-                });
+                };
             }
-        });
-
-                      if (Array.isArray(c.refundHistory)) {
-            c.refundHistory.forEach((r, rIdx) => {
-                const rSum = +(Number(r.amount) || 0).toFixed(2);
-                totalPrihod = +(totalPrihod - rSum).toFixed(2);
-                ops.push({
-                    sortId: r.createdAt || parseRuDateToTs(r.date, rIdx),
-                    type: 'Возвр',
-                    badgeStyle: 'background:#fee2e2; color:#991b1b;',
-                    invoiceNum: '—',
-                    orderId: null,
-                    refundIdx: rIdx,
-                    docNum: 'Возвр.',
-                    date: r.date,
-                    prihod: -rSum,
-                    rashod: 0,
-                    isRefund: true,
-                    note: r.note || 'возврат на счет',
-                    canPay: false
-                });
-            });
-        }
-
-
-        if (Array.isArray(c.directPayments)) {
-            c.directPayments.forEach((dp, dpIdx) => {
-                const dpSum = +(Number(dp.amount) || 0).toFixed(2);
-                totalPrihod = +(totalPrihod + dpSum).toFixed(2);
-                ops.push({
-                    sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx),
+            if (item.kind === 'direct_pay') {
+                const dp = item.payment;
+                return {
+                    sortId: item.sortId,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
                     invoiceNum: '—',
                     orderId: null,
-                    directIdx: dpIdx,
+                    directIdx: item.directIdx,
                     docNum: dp.docNum || 'п/п',
                     date: dp.date,
-                    prihod: dpSum,
+                    prihod: item.amount,
                     rashod: 0,
                     note: dp.note || 'Предоплата по договору',
                     canPay: false
-                });
-            });
-        }
+                };
+            }
+            // refund
+            const r = item.refund;
+            return {
+                sortId: item.sortId,
+                type: 'Возвр',
+                badgeStyle: 'background:#fee2e2; color:#991b1b;',
+                invoiceNum: '—',
+                orderId: null,
+                refundIdx: item.refundIdx,
+                docNum: 'Возвр.',
+                date: r.date,
+                prihod: 0,
+                rashod: item.amount,
+                isRefund: true,
+                note: r.note || 'возврат на счет',
+                canPay: false
+            };
+        });
 
         ops.sort((a, b) => b.sortId - a.sortId);
 
         const bottomRowsHtml = ops.map(op => {
             let invLink = '—';
             if (op.type === 'Плат' && op.orderId) {
-                invLink = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${op.orderId}, ${op.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Открыть и редактировать платёж">№ ${op.invoiceNum}</a>`;
-                        } else if (op.type === 'Плат' && op.directIdx !== undefined) {
+                invLink = `<a href="javascript:void(0)" onclick="openEditPaymentModal(${op.orderId}, ${op.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Открыть и редактировать платёж">№ ${escapeHtml(op.invoiceNum)}</a>`;
+            } else if (op.type === 'Плат' && op.directIdx !== undefined) {
                 invLink = `<a href="javascript:void(0)" onclick="openEditDirectPaymentModal(${op.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`;
             } else if (op.isRefund && op.refundIdx !== undefined) {
                 invLink = `<a href="javascript:void(0)" onclick="deleteClientRefund(${op.refundIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`;
-                      } else if (op.orderId) {
-                invLink = `<a href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав накладной">№ ${op.invoiceNum}</a>`;
+            } else if (op.orderId) {
+                invLink = `<a href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть состав накладной">№ ${escapeHtml(op.invoiceNum)}</a>`;
             }
             const payAction = '';
 
             return '<tr>' +
-
                 `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
                 `<td>${invLink}</td>` +
                 `<td style="font-size:12px;">${escapeHtml(op.docNum)}</td>` +
                 `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(op.date)}</td>` +
-                `<td class="price-cell" style="text-align:right; color:${op.prihod < 0 ? 'var(--danger)' : 'var(--success)'}; font-weight:700;">${op.prihod !== 0 ? (op.prihod > 0 ? '+' : '') + op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
-                `<td class="price-cell" style="text-align:right; color:#1e40af; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
-
+                `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? '+' + op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
                 `<td style="font-size:12px; color:var(--text-muted);">${escapeHtml(op.note)}</td>` +
                 `<td style="text-align:right;">${payAction}</td>` +
             '</tr>';
         }).join('');
 
-        const saldo = +(totalPrihod - totalRashod).toFixed(2);
+        const saldo = ledger.saldo;
         const saldoLabel = saldo > 0.009
             ? `<span style="color:var(--success);">Переплата (аванс): +${saldo.toFixed(2)}${BYN_ICON}</span>`
             : (saldo < -0.009
@@ -4734,7 +4712,6 @@ async function restoreSupplyToTransit(supplyId) {
         if (!requireXlsx()) return;
         const c = clients[clientIdx];
         if (!c) return;
-        const clientOrders = orders.filter(o => isOrderForClient(o, c));
         const rows = [
             ['АКТ СВЕРКИ ВЗАИМОРАСЧЕТОВ'],
             [`Поставщик: ${settings.companyName || ''}`],
@@ -4744,62 +4721,34 @@ async function restoreSupplyToTransit(supplyId) {
             ['Дата', 'Документ / Операция', '№ Счета / п/п', 'Приход (Оплаты, BYN)', 'Расход (Отгрузки / Возвраты, BYN)']
         ];
 
-        const ledgerOps = [];
-        let prihod = 0, rashod = 0;
-        clientOrders.forEach(o => {
-            if (o.isShipped && o.status !== 'deleted') {
-                const s = +(Number(o.totalWithVat) || 0).toFixed(2);
-                rashod = +(rashod + s).toFixed(2);
-                ledgerOps.push({
-                    sortId: o.id + 0.5,
-                    row: [o.shippedAt || o.date, `Отгрузка (ТТН: ${o.ttnNumber || 'б/н'})`, `№ ${o.invoiceNum}`, '', s]
-                });
-            }
-            if (Array.isArray(o.payments) && o.payments.length > 0) {
-                o.payments.forEach((p, pIdx) => {
-                    if (String(p.date || '').includes('зачёт')) return;
-                    const ps = +(Number(p.amount) || 0).toFixed(2);
-                    if (ps <= 0) return;
-                    prihod = +(prihod + ps).toFixed(2);
-                    ledgerOps.push({
-                        sortId: parseRuDateToTs(p.date, o.id + 0.1 + pIdx * 0.01),
-                        row: [p.date || o.date, o.status === 'deleted' ? 'Оплата по аннулир. счёту' : (p.note || 'Оплата по счёту'), `№ ${o.invoiceNum}${p.docNum ? ' (' + p.docNum + ')' : ''}`, ps, '']
-                    });
-                });
-            } else if (o.status === 'paid') {
-                const ps = +(Number(o.totalWithVat) || 0).toFixed(2);
-                prihod = +(prihod + ps).toFixed(2);
-                ledgerOps.push({
-                    sortId: o.id + 0.1,
-                    row: [o.date, 'Оплата по счёту', `№ ${o.invoiceNum}`, ps, '']
-                });
-            }
-        });
-        if (Array.isArray(c.directPayments)) {
-            c.directPayments.forEach((dp, idx) => {
-                const amt = +(Number(dp.amount) || 0).toFixed(2);
-                if (amt <= 0) return;
-                prihod = +(prihod + amt).toFixed(2);
-                ledgerOps.push({
-                    sortId: dp.createdAt || parseRuDateToTs(dp.date, idx),
-                    row: [dp.date || '', dp.note || 'Предоплата по договору', dp.docNum || 'п/п', amt, '']
-                });
-            });
-        }
-        if (Array.isArray(c.refundHistory)) {
-            c.refundHistory.forEach((r, idx) => {
-                const amt = +(Number(r.amount) || 0).toFixed(2);
-                if (amt <= 0) return;
-                rashod = +(rashod + amt).toFixed(2);
-                ledgerOps.push({
-                    sortId: r.createdAt || parseRuDateToTs(r.date, idx),
-                    row: [r.date || '', r.note || 'Возврат переплаты клиенту', 'Возвр.', '', amt]
-                });
-            });
-        }
-        ledgerOps.sort((a, b) => a.sortId - b.sortId).forEach(op => rows.push(op.row));
+        const ledger = buildClientLedger(c);
+        const prihod = ledger.prihod;
+        const rashod = ledger.rashod;
+        const saldo = ledger.saldo;
 
-        const saldo = +(prihod - rashod).toFixed(2);
+        ledger.ops
+            .slice()
+            .sort((a, b) => a.sortId - b.sortId)
+            .forEach(item => {
+                if (item.kind === 'shipment') {
+                    const o = item.order;
+                    rows.push([o.shippedAt || o.date, `Отгрузка (ТТН: ${o.ttnNumber || 'б/н'})`, `№ ${o.invoiceNum}`, '', item.amount]);
+                } else if (item.kind === 'order_pay') {
+                    const o = item.order;
+                    const p = item.payment;
+                    rows.push([p.date || o.date, o.status === 'deleted' ? 'Оплата по аннулир. счёту' : (p.note || 'Оплата по счёту'), `№ ${o.invoiceNum}${p.docNum ? ' (' + p.docNum + ')' : ''}`, item.amount, '']);
+                } else if (item.kind === 'order_pay_legacy') {
+                    const o = item.order;
+                    rows.push([o.date, 'Оплата по счёту', `№ ${o.invoiceNum}`, item.amount, '']);
+                } else if (item.kind === 'direct_pay') {
+                    const dp = item.payment;
+                    rows.push([dp.date || '', dp.note || 'Предоплата по договору', dp.docNum || 'п/п', item.amount, '']);
+                } else if (item.kind === 'refund') {
+                    const r = item.refund;
+                    rows.push([r.date || '', r.note || 'Возврат переплаты клиенту', 'Возвр.', '', item.amount]);
+                }
+            });
+
         rows.push(['ИТОГО ОБОРОТЫ:', '', '', prihod, rashod]);
         rows.push([
             saldo >= 0 ? 'САЛЬДО (Переплата клиента):' : 'САЛЬДО (Задолженность клиента):',
@@ -5948,91 +5897,89 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>` +
             `</tr>`;
         }).join('');
-        const ops = [];
-        let totalPaidOut = 0;
-        let totalReceivedIn = 0;
-
-        supList.forEach(x => {
-            if (x.status === 'received') {
-                const sum = +(Number(x.totalAmount) || 0).toFixed(2);
-                totalReceivedIn = +(totalReceivedIn + sum).toFixed(2);
-                const { isFull, left } = getSupplierPaidInfo(x);
-                               ops.push({
-                    sortId: x.id + 0.5,
+        const ledger = buildSupplierLedger(s);
+        const totalPaidOut = ledger.paidTotal;
+        const totalReceivedIn = ledger.receivedTotal;
+        const ops = ledger.ops.map(item => {
+            if (item.kind === 'receipt') {
+                const x = item.supply;
+                const { isFull, left } = getSupplyPaidInfo(x);
+                return {
+                    sortId: item.sortId,
                     type: 'Приход',
                     badgeStyle: 'background:#dbeafe; color:#1e40af;',
-                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать приходную накладную">№ ${x.docNum || x.id}</a>`,
+                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать приходную накладную">№ ${escapeHtml(x.docNum || x.id)}</a>`,
                     docNum: x.docNum || '—',
                     date: x.receivedAt || x.date,
                     paidSum: 0,
-                    supplySum: sum,
+                    supplySum: item.amount,
                     note: isFull ? 'Оплачена' : `Наш долг: ${left.toFixed(2)} ${curr}`,
                     canPay: !isFull,
                     supplyId: x.id
-                });
+                };
             }
-
-                       if (Array.isArray(x.payments)) {
-                x.payments.forEach((p, pIdx) => {
-                    const pSum = +(Number(p.amount) || 0).toFixed(2);
-                    if (pSum <= 0) return;
-                    totalPaidOut = +(totalPaidOut + pSum).toFixed(2);
-                    ops.push({
-                        sortId: x.id + 0.1 + pIdx * 0.01,
-                        type: 'Плат',
-                        badgeStyle: 'background:#d1fae5; color:#065f46;',
-                        docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${x.id}, ${pIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">№ ${x.docNum || x.id}</a>`,
-                        docNum: p.docNum || 'п/п',
-                        date: p.date,
-                        paidSum: pSum,
-                        supplySum: 0,
-                        note: p.note || 'Оплата поставщику',
-                        canPay: false
-                    });
-                });
-            }
-        });
-
-        if (Array.isArray(s.directPayments)) {
-            s.directPayments.forEach((dp, dpIdx) => {
-                const dpSum = +(Number(dp.amount) || 0).toFixed(2);
-                if (dpSum <= 0) return;
-                totalPaidOut = +(totalPaidOut + dpSum).toFixed(2);
-                ops.push({
-                    sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx),
+            if (item.kind === 'sup_pay') {
+                const x = item.supply;
+                const p = item.payment;
+                return {
+                    sortId: item.sortId,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
-                    docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierDirectPayModal(${dpIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`,
+                    docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${x.id}, ${item.paymentIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">№ ${escapeHtml(x.docNum || x.id)}</a>`,
+                    docNum: p.docNum || 'п/п',
+                    date: p.date,
+                    paidSum: item.amount,
+                    supplySum: 0,
+                    note: p.note || 'Оплата поставщику',
+                    canPay: false
+                };
+            }
+            if (item.kind === 'sup_pay_legacy') {
+                const x = item.supply;
+                return {
+                    sortId: item.sortId,
+                    type: 'Плат',
+                    badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--success); font-weight:700; text-decoration:none;">№ ${escapeHtml(x.docNum || x.id)}</a>`,
+                    docNum: 'п/п',
+                    date: x.date,
+                    paidSum: item.amount,
+                    supplySum: 0,
+                    note: 'Оплата по поставке',
+                    canPay: false
+                };
+            }
+            if (item.kind === 'sup_direct_pay') {
+                const dp = item.payment;
+                return {
+                    sortId: item.sortId,
+                    type: 'Плат',
+                    badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierDirectPayModal(${item.directIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`,
                     docNum: dp.docNum || 'п/п',
                     date: dp.date,
-                    paidSum: dpSum,
+                    paidSum: item.amount,
                     supplySum: 0,
                     note: dp.note || 'Предоплата поставщику по договору',
                     canPay: false
-                });
-            });
-        }
-
-        if (Array.isArray(s.refundHistory)) {
-            s.refundHistory.forEach((r, rIdx) => {
-                const rSum = +(Number(r.amount) || 0).toFixed(2);
-                if (rSum <= 0) return;
-                totalReceivedIn = +(totalReceivedIn + rSum).toFixed(2);
-                ops.push({
-                    sortId: r.createdAt || parseRuDateToTs(r.date, rIdx),
-                    type: 'Возвр',
-                    badgeStyle: 'background:#fee2e2; color:#991b1b;',
-                    docTitle: `<a href="javascript:void(0)" onclick="deleteSupplierRefund(${rIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`,
-                    docNum: 'Возвр.',
-                    date: r.date,
-                    paidSum: 0,
-                    supplySum: rSum,
-                    isRefund: true,
-                    note: r.note || 'Возврат предоплаты от поставщика',
-                    canPay: false
-                });
-            });
-        }
+                };
+            }
+            // sup_refund
+            const r = item.refund;
+            return {
+                sortId: item.sortId,
+                type: 'Возвр',
+                badgeStyle: 'background:#fee2e2; color:#991b1b;',
+                docTitle: `<a href="javascript:void(0)" onclick="deleteSupplierRefund(${item.refundIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`,
+                docNum: 'Возвр.',
+                date: r.date,
+                paidSum: 0,
+                supplySum: item.amount,
+                isRefund: true,
+                note: r.note || 'Возврат предоплаты от поставщика',
+                canPay: false
+            };
+        });
 
         ops.sort((a, b) => b.sortId - a.sortId);
         const bottomRowsHtml = ops.map(op => {
@@ -6049,7 +5996,7 @@ async function restoreSupplyToTransit(supplyId) {
             '</tr>';
         }).join('');
 
-        const saldo = +(totalPaidOut - totalReceivedIn).toFixed(2);
+        const saldo = ledger.saldo;
         const saldoLabel = saldo > 0.009
             ? `<span style="color:var(--success);">Наша предоплата у поставщика: +${saldo.toFixed(2)} ${curr}</span>`
             : (saldo < -0.009
@@ -6283,7 +6230,6 @@ async function restoreSupplyToTransit(supplyId) {
         const s = suppliers[idx];
         if (!s) return;
         const curr = s.currency || 'EUR';
-        const supList = supplies.filter(x => isSupplyForSupplier(x, s) && x.status !== 'deleted');
         const rows = [
             ['АКТ СВЕРКИ ВЗАИМОРАСЧЕТОВ С ПОСТАВЩИКОМ'],
             [`Покупатель: ${settings.companyName || ''}`],
@@ -6292,61 +6238,34 @@ async function restoreSupplyToTransit(supplyId) {
             [''],
             ['Дата', 'Документ / Операция', '№ Документа', `Оплачено нами (${curr})`, `Поставлено товара / Возвраты (${curr})`]
         ];
-        const ledgerOps = [];
-        let paidSum = 0, recSum = 0;
-        supList.forEach(x => {
-            if (x.status === 'received') {
-                const v = +(Number(x.totalAmount) || 0).toFixed(2);
-                recSum = +(recSum + v).toFixed(2);
-                ledgerOps.push({
-                    sortId: x.id + 0.5,
-                    row: [x.receivedAt || x.date, 'Приходная накладная', `№ ${x.docNum || x.id}`, '', v]
-                });
-            }
-            if (Array.isArray(x.payments)) {
-                x.payments.forEach((p, pIdx) => {
-                    const pv = +(Number(p.amount) || 0).toFixed(2);
-                    if (pv <= 0) return;
-                    paidSum = +(paidSum + pv).toFixed(2);
-                    ledgerOps.push({
-                        sortId: x.id + 0.1 + pIdx * 0.01,
-                        row: [p.date || x.date, p.note || 'Оплата по поставке', p.docNum || 'п/п', pv, '']
-                    });
-                });
-            } else if (x.paidAmount > 0) {
-                const pv = +(Number(x.paidAmount) || 0).toFixed(2);
-                paidSum = +(paidSum + pv).toFixed(2);
-                ledgerOps.push({
-                    sortId: x.id + 0.1,
-                    row: [x.date, 'Оплата по поставке', `№ ${x.docNum || x.id}`, pv, '']
-                });
-            }
-        });
-        if (Array.isArray(s.directPayments)) {
-            s.directPayments.forEach((dp, i) => {
-                const dv = +(Number(dp.amount) || 0).toFixed(2);
-                if (dv <= 0) return;
-                paidSum = +(paidSum + dv).toFixed(2);
-                ledgerOps.push({
-                    sortId: dp.createdAt || parseRuDateToTs(dp.date, i),
-                    row: [dp.date || '', dp.note || 'Предоплата по договору', dp.docNum || 'п/п', dv, '']
-                });
-            });
-        }
-        if (Array.isArray(s.refundHistory)) {
-            s.refundHistory.forEach((r, i) => {
-                const rv = +(Number(r.amount) || 0).toFixed(2);
-                if (rv <= 0) return;
-                recSum = +(recSum + rv).toFixed(2);
-                ledgerOps.push({
-                    sortId: r.createdAt || parseRuDateToTs(r.date, i),
-                    row: [r.date || '', r.note || 'Возврат предоплаты от поставщика', 'Возвр.', '', rv]
-                });
-            });
-        }
-        ledgerOps.sort((a, b) => a.sortId - b.sortId).forEach(op => rows.push(op.row));
+        const ledger = buildSupplierLedger(s);
+        const paidSum = ledger.paidTotal;
+        const recSum = ledger.receivedTotal;
+        const saldo = ledger.saldo;
 
-        const saldo = +(paidSum - recSum).toFixed(2);
+        ledger.ops
+            .slice()
+            .sort((a, b) => a.sortId - b.sortId)
+            .forEach(item => {
+                if (item.kind === 'receipt') {
+                    const x = item.supply;
+                    rows.push([x.receivedAt || x.date, 'Приходная накладная', `№ ${x.docNum || x.id}`, '', item.amount]);
+                } else if (item.kind === 'sup_pay') {
+                    const x = item.supply;
+                    const p = item.payment;
+                    rows.push([p.date || x.date, p.note || 'Оплата по поставке', p.docNum || 'п/п', item.amount, '']);
+                } else if (item.kind === 'sup_pay_legacy') {
+                    const x = item.supply;
+                    rows.push([x.date, 'Оплата по поставке', `№ ${x.docNum || x.id}`, item.amount, '']);
+                } else if (item.kind === 'sup_direct_pay') {
+                    const dp = item.payment;
+                    rows.push([dp.date || '', dp.note || 'Предоплата по договору', dp.docNum || 'п/п', item.amount, '']);
+                } else if (item.kind === 'sup_refund') {
+                    const r = item.refund;
+                    rows.push([r.date || '', r.note || 'Возврат предоплаты от поставщика', 'Возвр.', '', item.amount]);
+                }
+            });
+
         rows.push(['ИТОГО ОБОРОТЫ:', '', '', paidSum, recSum]);
         rows.push([
             saldo >= 0 ? 'САЛЬДО (Наша предоплата):' : 'САЛЬДО (Наш долг поставщику):',
