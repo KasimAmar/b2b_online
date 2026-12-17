@@ -7875,12 +7875,13 @@ let editingSupplyDraft = null;
                 : '';
             const rate = calc.gtdRate || 0;
             const bynLine = (curr === 'EUR' && rate > 0)
-                ? `<div style="font-size:10px; color:var(--text-muted); margin-top:2px;">` +
-                  `В BYN (курс ${rate.toFixed(4)}): ` +
-                  `Инвойс ${(calc.itemsTotal * rate).toFixed(2)} • ` +
+                ? `<div style="font-size:10px; color:var(--text-muted); margin-top:3px; line-height:1.35;">` +
+                  `<div>Инвойс ${(calc.itemsTotal * rate).toFixed(2)} • ` +
                   `Пошлины +${(calc.dutyTotal * rate).toFixed(2)} • ` +
                   `Общие затраты +${(calc.commonCostsTotal * rate).toFixed(2)} • ` +
-                  `Итого себест. ${(calc.grandTotal * rate).toFixed(2)} BYN</div>`
+                  `Итого себест. ${(calc.grandTotal * rate).toFixed(2)} BYN</div>` +
+                  `<div>В BYN (курс ${rate.toFixed(4)})</div>` +
+                  `</div>`
                 : '';
             sumEl.innerHTML =
                 `Инвойс: <strong>${calc.itemsTotal.toFixed(2)}</strong> • ` +
