@@ -1971,11 +1971,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (names.includes(prevVal)) select.value = prevVal;
     }
 
-                            function getOrderKindBadge(o) {
-        if (o.status === 'deleted') return '<span class="badge crm-badge-red">Удал</span>';
-        if (o.status === 'cancelled') return o.autoExpired ? '<span class="badge crm-badge-gray" title="Резерв снят автоматически по истечении срока">Авто</span>' : '<span class="badge crm-badge-gray">Отмен</span>';
-        if (o.isShipped) return '<span class="badge crm-badge-blue">Накл</span>';
-        return '<span class="badge badge-yellow">Счет</span>';
+    function getOrderKindBadge(o) {
+        const oid = Number(o && o.id);
+        const clickAttr = !isNaN(oid) ? ` onclick="viewOrderDetails(${oid})" role="button" tabindex="0" style="cursor:pointer;"` : '';
+        if (o.status === 'deleted') return `<span class="badge crm-badge-red"${clickAttr} title="Открыть документ">Удал</span>`;
+        if (o.status === 'cancelled') return o.autoExpired
+            ? `<span class="badge crm-badge-gray"${clickAttr} title="Резерв снят автоматически по истечении срока — открыть документ">Авто</span>`
+            : `<span class="badge crm-badge-gray"${clickAttr} title="Открыть документ">Отмен</span>`;
+        if (o.isShipped) return `<span class="badge crm-badge-blue"${clickAttr} title="Открыть документ">Накл</span>`;
+        return `<span class="badge badge-yellow"${clickAttr} title="Открыть документ">Счет</span>`;
     }
 
         let activeJournalStatus = 'all';
@@ -2628,7 +2632,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:6px 10px; border-radius:8px;">` +
                             `<span style="font-size:12px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
                             `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:94px; min-height:30px; padding:3px 8px; font-weight:700; text-align:center;">` +
-                            (!isLocked ? `<button type="button" class="btn crm-btn-sm" onclick="recalcDraftByRate()">Пересчитать цены по курсу</button>` : '') +
+                            (!isLocked ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:30px; padding:4px 10px; font-size:12px; font-weight:600;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
