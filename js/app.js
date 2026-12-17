@@ -7840,11 +7840,20 @@ let editingSupplyDraft = null;
             const modeNote = (calc.allocMode === 'weight' && calc.effectiveMode !== 'weight')
                 ? ' <span style="color:#92400e;">(вес не заполнен — распределено по сумме)</span>'
                 : '';
+            const rate = calc.gtdRate || 0;
+            const bynLine = (curr === 'EUR' && rate > 0)
+                ? `<div style="font-size:10px; color:var(--text-muted); margin-top:2px;">` +
+                  `В BYN (курс ${rate.toFixed(4)}): ` +
+                  `Инвойс ${(calc.itemsTotal * rate).toFixed(2)} • ` +
+                  `Пошлины +${(calc.dutyTotal * rate).toFixed(2)} • ` +
+                  `Общие затраты +${(calc.commonCostsTotal * rate).toFixed(2)} • ` +
+                  `Итого себест. ${(calc.grandTotal * rate).toFixed(2)} BYN</div>`
+                : '';
             sumEl.innerHTML =
                 `Инвойс: <strong>${calc.itemsTotal.toFixed(2)}</strong> • ` +
                 `Пошлины: <strong style="color:#92400e;">+${calc.dutyTotal.toFixed(2)}</strong> • ` +
                 `Общие затраты: <strong>+${calc.commonCostsTotal.toFixed(2)}</strong> • ` +
-                `Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong>${modeNote}`;
+                `Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong>${modeNote}${bynLine}`;
         }
     }
 
