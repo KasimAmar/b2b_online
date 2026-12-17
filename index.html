@@ -5565,7 +5565,8 @@ async function restoreSupplyToTransit(supplyId) {
             if (sumPaid >= total - 0.009 && total > 0) {
                 order.status = 'paid';
             } else if (order.status === 'paid') {
-                order.status = 'reserved';
+                // Если заказ уже отгружен, не откатываем его в «резерв»
+                order.status = order.isShipped ? 'shipped' : 'reserved';
             }
         }
     }
@@ -5588,7 +5589,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         if (editingPaymentCtx.mode === 'order') {
             const order = orders.find(o => o.id === editingPaymentCtx.orderId);
-            if (!order || !order.payments[editingPaymentCtx.paymentIdx]) return;
+            if (!order || !Array.isArray(order.payments) || !order.payments[editingPaymentCtx.paymentIdx]) return;
 
             const oldAmt = Number(order.payments[editingPaymentCtx.paymentIdx].amount) || 0;
             const total = +(Number(order.totalWithVat) || 0).toFixed(2);
@@ -5600,13 +5601,13 @@ async function restoreSupplyToTransit(supplyId) {
                 return;
             }
 
-            if (order.status === 'deleted' && order.refundedToBalance > 0) {
-                const clientObj = clients.find(c => String(c.name).trim() === String(order.clientName).trim());
-                const diff = +(newAmt - oldAmt).toFixed(2);
+            if (order.status === 'deleted' && Number(order.refundedToBalance) > 0) {
+                const clientObj = findClientForOrder ? findClientForOrder(order) : clients.find(c => String(c.name).trim() === String(order.clientName).trim());
+                const diff = +((+newAmt.toFixed(2)) - oldAmt).toFixed(2);
                 order.refundedToBalance = Math.max(0, +((Number(order.refundedToBalance) || 0) + diff).toFixed(2));
                 if (clientObj) {
                     clientObj.balance = Math.max(0, +((Number(clientObj.balance) || 0) + diff).toFixed(2));
-                    localStorage.setItem('b2b_clients', JSON.stringify(clients));
+                    safeStorageSet('b2b_clients', clients);
                 }
             }
 
@@ -5618,11 +5619,14 @@ async function restoreSupplyToTransit(supplyId) {
             };
             recalcOrderAfterPaymentEdit(order);
             safeStorageSet('b2b_orders', orders);
-            const cl = findClientForOrder(order);
-            if (cl) { syncClientBalance(cl); safeStorageSet('b2b_clients', clients); }
+            const cl = findClientForOrder ? findClientForOrder(order) : null;
+            if (cl) {
+                syncClientBalance(cl);
+                safeStorageSet('b2b_clients', clients);
+            }
         } else if (editingPaymentCtx.mode === 'direct') {
             const c = clients[editingPaymentCtx.clientIdx];
-            if (!c || !c.directPayments[editingPaymentCtx.directIdx]) return;
+            if (!c || !Array.isArray(c.directPayments) || !c.directPayments[editingPaymentCtx.directIdx]) return;
             const prevDp = c.directPayments[editingPaymentCtx.directIdx];
             c.directPayments[editingPaymentCtx.directIdx] = {
                 createdAt: prevDp.createdAt || parseRuDateToTs(newDate, Date.now()),
@@ -5633,11 +5637,9 @@ async function restoreSupplyToTransit(supplyId) {
             };
             syncClientBalance(c);
             safeStorageSet('b2b_clients', clients);
-        }
-
-                      if (editingPaymentCtx.mode === 'sup_order') {
+        } else if (editingPaymentCtx.mode === 'sup_order') {
             const sup = supplies.find(x => x.id === editingPaymentCtx.supplyId);
-            if (!sup || !sup.payments[editingPaymentCtx.paymentIdx]) return;
+            if (!sup || !Array.isArray(sup.payments) || !sup.payments[editingPaymentCtx.paymentIdx]) return;
             const total = +(Number(sup.totalAmount) || 0).toFixed(2);
             const otherPaid = +(sup.payments.reduce((acc, it, idx) => idx === editingPaymentCtx.paymentIdx ? acc : acc + (Number(it.amount) || 0), 0)).toFixed(2);
             const maxAllowed = Math.max(0, +(total - otherPaid).toFixed(2));
@@ -5645,30 +5647,39 @@ async function restoreSupplyToTransit(supplyId) {
                 showNotice(`Сумма оплаты по этой поставке не может превышать ${maxAllowed.toFixed(2)} ${sup.currency || 'EUR'}.`, 'Превышена сумма поставки', '⚠️');
                 return;
             }
-            sup.payments[editingPaymentCtx.paymentIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Оплата по поставке' };
-            sup.paidAmount = Math.min(total, +(otherPaid + newAmt).toFixed(2));
-            localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
+            sup.payments[editingPaymentCtx.paymentIdx] = {
+                date: newDate,
+                amount: +newAmt.toFixed(2),
+                docNum: newDoc,
+                note: newNote || 'Оплата по поставке'
+            };
+            sup.paidAmount = Math.min(total, +(otherPaid + (+newAmt.toFixed(2))).toFixed(2));
+            safeStorageSet('b2b_supplies', supplies);
         } else if (editingPaymentCtx.mode === 'sup_direct') {
             const s = suppliers[editingPaymentCtx.supplierIdx];
-            if (!s || !s.directPayments[editingPaymentCtx.directIdx]) return;
-            s.directPayments[editingPaymentCtx.directIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Предоплата поставщику' };
-            localStorage.setItem('b2b_suppliers', JSON.stringify(suppliers));
+            if (!s || !Array.isArray(s.directPayments) || !s.directPayments[editingPaymentCtx.directIdx]) return;
+            const prevSupDp = s.directPayments[editingPaymentCtx.directIdx];
+            s.directPayments[editingPaymentCtx.directIdx] = {
+                createdAt: prevSupDp.createdAt || parseRuDateToTs(newDate, Date.now()),
+                date: newDate,
+                amount: +newAmt.toFixed(2),
+                docNum: newDoc,
+                note: newNote || 'Предоплата поставщику'
+            };
+            safeStorageSet('b2b_suppliers', suppliers);
         }
 
-               closeEditPaymentModal();
-        renderOrdersTable();
+        closeEditPaymentModal();
+        if (typeof renderOrdersTable === 'function') renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
         if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
-        renderClientCard();
+        if (typeof renderClientCard === 'function') renderClientCard();
         showNotice('Изменения по платёжному документу сохранены!', 'Платёж обновлён', '✅');
     }
-
-
-
 
         async function deleteEditedPayment() {
         if (!editingPaymentCtx) return;
@@ -6177,28 +6188,153 @@ async function restoreSupplyToTransit(supplyId) {
         return { total, paid, left, isFull, isPartial };
     }
 
-    function getSupplierRealSaldo(s) {
-        if (!s) return 0;
-        const supList = supplies.filter(x => isSupplyForSupplier(x, s) && x.status !== 'deleted');
-        let paidTotal = 0, receivedTotal = 0;
-        supList.forEach(x => {
-            if (x.status === 'received') receivedTotal += Number(x.totalAmount) || 0;
-            if (Array.isArray(x.payments)) {
-                x.payments.forEach(p => { paidTotal += Number(p.amount) || 0; });
-            } else if (x.paidAmount > 0) {
-                paidTotal += Number(x.paidAmount) || 0;
+    function calcSupplierLedger(s) {
+        const supplierCurr = String((s && s.currency) || 'EUR').trim();
+        const supList = (supplies || []).filter(x => isSupplyForSupplier(x, s));
+        const activeSupList = supList.filter(x => x.status !== 'deleted');
+
+        let totalPaidOut = 0;
+        let totalReceivedIn = 0;
+        let hasCurrencyMismatch = false;
+        const ops = [];
+
+        activeSupList.forEach(x => {
+            const docCurr = String(x.currency || supplierCurr).trim();
+            if (docCurr && supplierCurr && docCurr !== supplierCurr) {
+                hasCurrencyMismatch = true;
+            }
+
+            if (x.status === 'received') {
+                const sum = +(Number(x.totalAmount) || 0).toFixed(2);
+                totalReceivedIn = +(totalReceivedIn + sum).toFixed(2);
+                const { isFull, left } = getSupplierPaidInfo(x);
+                ops.push({
+                    sortId: x.id + 0.5,
+                    type: 'Приход',
+                    badgeStyle: 'background:#dbeafe; color:#1e40af;',
+                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${Number(x.id)})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать приходную накладную">№ ${escapeHtml(String(x.docNum || x.id))}</a>`,
+                    docNum: x.docNum || '—',
+                    date: x.receivedAt || x.date || '',
+                    paidSum: 0,
+                    supplySum: sum,
+                    isRefund: false,
+                    note: isFull ? 'Оплачена' : `Наш долг: ${left.toFixed(2)} ${escapeHtml(supplierCurr)}`,
+                    excelDoc: `№ ${x.docNum || x.id}`,
+                    excelOp: 'Приходная накладная',
+                    excelPaid: '',
+                    excelSupply: sum
+                });
+            }
+
+            if (Array.isArray(x.payments) && x.payments.length > 0) {
+                x.payments.forEach((p, pIdx) => {
+                    const pSum = +(Number(p.amount) || 0).toFixed(2);
+                    if (pSum <= 0) return;
+                    totalPaidOut = +(totalPaidOut + pSum).toFixed(2);
+                    ops.push({
+                        sortId: x.id + 0.1 + pIdx * 0.01,
+                        type: 'Плат',
+                        badgeStyle: 'background:#d1fae5; color:#065f46;',
+                        docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${Number(x.id)}, ${pIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">№ ${escapeHtml(String(x.docNum || x.id))}</a>`,
+                        docNum: p.docNum || 'п/п',
+                        date: p.date || x.date || '',
+                        paidSum: pSum,
+                        supplySum: 0,
+                        isRefund: false,
+                        note: p.note || 'Оплата поставщику',
+                        excelDoc: p.docNum || 'п/п',
+                        excelOp: p.note || 'Оплата по поставке',
+                        excelPaid: pSum,
+                        excelSupply: ''
+                    });
+                });
+            } else if ((Number(x.paidAmount) || 0) > 0) {
+                const pSum = +(Number(x.paidAmount) || 0).toFixed(2);
+                totalPaidOut = +(totalPaidOut + pSum).toFixed(2);
+                ops.push({
+                    sortId: x.id + 0.1,
+                    type: 'Плат',
+                    badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${Number(x.id)})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Открыть поставку">№ ${escapeHtml(String(x.docNum || x.id))}</a>`,
+                    docNum: x.docNum || 'п/п',
+                    date: x.date || '',
+                    paidSum: pSum,
+                    supplySum: 0,
+                    isRefund: false,
+                    note: 'Оплата по поставке',
+                    excelDoc: `№ ${x.docNum || x.id}`,
+                    excelOp: 'Оплата по поставке',
+                    excelPaid: pSum,
+                    excelSupply: ''
+                });
             }
         });
-        if (Array.isArray(s.directPayments)) {
-            s.directPayments.forEach(dp => { paidTotal += Number(dp.amount) || 0; });
+
+        if (Array.isArray(s && s.directPayments)) {
+            s.directPayments.forEach((dp, dpIdx) => {
+                const dpSum = +(Number(dp.amount) || 0).toFixed(2);
+                if (dpSum <= 0) return;
+                totalPaidOut = +(totalPaidOut + dpSum).toFixed(2);
+                ops.push({
+                    sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx),
+                    type: 'Плат',
+                    badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierDirectPayModal(${dpIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать предоплату">Предопл.</a>`,
+                    docNum: dp.docNum || 'п/п',
+                    date: dp.date || '',
+                    paidSum: dpSum,
+                    supplySum: 0,
+                    isRefund: false,
+                    note: dp.note || 'Предоплата поставщику по договору',
+                    excelDoc: dp.docNum || 'п/п',
+                    excelOp: dp.note || 'Предоплата по договору',
+                    excelPaid: dpSum,
+                    excelSupply: ''
+                });
+            });
         }
-        if (Array.isArray(s.refundHistory)) {
-            s.refundHistory.forEach(r => { receivedTotal += Number(r.amount) || 0; });
+
+        if (Array.isArray(s && s.refundHistory)) {
+            s.refundHistory.forEach((r, rIdx) => {
+                const rSum = +(Number(r.amount) || 0).toFixed(2);
+                if (rSum <= 0) return;
+                totalReceivedIn = +(totalReceivedIn + rSum).toFixed(2);
+                ops.push({
+                    sortId: r.createdAt || parseRuDateToTs(r.date, rIdx),
+                    type: 'Возвр',
+                    badgeStyle: 'background:#fee2e2; color:#991b1b;',
+                    docTitle: `<a href="javascript:void(0)" onclick="deleteSupplierRefund(${rIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`,
+                    docNum: 'Возвр.',
+                    date: r.date || '',
+                    paidSum: 0,
+                    supplySum: rSum,
+                    isRefund: true,
+                    note: r.note || 'Возврат предоплаты от поставщика',
+                    excelDoc: 'Возвр.',
+                    excelOp: r.note || 'Возврат предоплаты от поставщика',
+                    excelPaid: '',
+                    excelSupply: rSum
+                });
+            });
         }
-        return +(paidTotal - receivedTotal).toFixed(2);
+
+        const saldo = +(totalPaidOut - totalReceivedIn).toFixed(2);
+        return {
+            currency: supplierCurr,
+            totalPaidOut,
+            totalReceivedIn,
+            saldo,
+            hasCurrencyMismatch,
+            ops
+        };
     }
 
-    function renderSupplierCard() {
+    function getSupplierRealSaldo(s) {
+        if (!s) return 0;
+        return calcSupplierLedger(s).saldo;
+    }
+
+   function renderSupplierCard() {
         const container = document.getElementById('adminSupplierCardContainer');
         const idx = window.activeSupplierCardIdx;
         if (!container || idx === null || idx === undefined || !suppliers[idx]) return;
@@ -6219,44 +6355,43 @@ async function restoreSupplyToTransit(supplyId) {
             }
 
             let stateBadge = '';
-            let noteText = x.note || '';
+            let noteText = '';
             if (x.status === 'deleted') {
                 stateBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
-                noteText = x.deleteReason || 'Аннулирован';
+                noteText = escapeHtml(x.deleteReason || 'Аннулирован');
             } else {
                 stateBadge = '<span class="badge badge-yellow">В пути</span>';
-                if (isFull) noteText = `Оплачен полностью${noteText ? ' • ' + noteText : ''}`;
-                else if (isPartial) noteText = `Предоплата ${paid.toFixed(2)} ${curr}${noteText ? ' • ' + noteText : ''}`;
-                else if (!noteText) noteText = 'Ожидает поступления на склад';
+                const extraNote = x.note ? ` • ${escapeHtml(x.note)}` : '';
+                if (isFull) noteText = `Оплачен полностью${extraNote}`;
+                else if (isPartial) noteText = `Предоплата ${paid.toFixed(2)} ${curr}${extraNote}`;
+                else noteText = escapeHtml(x.note || 'Ожидает поступления на склад');
             }
 
             let rowBtns = '';
             if (x.status === 'deleted') {
-                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть поставку в «Заказ в пути»">♻️ Восстановить</button>`;
+                rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreSupplyToTransit(${Number(x.id)})" title="Вернуть поставку в «Заказ в пути»">♻️ Восстановить</button>`;
             } else {
                 if (!isFull) {
-                    rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmSupplyPaid(${x.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
+                    rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px;" onclick="confirmSupplyPaid(${Number(x.id)})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
                 }
                 if (x.status === 'in_transit') {
-                    rowBtns += `<button type="button" class="btn" style="padding:3px 7px; font-size:11px;" onclick="receiveSupplyToStock(${x.id})">Оприходовать</button>`;
+                    rowBtns += `<button type="button" class="btn" style="padding:3px 7px; font-size:11px;" onclick="receiveSupplyToStock(${Number(x.id)})">Оприходовать</button>`;
                 }
             }
 
-
-
             const rowBg = x.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
 
-                        return `<tr style="${rowBg}">` +
+            return `<tr style="${rowBg}">` +
                 `<td>${stateBadge}</td>` +
-                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать поставку">№ ${x.docNum || x.id}</a></td>` +
-                `<td style="font-size:12px; white-space:nowrap;">${x.date}</td>` +
-
+                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${Number(x.id)})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать поставку">№ ${escapeHtml(String(x.docNum || x.id))}</a></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(x.date || '')}</td>` +
                 `<td class="price-cell" style="text-align:right;"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${curr}</strong></td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success);">${paid > 0 ? paid.toFixed(2) + ' ' + curr : '—'}</td>` +
                 `<td style="font-size:12px; color:var(--text-muted);">${noteText}</td>` +
                 `<td><div style="display:flex; gap:4px; justify-content:flex-end; flex-wrap:wrap;">${rowBtns}</div></td>` +
             `</tr>`;
         }).join('');
+
         const ops = [];
         let totalPaidOut = 0;
         let totalReceivedIn = 0;
@@ -6266,11 +6401,11 @@ async function restoreSupplyToTransit(supplyId) {
                 const sum = +(Number(x.totalAmount) || 0).toFixed(2);
                 totalReceivedIn = +(totalReceivedIn + sum).toFixed(2);
                 const { isFull, left } = getSupplierPaidInfo(x);
-                               ops.push({
+                ops.push({
                     sortId: x.id + 0.5,
                     type: 'Приход',
                     badgeStyle: 'background:#dbeafe; color:#1e40af;',
-                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать приходную накладную">№ ${x.docNum || x.id}</a>`,
+                    docTitle: `<a href="javascript:void(0)" onclick="viewSupplyDetails(${Number(x.id)})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть и редактировать приходную накладную">№ ${escapeHtml(String(x.docNum || x.id))}</a>`,
                     docNum: x.docNum || '—',
                     date: x.receivedAt || x.date,
                     paidSum: 0,
@@ -6281,7 +6416,7 @@ async function restoreSupplyToTransit(supplyId) {
                 });
             }
 
-                       if (Array.isArray(x.payments)) {
+            if (Array.isArray(x.payments)) {
                 x.payments.forEach((p, pIdx) => {
                     const pSum = +(Number(p.amount) || 0).toFixed(2);
                     if (pSum <= 0) return;
@@ -6290,7 +6425,7 @@ async function restoreSupplyToTransit(supplyId) {
                         sortId: x.id + 0.1 + pIdx * 0.01,
                         type: 'Плат',
                         badgeStyle: 'background:#d1fae5; color:#065f46;',
-                        docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${x.id}, ${pIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">№ ${x.docNum || x.id}</a>`,
+                        docTitle: `<a href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${Number(x.id)}, ${pIdx})" style="color:var(--success); font-weight:700; text-decoration:none;" title="Редактировать платёж">№ ${escapeHtml(String(x.docNum || x.id))}</a>`,
                         docNum: p.docNum || 'п/п',
                         date: p.date,
                         paidSum: pSum,
@@ -6347,7 +6482,7 @@ async function restoreSupplyToTransit(supplyId) {
         const bottomRowsHtml = ops.map(op => {
             const payBtn = '';
             return '<tr>' +
-                `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
+                `<td><span class="badge" style="${op.badgeStyle}">${escapeHtml(op.type)}</span></td>` +
                 `<td>${op.docTitle}</td>` +
                 `<td style="font-size:12px;">${escapeHtml(op.docNum)}</td>` +
                 `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(op.date || '')}</td>` +
@@ -6383,15 +6518,14 @@ async function restoreSupplyToTransit(supplyId) {
                     '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
                         '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" data-page="admin-suppliers">← К списку</button>' +
                         `<span class="badge badge-yellow">Валюта: ${curr}</span>` +
-                        `<span class="badge badge-green">Отсрочка: ${s.delayDays || 0} дн.</span>` +
+                        `<span class="badge badge-green">Отсрочка: ${Number(s.delayDays) || 0} дн.</span>` +
                     '</div>' +
-                        '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewSupplyModal(${idx})">+ Новая поставка</button>` +
                         `<button type="button" class="btn" onclick="openAdminSupplierPayModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportSupplierReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundSupplierBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
                     '</div>' +
-
                 '</div>' +
             '</div>' +
             '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
@@ -6871,102 +7005,7 @@ async function restoreSupplyToTransit(supplyId) {
         editingSupplyDraft = null;
     }
 
-    function renderSupplyDetailEditor() {
-        const d = editingSupplyDraft;
-        if (!d) return;
-
-        const isReceived = d.status === 'received';
-        const isLocked = d.status === 'deleted';
-        const curr = d.currency || 'EUR';
-
-        const titleEl = document.getElementById('supplyDetailTitle');
-        if (titleEl) {
-            const docLabel = isLocked ? 'Аннулированная поставка' : (isReceived ? 'Приходная накладная' : 'Заказ поставщику в пути');
-            titleEl.textContent = `${docLabel} № ${d.docNum}`;
-        }
-
-        let totalSum = 0, totalUnits = 0;
-        d.items.forEach(it => {
-            const activeQty = isReceived ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
-            totalSum += it.cost * activeQty;
-            totalUnits += activeQty;
-        });
-        totalSum = +totalSum.toFixed(2);
-
-        const disAttr = isLocked ? 'disabled' : '';
-        const reqDisAttr = (isLocked || isReceived) ? 'disabled' : '';
-        const recDisAttr = (isLocked || !isReceived) ? 'disabled' : '';
-
-                     const canReturnToTransit = isLocked || isReceived;
-        const statusPills =
-            `<button type="button" onclick="restoreDraftSupplyFromModal()" ${!canReturnToTransit ? 'disabled' : ''} style="border:1px solid ${!isReceived && !isLocked ? '#f59e0b' : (canReturnToTransit ? '#cbd9ee' : 'transparent')}; background:${!isReceived && !isLocked ? '#fef3c7' : (canReturnToTransit ? '#fff' : '#f1f5f9')}; color:${!isReceived && !isLocked ? '#92400e' : (canReturnToTransit ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToTransit ? 'pointer' : 'default'};" title="${canReturnToTransit ? 'Вернуть поставку в «Заказ в пути»' : ''}">Заказ в пути</button>` +
-            `<button type="button" onclick="convertDraftSupplyToReceived()" ${isReceived || isLocked ? 'disabled' : ''} style="border:1px solid ${isReceived && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${isReceived && !isLocked ? '#dbeafe' : '#fff'}; color:${isReceived && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isReceived || isLocked ? 'default' : 'pointer'};" title="Оприходовать товар на склад">Приход на склад</button>` +
-            `<button type="button" onclick="deleteDraftSupplyFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать поставку">Удалён</button>`;
-
-        const rowsHtml = d.items.map((it, i) => {
-            const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
-            const stockNow = prod ? (Number(prod.stock) || 0) : 0;
-            const activeQty = isReceived ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
-            const rowSum = +(it.cost * activeQty).toFixed(2);
-
-            const reqStyle = isReceived
-                ? 'width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
-                : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#1769e8;';
-            const recStyle = !isReceived
-                ? 'width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0;'
-                : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
-
-            return `<tr>` +
-                `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
-                `<td><strong>${it.sku}</strong></td>` +
-                `<td style="max-width:260px;">${it.name}</td>` +
-                `<td style="text-align:center;">${it.unit}</td>` +
-                `<td style="text-align:center;"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" style="${reqStyle}"></td>` +
-                `<td style="text-align:center;"><input type="number" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" style="${recStyle}"></td>` +
-                `<td style="text-align:center;"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.cost.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
-                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
-                `<td style="text-align:center;">${!isLocked ? `<button type="button" onclick="removeDraftSupplyItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
-            `</tr>`;
-        }).join('');
-        const addOpts = '<option value="">+ Добавить товар в поставку...</option>' +
-            (products || []).slice(0, 300).map(p => `<option value="${escapeHtml(p.sku)}">${escapeHtml(p.sku)} — ${escapeHtml(p.name)} (ост: ${p.stock || 0})</option>`).join('');
-
-        document.getElementById('supplyDetailBody').innerHTML =
-            `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
-                `<div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:16px; align-items:start;">` +
-                    `<div>` +
-                        `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Склад: <strong>${isReceived ? 'Оприходован' : 'Не оприходован'}</strong></span></div>` +
-                        `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; font-size:12px;">` +
-                            `<div><span style="color:var(--text-muted);">Поставщик:</span> <strong>${escapeHtml(d.supplierName)}</strong></div>` +
-                            `<div><span style="color:var(--text-muted);">Получатель:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
-                            `<div><label style="font-size:11px; margin-bottom:2px;">№ Накладной / инвойса</label><input type="text" id="draftSupDocNum" value="${escapeHtml(d.docNum)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
-                            `<div><label style="font-size:11px; margin-bottom:2px;">Дата документа</label><input type="text" id="draftSupDate" value="${escapeHtml(d.date)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
-                        `</div>` +
-                    `</div>` +
-                    `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
-                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Позиций в накладной:</span><strong>${d.items.length}</strong></div>` +
-                        `<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span style="color:var(--text-muted);">Всего единиц:</span><strong>${totalUnits}</strong></div>` +
-                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Итого по поставке:</strong></span><strong style="color:var(--primary);">${totalSum.toFixed(2)} ${curr}</strong></div>` +
-                    `</div>` +
-                `</div>` +
-            `</div>` +
-            (!isLocked ? `<div style="margin-bottom:8px; display:flex; gap:8px;"><input type="text" placeholder="Поиск товара для добавления..." oninput="filterDraftAddOptions(this.value, 'draftAddSupplySelect', true)" style="flex:1; min-height:34px; padding:4px 10px; font-size:13px;"><select id="draftAddSupplySelect" onchange="addDraftSupplyItem(this)" style="flex:2; font-size:13px; min-height:34px; padding:4px 10px;">${addOpts}</select></div>` : '') +
-            `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
-                `<table style="font-size:12px;">` +
-                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th style="text-align:center;">Ед.</th><th style="text-align:center;">Заказ</th><th style="text-align:center;">Приход</th><th style="text-align:center;">На складе</th><th style="text-align:right;">Цена (${curr})</th><th style="text-align:right;">Сумма (${curr})</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в поставке</td></tr>'}</tbody>` +
-                `</table>` +
-            `</div>` +
-            `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к поставке</label><input type="text" id="draftSupNote" value="${escapeHtml(d.note)}" ${disAttr} placeholder="Комментарий, номер машины, ГТД..." style="min-height:34px; font-size:13px;"></div>`;
-
-        const footerEl = document.getElementById('supplyDetailFooter');
-        if (footerEl) {
-            footerEl.innerHTML =
-                (!isLocked ? `<button type="button" class="btn btn-success" onclick="saveAdminSupplyChanges()">💾 Сохранить изменения</button>` : '') +
-                `<button type="button" class="btn btn-outline" onclick="closeSupplyDetailModal()">Закрыть</button>`;
-        }
-    }
+    
     function syncDraftSupplyMeta() {
         if (!editingSupplyDraft) return;
         const docEl = document.getElementById('draftSupDocNum');
@@ -7067,73 +7106,7 @@ async function restoreSupplyToTransit(supplyId) {
 
 
 
-    function saveAdminSupplyChanges(silent = false) {
-        const d = editingSupplyDraft;
-        if (!d) return;
-        syncDraftSupplyMeta();
-        const sup = supplies.find(x => x.id === d.supplyId);
-        if (!sup) return;
-
-        const isRec = d.status === 'received';
-        const cleanItems = d.items.filter(it => (isRec ? Number(it.qty) : Number(it.reqQty)) > 0);
-        if (cleanItems.length === 0) {
-            showNotice('В поставке должна остаться хотя бы одна позиция с количеством больше 0.', 'Пустой документ', '⚠️');
-            return;
-        }
-
-        if (sup.status === 'received') {
-            (sup.items || []).forEach(oldIt => {
-                const prod = products.find(p => String(p.sku).trim() === String(oldIt.sku).trim());
-                if (prod) {
-                    prod.stock = Math.max(0, (Number(prod.stock) || 0) - (Number(oldIt.qty) || 0));
-                }
-            });
-        }
-
-        let totalAmount = 0;
-        sup.items = cleanItems.map(it => {
-            const finalQty = isRec ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
-            const cost = +(Number(it.cost) || 0).toFixed(2);
-            totalAmount += cost * finalQty;
-
-            if (sup.status === 'received') {
-                const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
-                if (prod) {
-                    prod.stock = (Number(prod.stock) || 0) + finalQty;
-                    if (cost > 0) prod.lastCostPrice = cost;
-                }
-            }
-            return {
-                sku: it.sku,
-                name: it.name,
-                unit: it.unit,
-                reqQty: it.reqQty,
-                qty: finalQty,
-                cost: cost
-            };
-        });
-
-        sup.docNum = d.docNum || String(sup.id);
-        sup.date = d.date;
-        sup.note = d.note;
-        sup.totalAmount = +totalAmount.toFixed(2);
-
-        if (sup.status === 'received') {
-            localStorage.setItem('b2b_products', JSON.stringify(products));
-            renderAdminProducts();
-            if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
-            if (typeof renderCatalog === 'function') renderCatalog(false);
-        }
-                localStorage.setItem('b2b_supplies', JSON.stringify(supplies));
-        renderSuppliersTable();
-        if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
-        if (typeof renderSupplierCard === 'function') renderSupplierCard();
-        if (!silent) {
-            viewSupplyDetails(sup.id);
-            showNotice(`Изменения по поставке № ${sup.docNum} сохранены!`, 'Поставка обновлена', '✅');
-        }
-    }
-
+    
      function openEditSupplierPaymentModal(supplyId, paymentIdx) {
         const sup = supplies.find(x => x.id === supplyId);
         if (!sup || !Array.isArray(sup.payments) || !sup.payments[paymentIdx]) return;
@@ -7206,7 +7179,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (supSel) {
             const prevVal = supSel.value;
             const names = [...new Set([...(suppliers || []).map(s => String(s.name || '').trim()), ...(supplies || []).map(x => String(x.supplierName || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
-            supSel.innerHTML = '<option value="">Все поставщики</option>' + names.map(n => `<option value="${n.replace(/"/g, '&quot;')}">${n}</option>`).join('');
+            supSel.innerHTML = '<option value="">Все поставщики</option>' + names.map(n => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
             if (names.includes(prevVal)) supSel.value = prevVal;
         }
 
@@ -7216,7 +7189,7 @@ async function restoreSupplyToTransit(supplyId) {
         const sortMode = document.getElementById('supplySort')?.value || 'newest';
 
         let filtered = (supplies || []).filter(x => {
-            const itemsText = (x.items || []).map(i => `${i.sku} ${i.name}`).join(' ').toLowerCase();
+            const itemsText = (x.items || []).map(i => `${i.sku || ''} ${i.name || ''}`).join(' ').toLowerCase();
             const matchText = !search ||
                 String(x.docNum || x.id).toLowerCase().includes(search) ||
                 String(x.supplierName || '').toLowerCase().includes(search) ||
@@ -7250,7 +7223,6 @@ async function restoreSupplyToTransit(supplyId) {
         }
 
         if (filtered.length === 0) {
-
             tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:var(--text-muted); padding:20px;">Поставки не найдены</td></tr>';
             return;
         }
@@ -7262,7 +7234,7 @@ async function restoreSupplyToTransit(supplyId) {
                 ? `<button type="button" class="crm-link-btn" onclick="openSupplierCard(${sIdx})" style="font-size:13px; text-align:left;" title="Открыть карточку поставщика">${escapeHtml(x.supplierName)}</button>`
                 : escapeHtml(x.supplierName);
 
-            const itemsSummary = (x.items || []).map(i => `${escapeHtml(i.sku)} (${i.qty} ${escapeHtml(i.unit || 'шт.')})`).join(', ');
+            const itemsSummary = (x.items || []).map(i => `${escapeHtml(String(i.sku || ''))} (${Number(i.qty) || 0} ${escapeHtml(i.unit || 'шт.')})`).join(', ');
             const noteHint = x.note ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${escapeHtml(x.note)}</div>` : '';
             const { paid, left, isFull, isPartial } = getSupplierPaidInfo(x);
 
@@ -7271,11 +7243,10 @@ async function restoreSupplyToTransit(supplyId) {
             let actionsHtml = '';
 
             if (x.status === 'deleted') {
-    kindBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
-    statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${x.deleteReason || ''}</div>`;
-    actionsHtml = `<span style="color:var(--text-muted); font-size:11px;">Удалён</span>` +
-        `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть в заказ в пути">♻️ Восстановить</button>`;
-
+                kindBadge = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Удал</span>';
+                statusHtml = `<span class="badge" style="background:#fee2e2; color:#991b1b;">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${escapeHtml(x.deleteReason || '')}</div>`;
+                actionsHtml = `<span style="color:var(--text-muted); font-size:11px;">Удалён</span>` +
+                    `<button type="button" class="btn btn-outline" style="padding:4px 8px; font-size:12px;" onclick="restoreSupplyToTransit(${Number(x.id)})" title="Вернуть в заказ в пути">♻️ Восстановить</button>`;
             } else {
                 kindBadge = x.status === 'received'
                     ? '<span class="badge" style="background:#dbeafe; color:#1e40af;">Приход</span>'
@@ -7296,23 +7267,21 @@ async function restoreSupplyToTransit(supplyId) {
                     payPill = '<span class="badge" style="background:#fee2e2; color:#991b1b;">Не оплачен</span>';
                 }
 
-                                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">${stPill}${payPill}</div>${leftHint}`;
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap;">${stPill}${payPill}</div>${leftHint}`;
 
                 if (!isFull) {
-                    actionsHtml += `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmSupplyPaid(${x.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
+                    actionsHtml += `<button type="button" class="btn btn-success" style="padding:4px 8px; font-size:12px;" onclick="confirmSupplyPaid(${Number(x.id)})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
                 }
                 if (x.status === 'in_transit') {
-                    actionsHtml += `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="receiveSupplyToStock(${x.id})">Оприходовать</button>`;
+                    actionsHtml += `<button type="button" class="btn" style="padding:4px 8px; font-size:12px;" onclick="receiveSupplyToStock(${Number(x.id)})">Оприходовать</button>`;
                 }
             }
-
-
 
             const rowStyle = x.status === 'deleted' ? 'style="opacity: 0.72; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>` +
                 `<td>${kindBadge}</td>` +
-                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть поставку">№ ${x.docNum || x.id}</a></td>` +
-                `<td style="font-size:12px; white-space:nowrap;">${x.date}</td>` +
+                `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${Number(x.id)})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть поставку">№ ${escapeHtml(String(x.docNum || x.id))}</a></td>` +
+                `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(x.date || '')}</td>` +
                 `<td>${supCell}</td>` +
                 `<td style="font-size:12px; max-width:260px;">${itemsSummary}${noteHint}</td>` +
                 `<td class="price-cell"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${curr}</strong></td>` +
@@ -7322,6 +7291,171 @@ async function restoreSupplyToTransit(supplyId) {
         }).join('');
     }
 
+    function renderSupplyDetailEditor() {
+        const d = editingSupplyDraft;
+        if (!d) return;
+
+        const isReceived = d.status === 'received';
+        const isLocked = d.status === 'deleted';
+        const curr = escapeHtml(d.currency || 'EUR');
+
+        const titleEl = document.getElementById('supplyDetailTitle');
+        if (titleEl) {
+            const docLabel = isLocked ? 'Аннулированная поставка' : (isReceived ? 'Приходная накладная' : 'Заказ поставщику в пути');
+            titleEl.textContent = `${docLabel} № ${d.docNum}`;
+        }
+
+        let totalSum = 0, totalUnits = 0;
+        d.items.forEach(it => {
+            const activeQty = isReceived ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+            totalSum += (Number(it.cost) || 0) * activeQty;
+            totalUnits += activeQty;
+        });
+        totalSum = +totalSum.toFixed(2);
+
+        const disAttr = isLocked ? 'disabled' : '';
+        const reqDisAttr = (isLocked || isReceived) ? 'disabled' : '';
+        const recDisAttr = (isLocked || !isReceived) ? 'disabled' : '';
+
+        const canReturnToTransit = isLocked || isReceived;
+        const statusPills =
+            `<button type="button" onclick="restoreDraftSupplyFromModal()" ${!canReturnToTransit ? 'disabled' : ''} style="border:1px solid ${!isReceived && !isLocked ? '#f59e0b' : (canReturnToTransit ? '#cbd9ee' : 'transparent')}; background:${!isReceived && !isLocked ? '#fef3c7' : (canReturnToTransit ? '#fff' : '#f1f5f9')}; color:${!isReceived && !isLocked ? '#92400e' : (canReturnToTransit ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${canReturnToTransit ? 'pointer' : 'default'};" title="${canReturnToTransit ? 'Вернуть поставку в «Заказ в пути»' : ''}">Заказ в пути</button>` +
+            `<button type="button" onclick="convertDraftSupplyToReceived()" ${isReceived || isLocked ? 'disabled' : ''} style="border:1px solid ${isReceived && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${isReceived && !isLocked ? '#dbeafe' : '#fff'}; color:${isReceived && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isReceived || isLocked ? 'default' : 'pointer'};" title="Оприходовать товар на склад">Приход на склад</button>` +
+            `<button type="button" onclick="deleteDraftSupplyFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:4px 11px; font-size:12px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать поставку">Удалён</button>`;
+
+        const rowsHtml = d.items.map((it, i) => {
+            const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
+            const stockNow = prod ? (Number(prod.stock) || 0) : 0;
+            const activeQty = isReceived ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+            const costVal = Number(it.cost) || 0;
+            const rowSum = +(costVal * activeQty).toFixed(2);
+
+            const reqStyle = isReceived
+                ? 'width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
+                : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#1769e8;';
+            const recStyle = !isReceived
+                ? 'width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0;'
+                : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
+
+            return `<tr>` +
+                `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
+                `<td><strong>${escapeHtml(String(it.sku || ''))}</strong></td>` +
+                `<td style="max-width:260px;">${escapeHtml(String(it.name || ''))}</td>` +
+                `<td style="text-align:center;">${escapeHtml(String(it.unit || 'шт.'))}</td>` +
+                `<td style="text-align:center;"><input type="number" min="0" value="${Number(it.reqQty) || 0}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" style="${reqStyle}"></td>` +
+                `<td style="text-align:center;"><input type="number" min="0" value="${isReceived ? (Number(it.qty) || 0) : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" style="${recStyle}"></td>` +
+                `<td style="text-align:center;"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${costVal.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
+                `<td style="text-align:center;">${!isLocked ? `<button type="button" onclick="removeDraftSupplyItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
+            `</tr>`;
+        }).join('');
+
+        const addOpts = '<option value="">+ Добавить товар в поставку...</option>' +
+            (products || []).slice(0, 300).map(p => `<option value="${escapeHtml(String(p.sku || ''))}">${escapeHtml(String(p.sku || ''))} — ${escapeHtml(String(p.name || ''))} (ост: ${Number(p.stock) || 0})</option>`).join('');
+
+        document.getElementById('supplyDetailBody').innerHTML =
+            `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
+                `<div style="display:grid; grid-template-columns: 1.5fr 1fr; gap:16px; align-items:start;">` +
+                    `<div>` +
+                        `<div style="display:flex; gap:6px; align-items:center; margin-bottom:10px;">${statusPills} <span style="font-size:12px; color:var(--text-muted); margin-left:8px;">Склад: <strong>${isReceived ? 'Оприходован' : 'Не оприходован'}</strong></span></div>` +
+                        `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; font-size:12px;">` +
+                            `<div><span style="color:var(--text-muted);">Поставщик:</span> <strong>${escapeHtml(d.supplierName || '')}</strong></div>` +
+                            `<div><span style="color:var(--text-muted);">Получатель:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
+                            `<div><label style="font-size:11px; margin-bottom:2px;">№ Накладной / инвойса</label><input type="text" id="draftSupDocNum" value="${escapeHtml(d.docNum || '')}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
+                            `<div><label style="font-size:11px; margin-bottom:2px;">Дата документа</label><input type="text" id="draftSupDate" value="${escapeHtml(d.date || '')}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
+                        `</div>` +
+                    `</div>` +
+                    `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:4px;"><span style="color:var(--text-muted);">Позиций в накладной:</span><strong>${d.items.length}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-bottom:6px;"><span style="color:var(--text-muted);">Всего единиц:</span><strong>${totalUnits}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Итого по поставке:</strong></span><strong style="color:var(--primary);">${totalSum.toFixed(2)} ${curr}</strong></div>` +
+                    `</div>` +
+                `</div>` +
+            `</div>` +
+            (!isLocked ? `<div style="margin-bottom:8px; display:flex; gap:8px;"><input type="text" placeholder="Поиск товара для добавления..." oninput="filterDraftAddOptions(this.value, 'draftAddSupplySelect', true)" style="flex:1; min-height:34px; padding:4px 10px; font-size:13px;"><select id="draftAddSupplySelect" onchange="addDraftSupplyItem(this)" style="flex:2; font-size:13px; min-height:34px; padding:4px 10px;">${addOpts}</select></div>` : '') +
+            `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
+                `<table style="font-size:12px;">` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th style="text-align:center;">Ед.</th><th style="text-align:center;">Заказ</th><th style="text-align:center;">Приход</th><th style="text-align:center;">На складе</th><th style="text-align:right;">Цена (${curr})</th><th style="text-align:right;">Сумма (${curr})</th><th style="width:32px;"></th></tr></thead>` +
+                    `<tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в поставке</td></tr>'}</tbody>` +
+                `</table>` +
+            `</div>` +
+            `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к поставке</label><input type="text" id="draftSupNote" value="${escapeHtml(d.note || '')}" ${disAttr} placeholder="Комментарий, номер машины, ГТД..." style="min-height:34px; font-size:13px;"></div>`;
+
+        const footerEl = document.getElementById('supplyDetailFooter');
+        if (footerEl) {
+            footerEl.innerHTML =
+                (!isLocked ? `<button type="button" class="btn btn-success" onclick="saveAdminSupplyChanges()">💾 Сохранить изменения</button>` : '') +
+                `<button type="button" class="btn btn-outline" onclick="closeSupplyDetailModal()">Закрыть</button>`;
+        }
+    }
+
+    function saveAdminSupplyChanges(silent = false) {
+        const d = editingSupplyDraft;
+        if (!d) return;
+        syncDraftSupplyMeta();
+        const sup = supplies.find(x => x.id === d.supplyId);
+        if (!sup) return;
+
+        const isRec = d.status === 'received';
+        const cleanItems = d.items.filter(it => (isRec ? Number(it.qty) : Number(it.reqQty)) > 0);
+        if (cleanItems.length === 0) {
+            showNotice('В поставке должна остаться хотя бы одна позиция с количеством больше 0.', 'Пустой документ', '⚠️');
+            return;
+        }
+
+        if (sup.status === 'received') {
+            (sup.items || []).forEach(oldIt => {
+                const prod = products.find(p => String(p.sku).trim() === String(oldIt.sku).trim());
+                if (prod) {
+                    prod.stock = Math.max(0, (Number(prod.stock) || 0) - (Number(oldIt.qty) || 0));
+                }
+            });
+        }
+
+        let totalAmount = 0;
+        sup.items = cleanItems.map(it => {
+            const finalQty = isRec ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+            const cost = +(parseFloat(String(it.cost).replace(',', '.')) || 0).toFixed(2);
+            totalAmount += cost * finalQty;
+
+            if (sup.status === 'received') {
+                const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
+                if (prod) {
+                    prod.stock = (Number(prod.stock) || 0) + finalQty;
+                    if (cost > 0) prod.lastCostPrice = cost;
+                }
+            }
+            return {
+                sku: it.sku,
+                name: it.name,
+                unit: it.unit,
+                reqQty: Number(it.reqQty) || 0,
+                qty: finalQty,
+                cost: cost
+            };
+        });
+
+        sup.docNum = d.docNum || String(sup.id);
+        sup.date = d.date;
+        sup.note = d.note;
+        sup.totalAmount = +totalAmount.toFixed(2);
+
+        if (sup.status === 'received') {
+            safeStorageSet('b2b_products', products);
+            if (typeof renderAdminProducts === 'function') renderAdminProducts();
+            if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+            if (typeof renderCatalog === 'function') renderCatalog(false);
+        }
+        safeStorageSet('b2b_supplies', supplies);
+        if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+        if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
+        if (typeof renderSupplierCard === 'function') renderSupplierCard();
+        if (!silent) {
+            viewSupplyDetails(sup.id);
+            showNotice(`Изменения по поставке № ${sup.docNum} сохранены!`, 'Поставка обновлена', '✅');
+        }
+    }
     async function confirmSupplyPaid(supplyId) {
         const sup = supplies.find(x => x.id === supplyId);
         if (!sup || sup.status === 'deleted') return;
