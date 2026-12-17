@@ -462,21 +462,100 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         fetchNbrbRate(false);
     }
 
-    async function fetchNbrbRate(manualAlert) {
+    async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
+        const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
         try {
-            const host = ['api', 'nbrb', 'by'].join('.');
-            const path = ['exrates', 'rates', 'EUR?parammode=2'].join('/');
-            const resp = await fetch('https://' + host + '/' + path);
-            const data = await resp.json();
-            if (data && data.Cur_OfficialRate) {
-                settings.eurRate = data.Cur_OfficialRate;
-                safeStorageSet('b2b_settings', settings);
-                applySettingsToUI();
-                if (currentClient) { renderCatalog(false); updateCart(); }
-                if (manualAlert) showNotice(`Курс НБРБ обновлен: 1 EUR = ${settings.eurRate} BYN`, 'Курс обновлен', '💱');
+            const resp = await fetch(url, { signal: ctrl ? ctrl.signal : undefined, cache: 'no-store' });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            return await resp.json();
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    }
+
+    async function fetchNbrbRate(manualAlert) {
+        const nbrbUrl = 'https://api.nbrb.by/exrates/rates/EUR?parammode=2';
+        const nbrbAltUrl = 'https://api.nbrb.by/exrates/rates/451';
+        const sources = [
+            {
+                name: 'НБРБ',
+                run: async () => {
+                    const d = await fetchJsonWithTimeout(nbrbUrl);
+                    const val = Number(d && d.Cur_OfficialRate);
+                    const scale = Number((d && d.Cur_Scale) || 1);
+                    if (!(val > 0)) throw new Error('Некорректный ответ НБРБ');
+                    return { rate: +(val / scale).toFixed(4), date: (d && d.Date ? String(d.Date).slice(0, 10) : '') };
+                }
+            },
+            {
+                name: 'НБРБ (ID 451)',
+                run: async () => {
+                    const d = await fetchJsonWithTimeout(nbrbAltUrl);
+                    const val = Number(d && d.Cur_OfficialRate);
+                    const scale = Number((d && d.Cur_Scale) || 1);
+                    if (!(val > 0)) throw new Error('Некорректный ответ НБРБ (451)');
+                    return { rate: +(val / scale).toFixed(4), date: (d && d.Date ? String(d.Date).slice(0, 10) : '') };
+                }
+            },
+            {
+                name: 'НБРБ (через CORS-прокси)',
+                run: async () => {
+                    const d = await fetchJsonWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(nbrbUrl), 8000);
+                    const val = Number(d && d.Cur_OfficialRate);
+                    const scale = Number((d && d.Cur_Scale) || 1);
+                    if (!(val > 0)) throw new Error('Прокси не вернул курс НБРБ');
+                    return { rate: +(val / scale).toFixed(4), date: (d && d.Date ? String(d.Date).slice(0, 10) : '') };
+                }
+            },
+            {
+                name: 'open.er-api.com (резерв)',
+                run: async () => {
+                    const d = await fetchJsonWithTimeout('https://open.er-api.com/v6/latest/EUR', 7000);
+                    const val = Number(d && d.rates && d.rates.BYN);
+                    if (!(val > 0)) throw new Error('Нет курса BYN в ответе open.er-api.com');
+                    return { rate: +val.toFixed(4), date: new Date().toISOString().slice(0, 10) };
+                }
             }
-        } catch (e) {
-            if (manualAlert) showNotice('Не удалось получить курс с сайта НБРБ.', 'Ошибка сети', '🌐');
+        ];
+
+        const btn = document.querySelector('button[onclick="fetchNbrbRate(true)"]');
+        const prevBtnText = btn ? btn.textContent : '';
+        if (manualAlert && btn) { btn.disabled = true; btn.textContent = '⏳ Обновление…'; }
+
+        const errors = [];
+        try {
+            for (const s of sources) {
+                try {
+                    const res = await s.run();
+                    settings.eurRate = res.rate;
+                    settings.eurRateSource = s.name;
+                    settings.eurRateDate = res.date || new Date().toISOString().slice(0, 10);
+                    safeStorageSet('b2b_settings', settings);
+                    applySettingsToUI();
+                    if (currentClient) { renderCatalog(false); updateCart(); }
+                    if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+                    if (window.crmUpdateStats) window.crmUpdateStats();
+                    if (manualAlert) {
+                        const dateNote = settings.eurRateDate ? ` (на ${settings.eurRateDate})` : '';
+                        showNotice(`Курс обновлён из источника «${s.name}»: 1 EUR = ${settings.eurRate.toFixed(4)} BYN${dateNote}.`, 'Курс обновлён', '💱');
+                    }
+                    return true;
+                } catch (err) {
+                    errors.push(`${s.name}: ${err && err.message ? err.message : 'ошибка сети'}`);
+                }
+            }
+            if (manualAlert) {
+                showNotice(
+                    'Не удалось автоматически получить курс (ни напрямую с НБРБ, ни через резервные источники). Проверьте интернет/VPN или введите курс вручную в поле EUR НБРБ.',
+                    'Ошибка получения курса',
+                    '🌐'
+                );
+                console.warn('fetchNbrbRate errors:', errors);
+            }
+            return false;
+        } finally {
+            if (manualAlert && btn) { btn.disabled = false; btn.textContent = prevBtnText || '↻ НБРБ'; }
         }
     }
 
@@ -1112,6 +1191,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         safeStorageSet('b2b_settings', settings);
         applySettingsToUI();
         if (currentClient) { renderCatalog(false); updateCart(); }
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showToast(`Курс сохранён: 1 EUR = ${(Number(settings.eurRate) || 0).toFixed(4)} BYN`, 'success');
     }
 
     async function saveSettings() {
