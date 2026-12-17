@@ -5903,7 +5903,7 @@ async function restoreSupplyToTransit(supplyId) {
         const ops = ledger.ops.map(item => {
             if (item.kind === 'receipt') {
                 const x = item.supply;
-                const { isFull, left } = getSupplyPaidInfo(x);
+                const { isFull, left } = getSupplierPaidInfo(x);
                 return {
                     sortId: item.sortId,
                     type: 'Приход',
@@ -6003,6 +6003,11 @@ async function restoreSupplyToTransit(supplyId) {
                 ? `<span style="color:var(--danger);">Наш долг поставщику: ${Math.abs(saldo).toFixed(2)} ${curr}</span>`
                 : `<span style="color:var(--text-muted);">0.00 ${curr} (расчёты закрыты)</span>`);
 
+        const freeSupAdvForBtn = getSupplierFreeAdvance(s);
+        const unpaidSupForBtn = getSupplierUnpaidSuppliesForAllocation(s);
+        const canApplySupAdvance = freeSupAdvForBtn > 0.009 && unpaidSupForBtn.length > 0;
+        const maxApplySupAmt = canApplySupAdvance ? Math.min(freeSupAdvForBtn, unpaidSupForBtn.reduce((sum, u) => sum + u.left, 0)) : 0;
+
         const reqParts = [
             s.unp ? `УНП ${s.unp}` : '',
             s.bankAccount ? `Р/с ${s.bankAccount}` : '',
@@ -6027,6 +6032,7 @@ async function restoreSupplyToTransit(supplyId) {
                         `<button type="button" class="btn btn-success" onclick="openAdminNewSupplyModal(${idx})">+ Новая поставка</button>` +
                         `<button type="button" class="btn" onclick="openAdminSupplierPayModal(${idx})">💳 Внести платёж</button>` +
                         `<button type="button" class="btn btn-outline" onclick="exportSupplierReconciliationExcel(${idx})">📊 Сверка Excel</button>` +
+                        (canApplySupAdvance ? `<button type="button" class="btn btn-outline" style="color:var(--primary); border-color:var(--primary);" onclick="applySupplierAdvanceToUnpaid(${idx})">⚡ Зачесть аванс (${maxApplySupAmt.toFixed(2)} ${curr})</button>` : '') +
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="refundSupplierBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
                     '</div>' +
 
@@ -6146,7 +6152,118 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('adminSupplierPayModal').style.display = 'none';
     }
 
-        function onSupPaySupplierChange() {
+    function getSupplierFreeAdvance(s) {
+        if (!s) return 0;
+        const freeAdvance = Array.isArray(s.directPayments)
+            ? s.directPayments.reduce((sum, dp) => sum + Math.max(0, Number(dp.amount) || 0), 0)
+            : 0;
+        const alreadyRefunded = Array.isArray(s.refundHistory)
+            ? s.refundHistory.reduce((sum, r) => sum + Math.max(0, Number(r.amount) || 0), 0)
+            : 0;
+        return Math.max(0, +(freeAdvance - alreadyRefunded).toFixed(2));
+    }
+
+    function getSupplierUnpaidSuppliesForAllocation(s) {
+        if (!s) return [];
+        const supList = supplies.filter(x => isSupplyForSupplier(x, s) && x.status !== 'deleted');
+        const list = [];
+        supList.forEach(x => {
+            const info = getSupplierPaidInfo(x);
+            if (info.left <= 0.009) return;
+            const isReceived = x.status === 'received';
+            list.push({
+                supply: x,
+                total: info.total,
+                paid: info.paid,
+                left: info.left,
+                priority: isReceived ? 1 : 2,
+                sortTs: parseRuDateToTs(isReceived ? (x.receivedAt || x.date) : x.date, x.id)
+            });
+        });
+        list.sort((a, b) => (a.priority - b.priority) || (a.sortTs - b.sortTs) || (a.supply.id - b.supply.id));
+        return list;
+    }
+
+    function applyPaymentToSupply(supply, amount, meta) {
+        const payVal = +Number(amount).toFixed(2);
+        if (!supply || payVal <= 0.009) return { applied: 0, becameFull: false };
+        if (!Array.isArray(supply.payments)) supply.payments = [];
+        supply.payments.push({
+            amount: payVal,
+            date: meta.date,
+            docNum: meta.docNum || 'п/п',
+            method: meta.method || 'Безнал (р/с)',
+            note: meta.note || ''
+        });
+        const info = getSupplierPaidInfo(supply);
+        supply.paidAmount = info.paid;
+        return { applied: payVal, becameFull: info.isFull, left: info.left };
+    }
+
+    function ensureSupplierPaymentAllocationUI() {
+        if (document.getElementById('supPayAllocWrap')) return;
+        const docNumEl = document.getElementById('supPayDocNum');
+        if (!docNumEl || !docNumEl.parentElement || !docNumEl.parentElement.parentElement) return;
+        const grid = docNumEl.parentElement.parentElement;
+        const wrap = document.createElement('div');
+        wrap.id = 'supPayAllocWrap';
+        wrap.style.gridColumn = '1 / -1';
+        wrap.innerHTML =
+            '<label>Распределение оплаты</label>' +
+            '<select id="supPayAllocMode" onchange="onSupPayAllocChange()">' +
+                '<option value="fifo">Автоматически закрывать неоплаченные (FIFO)</option>' +
+                '<option value="supply">Конкретная поставка / накладная</option>' +
+                '<option value="advance">Без привязки (в свободный аванс)</option>' +
+            '</select>' +
+            '<div id="supPayDocSelectWrap" style="display:none; margin-top:8px;">' +
+                '<label style="font-size:12px;">Выберите поставку или приходную накладную</label>' +
+                '<select id="supPayDocSelect" onchange="onSupPayDocChange()"></select>' +
+            '</div>' +
+            '<div id="supPayAllocHint" style="margin-top:6px; font-size:11px; color:var(--text-muted);"></div>';
+        grid.appendChild(wrap);
+    }
+
+    function updateSupPayAllocHint() {
+        const hintEl = document.getElementById('supPayAllocHint');
+        if (!hintEl) return;
+        const idx = parseInt(document.getElementById('supPaySupplierSelect')?.value, 10);
+        const s = suppliers[idx];
+        if (!s) return;
+        const curr = s.currency || 'EUR';
+        const mode = document.getElementById('supPayAllocMode')?.value || 'fifo';
+        const unpaid = getSupplierUnpaidSuppliesForAllocation(s);
+        const freeAdv = getSupplierFreeAdvance(s);
+
+        if (mode === 'advance') {
+            hintEl.textContent = `Вся сумма зачислится в свободную предоплату поставщику (текущий свободный аванс: ${freeAdv.toFixed(2)} ${curr}).`;
+        } else if (mode === 'supply') {
+            const supId = parseInt(document.getElementById('supPayDocSelect')?.value, 10);
+            const target = unpaid.find(u => u.supply.id === supId);
+            if (target) {
+                const kind = target.supply.status === 'received' ? 'приходную накладную' : 'заказ в пути';
+                hintEl.textContent = `Оплата пойдёт на ${kind} № ${target.supply.docNum || target.supply.id} (остаток ${target.left.toFixed(2)} ${curr}). Излишек — в свободный аванс.`;
+            } else {
+                hintEl.textContent = 'Неоплаченных поставок нет — вся сумма пойдёт в свободный аванс.';
+            }
+        } else {
+            if (unpaid.length > 0) {
+                const totalUnpaid = unpaid.reduce((sum, u) => sum + u.left, 0);
+                hintEl.textContent = `Сначала закроются оприходованные накладные, затем заказы в пути (всего ${unpaid.length} шт. на ${totalUnpaid.toFixed(2)} ${curr}). Остаток — в свободный аванс.`;
+            } else {
+                hintEl.textContent = 'У поставщика нет неоплаченных поставок — сумма зачислится в свободный аванс.';
+            }
+        }
+    }
+
+    function onSupPayAllocChange() {
+        const mode = document.getElementById('supPayAllocMode')?.value || 'fifo';
+        const docWrap = document.getElementById('supPayDocSelectWrap');
+        if (docWrap) docWrap.style.display = mode === 'supply' ? 'block' : 'none';
+        updateSupPayAllocHint();
+    }
+
+    function onSupPaySupplierChange() {
+        ensureSupplierPaymentAllocationUI();
         const idx = parseInt(document.getElementById('supPaySupplierSelect')?.value, 10);
         const s = suppliers[idx];
         if (!s) return;
@@ -6156,11 +6273,45 @@ async function restoreSupplyToTransit(supplyId) {
 
         const saldo = getSupplierRealSaldo(s);
         const ourDebt = saldo < -0.009 ? Math.abs(saldo) : 0;
+        const unpaid = getSupplierUnpaidSuppliesForAllocation(s);
+
+        const docSel = document.getElementById('supPayDocSelect');
+        if (docSel) {
+            if (unpaid.length === 0) {
+                docSel.innerHTML = '<option value="">Нет неоплаченных поставок</option>';
+            } else {
+                docSel.innerHTML = unpaid.map(u => {
+                    const kind = u.supply.status === 'received' ? 'Приход' : 'В пути';
+                    return `<option value="${u.supply.id}">${kind} № ${escapeHtml(u.supply.docNum || u.supply.id)} от ${escapeHtml(u.supply.date || '')} — ост. ${u.left.toFixed(2)} ${curr} (из ${u.total.toFixed(2)})</option>`;
+                }).join('');
+            }
+        }
+
+        const modeSel = document.getElementById('supPayAllocMode');
+        if (modeSel) {
+            modeSel.value = unpaid.length > 0 ? 'fifo' : 'advance';
+        }
+        onSupPayAllocChange();
+
         const amtInp = document.getElementById('supPayAmount');
-        if (amtInp) amtInp.value = ourDebt > 0 ? ourDebt.toFixed(2) : '';
+        if (amtInp) {
+            if (ourDebt > 0) amtInp.value = ourDebt.toFixed(2);
+            else if (unpaid.length > 0) amtInp.value = unpaid[0].left.toFixed(2);
+            else amtInp.value = '';
+        }
     }
 
-    function onSupPayDocChange() {}
+    function onSupPayDocChange() {
+        const idx = parseInt(document.getElementById('supPaySupplierSelect')?.value, 10);
+        const s = suppliers[idx];
+        const supId = parseInt(document.getElementById('supPayDocSelect')?.value, 10);
+        if (s && supId) {
+            const target = getSupplierUnpaidSuppliesForAllocation(s).find(u => u.supply.id === supId);
+            const amtInp = document.getElementById('supPayAmount');
+            if (target && amtInp) amtInp.value = target.left.toFixed(2);
+        }
+        updateSupPayAllocHint();
+    }
 
     function submitAdminSupplierPayment() {
         const idx = parseInt(document.getElementById('supPaySupplierSelect')?.value, 10);
@@ -6177,22 +6328,135 @@ async function restoreSupplyToTransit(supplyId) {
         const docNum = (document.getElementById('supPayDocNum').value || '').trim() || (method === 'Взаимозачёт' ? 'Акт' : 'п/п');
         const customNote = (document.getElementById('supPayNote').value || '').trim();
         const dateStr = (document.getElementById('supPayDate').value || '').trim() || new Date().toLocaleString('ru-RU');
+        const allocMode = document.getElementById('supPayAllocMode')?.value || 'fifo';
 
-        if (!Array.isArray(s.directPayments)) s.directPayments = [];
-        s.directPayments.push({
-            createdAt: Date.now(),
-            date: dateStr,
-            amount: paySum,
-            docNum,
-            note: customNote ? `${method}: ${customNote}` : `${method}: Оплата`
-        });
+        let remaining = paySum;
+        let touchedSupplies = false;
+        const allocatedParts = [];
 
+        if (allocMode === 'fifo') {
+            const unpaid = getSupplierUnpaidSuppliesForAllocation(s);
+            for (const item of unpaid) {
+                if (remaining <= 0.009) break;
+                const take = +Math.min(remaining, item.left).toFixed(2);
+                const note = customNote ? `${method}: ${customNote}` : `${method}: Автозачёт`;
+                applyPaymentToSupply(item.supply, take, { date: dateStr, docNum, method, note });
+                allocatedParts.push(`№${item.supply.docNum || item.supply.id} (${take.toFixed(2)} ${curr})`);
+                remaining = +(remaining - take).toFixed(2);
+                touchedSupplies = true;
+            }
+        } else if (allocMode === 'supply') {
+            const supId = parseInt(document.getElementById('supPayDocSelect')?.value, 10);
+            const target = getSupplierUnpaidSuppliesForAllocation(s).find(u => u.supply.id === supId);
+            if (target && target.left > 0.009) {
+                const take = +Math.min(remaining, target.left).toFixed(2);
+                const note = customNote ? `${method}: ${customNote}` : `${method}: Оплата поставке`;
+                applyPaymentToSupply(target.supply, take, { date: dateStr, docNum, method, note });
+                allocatedParts.push(`№${target.supply.docNum || target.supply.id} (${take.toFixed(2)} ${curr})`);
+                remaining = +(remaining - take).toFixed(2);
+                touchedSupplies = true;
+            }
+        }
+
+        if (remaining > 0.009) {
+            if (!Array.isArray(s.directPayments)) s.directPayments = [];
+            s.directPayments.push({
+                createdAt: Date.now(),
+                date: dateStr,
+                amount: remaining,
+                docNum,
+                note: customNote
+                    ? `${method}: ${customNote}${allocatedParts.length ? ' (остаток в аванс)' : ''}`
+                    : `${method}: ${allocatedParts.length ? 'Остаток в аванс' : 'Оплата / аванс'}`
+            });
+        }
+
+        if (touchedSupplies) safeStorageSet('b2b_supplies', supplies);
         safeStorageSet('b2b_suppliers', suppliers);
         closeAdminSupplierPayModal();
         renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
-        showNotice(`Оплата поставщику «${s.name}» на сумму ${paySum.toFixed(2)} ${curr} проведена!`, 'Платёж проведён', '✅');
+
+        const msgParts = [];
+        if (allocatedParts.length) msgParts.push(`Закрыто по поставкам: ${allocatedParts.join(', ')}.`);
+        if (remaining > 0.009) msgParts.push(`В свободный аванс: ${remaining.toFixed(2)} ${curr}.`);
+        showNotice(`Оплата поставщику «${s.name}» на сумму ${paySum.toFixed(2)} ${curr} проведена. ${msgParts.join(' ')}`, 'Платёж проведён', '✅');
+    }
+
+    async function applySupplierAdvanceToUnpaid(idx) {
+        const s = suppliers[idx];
+        if (!s) return;
+        const curr = s.currency || 'EUR';
+        const freeAdv = getSupplierFreeAdvance(s);
+        const unpaid = getSupplierUnpaidSuppliesForAllocation(s);
+        if (freeAdv <= 0.009 || unpaid.length === 0) {
+            showNotice('Нет свободного аванса или неоплаченных поставок для зачёта.', 'Нечего зачесть', 'ℹ️');
+            return;
+        }
+        const totalUnpaid = +unpaid.reduce((sum, u) => sum + u.left, 0).toFixed(2);
+        const toApply = +Math.min(freeAdv, totalUnpaid).toFixed(2);
+
+        const ok = await showConfirm(
+            `Зачесть ${toApply.toFixed(2)} ${curr} из свободного аванса у поставщика «${s.name}» в счёт закрытия неоплаченных поставок (${unpaid.length} шт., оприходованные накладные в приоритете)? Общее сальдо не изменится.`,
+            'Зачёт аванса поставщику',
+            '✅'
+        );
+        if (!ok) return;
+
+        let toDeduct = toApply;
+        const srcDocNums = [];
+        if (Array.isArray(s.directPayments)) {
+            s.directPayments.sort((a, b) => (a.createdAt || parseRuDateToTs(a.date, 0)) - (b.createdAt || parseRuDateToTs(b.date, 0)));
+            for (let i = 0; i < s.directPayments.length && toDeduct > 0.009; i++) {
+                const dp = s.directPayments[i];
+                const amt = +(Number(dp.amount) || 0).toFixed(2);
+                if (amt <= 0.009) continue;
+                const take = +Math.min(toDeduct, amt).toFixed(2);
+                dp.amount = +(amt - take).toFixed(2);
+                if (dp.docNum && !srcDocNums.includes(dp.docNum)) srcDocNums.push(dp.docNum);
+                toDeduct = +(toDeduct - take).toFixed(2);
+            }
+            s.directPayments = s.directPayments.filter(dp => (Number(dp.amount) || 0) > 0.009);
+        }
+
+        const actuallyMoved = +(toApply - toDeduct).toFixed(2);
+        let remaining = actuallyMoved;
+        const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const docLabel = srcDocNums.length ? srcDocNums.join(', ') : 'Аванс';
+        const closedParts = [];
+
+        for (const item of unpaid) {
+            if (remaining <= 0.009) break;
+            const take = +Math.min(remaining, item.left).toFixed(2);
+            applyPaymentToSupply(item.supply, take, {
+                date: nowStr,
+                docNum: docLabel,
+                method: 'Взаимозачёт',
+                note: 'Перенос из свободного аванса'
+            });
+            closedParts.push(`№${item.supply.docNum || item.supply.id} (${take.toFixed(2)} ${curr})`);
+            remaining = +(remaining - take).toFixed(2);
+        }
+
+        if (remaining > 0.009) {
+            if (!Array.isArray(s.directPayments)) s.directPayments = [];
+            s.directPayments.push({
+                createdAt: Date.now(),
+                date: nowStr,
+                amount: remaining,
+                docNum: docLabel,
+                note: 'Остаток свободного аванса'
+            });
+        }
+
+        safeStorageSet('b2b_supplies', supplies);
+        safeStorageSet('b2b_suppliers', suppliers);
+
+        renderSuppliersTable();
+        if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
+        if (typeof renderSupplierCard === 'function') renderSupplierCard();
+        showNotice(`Зачтено ${actuallyMoved.toFixed(2)} ${curr} из аванса по поставкам: ${closedParts.join(', ')}.`, 'Аванс зачтён', '✅');
     }
 
     async function refundSupplierBalance(idx, maxSum) {
