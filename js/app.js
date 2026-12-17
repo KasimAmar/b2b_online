@@ -2926,18 +2926,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         sel.value = '';
         if (!prod) return;
                const existing = editingOrderDraft.items.find(it => String(it.sku) === String(prod.sku));
-        if (existing) {
-            existing.qty += 1;
-            existing.reqQty += 1;
-        } else {
+        if (!existing) {
             const priceByn = calcClientPriceBynNoVat(prod.price, editingOrderDraft.discount, editingOrderDraft.rate);
             editingOrderDraft.items.push({
                 sku: prod.sku,
                 name: prod.name,
 
                 unit: prod.unit || 'шт.',
-                reqQty: 1,
-                qty: 1,
+                reqQty: 0,
+                qty: 0,
                 baseEur: Number(prod.price) || 0,
                 priceByn: priceByn,
                 weight: Number(prod.weight) || 0
@@ -7427,16 +7424,13 @@ let editingSupplyDraft = null;
         sel.value = '';
         if (!prod) return;
         const existing = editingSupplyDraft.items.find(it => String(it.sku) === String(prod.sku));
-        if (existing) {
-            existing.qty += 1;
-            existing.reqQty += 1;
-        } else {
+        if (!existing) {
             editingSupplyDraft.items.push({
                 sku: prod.sku,
                 name: prod.name,
                 unit: prod.unit || 'шт.',
-                reqQty: 1,
-                qty: 1,
+                reqQty: 0,
+                qty: 0,
                 cost: +(Number(prod.lastCostPrice ?? prod.price ?? 0)).toFixed(2)
             });
         }
