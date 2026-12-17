@@ -7874,20 +7874,22 @@ let editingSupplyDraft = null;
                 ? ' <span style="color:#92400e;">(вес не заполнен — распределено по сумме)</span>'
                 : '';
             const rate = calc.gtdRate || 0;
-            const bynLine = (curr === 'EUR' && rate > 0)
-                ? `<div style="font-size:10px; color:var(--text-muted); margin-top:3px; line-height:1.35;">` +
-                  `<div>Инвойс ${(calc.itemsTotal * rate).toFixed(2)} • ` +
-                  `Пошлины +${(calc.dutyTotal * rate).toFixed(2)} • ` +
-                  `Общие затраты +${(calc.commonCostsTotal * rate).toFixed(2)} • ` +
-                  `Итого себест. ${(calc.grandTotal * rate).toFixed(2)} BYN</div>` +
-                  `<div>В BYN (курс ${rate.toFixed(4)})</div>` +
-                  `</div>`
-                : '';
+            const showByn = curr === 'EUR' && rate > 0;
             sumEl.innerHTML =
-                `Инвойс: <strong>${calc.itemsTotal.toFixed(2)}</strong> • ` +
-                `Пошлины: <strong style="color:#92400e;">+${calc.dutyTotal.toFixed(2)}</strong> • ` +
-                `Общие затраты: <strong>+${calc.commonCostsTotal.toFixed(2)}</strong> • ` +
-                `Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong>${modeNote}${bynLine}`;
+                `<div style="display:grid; grid-template-columns: repeat(4, auto); column-gap:18px; row-gap:2px; align-items:baseline;">` +
+                    `<span>Инвойс: <strong>${calc.itemsTotal.toFixed(2)}</strong></span>` +
+                    `<span>Пошлины: <strong style="color:#92400e;">+${calc.dutyTotal.toFixed(2)}</strong></span>` +
+                    `<span>Общие затраты: <strong>+${calc.commonCostsTotal.toFixed(2)}</strong></span>` +
+                    `<span>Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong></span>` +
+                    (showByn
+                        ? `<span style="font-size:10px; color:var(--text-muted);">Инвойс: ${(calc.itemsTotal * rate).toFixed(2)}</span>` +
+                          `<span style="font-size:10px; color:var(--text-muted);">Пошлины: +${(calc.dutyTotal * rate).toFixed(2)}</span>` +
+                          `<span style="font-size:10px; color:var(--text-muted);">Общие затраты: +${(calc.commonCostsTotal * rate).toFixed(2)}</span>` +
+                          `<span style="font-size:10px; color:var(--text-muted);">Итого себест.: ${(calc.grandTotal * rate).toFixed(2)} BYN</span>`
+                        : '') +
+                `</div>` +
+                (showByn ? `<div style="font-size:10px; color:var(--text-muted); margin-top:2px;">В BYN (курс ${rate.toFixed(4)})</div>` : '') +
+                modeNote;
         }
     }
 
