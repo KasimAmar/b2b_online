@@ -1895,6 +1895,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
     function renderOrdersTable() {
         const tbody = document.getElementById('ordersTableBody'); if (!tbody) return;
+        const ordTable = tbody.closest('table');
+        if (ordTable) {
+            const ths = ordTable.querySelectorAll('thead th');
+            if (ths[4] && ths[4].textContent.trim() === 'Позиции') {
+                ths[4].textContent = 'Сумма (€)';
+            }
+        }
         populateOrderClients();
         const now = Date.now();
         const search = (document.getElementById('orderSearchInput')?.value || '').trim().toLowerCase();
@@ -2060,7 +2067,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 <td style="font-size: 12px;">${escapeHtml(o.date)}</td>
                 <td>${clientCell}</td>
 
-                <td style="font-size: 12px; max-width: 260px;">${itemsSummary}${termsHint}</td>
+                <td style="font-size: 12px; white-space: nowrap;" title="${escapeHtml((o.items || []).map(it => `${it.sku} (${it.qty} ${it.unit || 'шт.'})`).join(', '))}">${(() => {
+                    const rate = Number(o.rate) || Number(settings.eurRate) || 0;
+                    const eurVal = rate > 0 ? (Number(o.totalWithVat || 0) / rate) : 0;
+                    const cntText = `${(o.items || []).length} поз.`;
+                    const metaLine = o.paymentTermText
+                        ? `${cntText} • ${escapeHtml(o.paymentTermText)}${o.deliveryTermText ? ' • ' + escapeHtml(o.deliveryTermText) : ''}`
+                        : cntText;
+                    return (rate > 0 ? `<strong>${eurVal.toFixed(2)} €</strong>` : '<span style="color:var(--text-muted);">—</span>') +
+                        `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${metaLine}</div>`;
+                })()}</td>
                 <td class="price-cell"><strong>${Number(o.totalWithVat || 0).toFixed(2)}${BYN_ICON}</strong></td>
                 <td>${statusHtml}</td>
                 <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">${actionsHtml}</div></td>
@@ -7111,6 +7127,18 @@ let editingSupplyDraft = null;
         const supSel = document.getElementById('supplySupplierFilter');
         if (!tbody) return;
 
+        const supTable = tbody.closest('table');
+        if (supTable) {
+            const ths = supTable.querySelectorAll('thead th');
+            if (ths[4] && ths[4].textContent.trim() === 'Позиции') {
+                ths[4].textContent = '№ ГТД';
+            }
+        }
+        const supSearchEl = document.getElementById('supplySearchInput');
+        if (supSearchEl && !supSearchEl.placeholder.includes('ГТД')) {
+            supSearchEl.placeholder = 'Поиск по № накладной, ГТД, поставщику или артикулу...';
+        }
+
         if (supSel) {
             const prevVal = supSel.value;
             const names = [...new Set([...(suppliers || []).map(s => String(s.name || '').trim()), ...(supplies || []).map(x => String(x.supplierName || '').trim())].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ru'));
@@ -7223,7 +7251,7 @@ let editingSupplyDraft = null;
                 `<td><a href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" style="color:var(--primary); font-weight:700; text-decoration:none;" title="Открыть поставку">№ ${escapeHtml(x.docNum || x.id)}</a></td>` +
                 `<td style="font-size:12px; white-space:nowrap;">${escapeHtml(x.date)}</td>` +
                 `<td>${supCell}</td>` +
-                `<td style="font-size:12px; max-width:260px;">${itemsSummary}${noteHint}</td>` +
+                `<td style="font-size:12px; max-width:260px; white-space:nowrap;" title="${escapeHtml(itemsSummary)}">${x.gtdNum ? `<strong>${escapeHtml(x.gtdNum)}</strong>` : '<span style="color:var(--text-muted);">—</span>'}${noteHint}</td>` +
                 `<td class="price-cell"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${curr}</strong></td>` +
                 `<td>${statusHtml}</td>` +
                 `<td><div style="display:flex; gap:6px; align-items:center; justify-content:flex-end; flex-wrap:wrap;">${actionsHtml}</div></td>` +
