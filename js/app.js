@@ -2605,8 +2605,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
                 `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}</td>` +
-                `<td class="crm-text-center"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" style="${reqInputStyle}"></td>` +
-                `<td class="crm-text-center"><input type="number" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" style="${naklInputStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
@@ -3065,6 +3065,25 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         }
     }
 
+    function handleDraftQtyEnter(e, forSupply) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        window._crmRefocusComboAfterQty = forSupply ? 'supplyAddComboInput' : 'orderAddComboInput';
+        if (typeof e.target.onchange === 'function') {
+            e.target.onchange();
+        } else {
+            e.target.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        setTimeout(() => {
+            const targetId = window._crmRefocusComboAfterQty;
+            window._crmRefocusComboAfterQty = null;
+            if (targetId) {
+                const searchInp = document.getElementById(targetId);
+                if (searchInp) { searchInp.focus(); }
+            }
+        }, 30);
+    }
+
     function selectProductComboItem(comboId, idx, forSupply) {
         const st = _crmComboState[comboId];
         if (!st || !st.items || !st.items[idx]) return;
@@ -3073,15 +3092,42 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (forSupply) {
             addDraftSupplyItem({ value: sku });
             setTimeout(() => {
+                const draft = editingSupplyDraft;
+                const rowIdx = draft && Array.isArray(draft.items)
+                    ? draft.items.findIndex(it => String(it.sku) === String(sku))
+                    : -1;
+                if (rowIdx >= 0) {
+                    const isRec = draft.status === 'received';
+                    const qtyEl = document.getElementById((isRec ? 'draftSupQty_' : 'draftSupReqQty_') + rowIdx);
+                    if (qtyEl && !qtyEl.disabled) {
+                        qtyEl.focus();
+                        qtyEl.select();
+                        qtyEl.scrollIntoView({ block: 'nearest' });
+                        return;
+                    }
+                }
                 const inp = document.getElementById('supplyAddComboInput');
                 if (inp) inp.focus();
-            }, 20);
+            }, 25);
         } else {
             addDraftItemFromSelect({ value: sku });
             setTimeout(() => {
+                const draft = editingOrderDraft;
+                const rowIdx = draft && Array.isArray(draft.items)
+                    ? draft.items.findIndex(it => String(it.sku) === String(sku))
+                    : -1;
+                if (rowIdx >= 0) {
+                    const qtyEl = document.getElementById((draft.isShipped ? 'draftOrderQty_' : 'draftOrderReqQty_') + rowIdx);
+                    if (qtyEl && !qtyEl.disabled) {
+                        qtyEl.focus();
+                        qtyEl.select();
+                        qtyEl.scrollIntoView({ block: 'nearest' });
+                        return;
+                    }
+                }
                 const inp = document.getElementById('orderAddComboInput');
                 if (inp) inp.focus();
-            }, 20);
+            }, 25);
         }
     }
 
@@ -7219,8 +7265,8 @@ let editingSupplyDraft = null;
                 `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
                 `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}</td>` +
-                `<td class="crm-text-center"><input type="number" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" style="${reqStyle}"></td>` +
-                `<td class="crm-text-center"><input type="number" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" style="${recStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftSupReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${reqStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftSupQty_${i}" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${recStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.cost.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
