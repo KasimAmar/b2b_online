@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>B2B Portal — CRM</title>
+    <script src="js/xlsx-loader.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header>
+    <div class="brand">
+        <img id="headerLogo" src="" alt="Лого">
+        <span id="headerCompanyName">ООО «ТехноОпт Трейд»</span>
+        <span id="headerPhone" style="font-size: 13px; font-weight: 400; color: var(--text-muted);"></span>
+    </div>
+    <div class="mode-switch">
+        <button class="mode-btn active" id="btnModeBuyer" onclick="switchMode('buyer')">Кабинет Покупателя</button>
+        <button class="mode-btn" id="btnModeAdmin" onclick="switchMode('admin')">Кабинет Поставщика (Админ)</button>
+    </div>
+</header>
+<div class="container">
+    <div id="buyerView">
+        <div id="loginBox" class="card" style="max-width: 420px; margin: 40px auto; text-align: center;">
+            <h3>Вход для оптовых клиентов</h3>
+            <p style="color: var(--text-muted); font-size: 14px;">Введите персональный код доступа для отображения ваших индивидуальных цен.</p>
+            <div class="form-group">
+                <input type="text" id="accessCodeInput" placeholder="Введите ваш код доступа" style="text-align: center; font-size: 16px;" onkeydown="if(event.key==='Enter') loginBuyer()">
+            </div>
+            <button class="btn" style="width: 100%;" onclick="loginBuyer()">Войти в прайс-лист</button>
+        </div>
+        <div id="catalogBox" class="hidden">
+            <div class="card" style="display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; gap: 12px; flex-wrap: wrap;">
+                <div>
+                    Вы вошли как: <strong id="clientNameDisplay"></strong> 
+                    <span class="badge badge-green" id="clientDiscountDisplay"></span>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <button class="btn btn-success" onclick="downloadClientPriceExcel()">📊 Прайс-лист Excel</button>
+                    <button class="btn" onclick="printClientPricePdf()">🖨️ Прайс-лист PDF</button>
+                    <button class="btn btn-outline" onclick="openChangeCodeModal()">🔑 Сменить код доступа</button>
+                </div>
+            </div>
+
+            <div class="buyer-layout">
+                <div class="card">
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+                        <div style="font-size:13px; color:var(--text-muted);">Персональные цены в <strong>BYN (без НДС)</strong></div>
+                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-outline" onclick="document.getElementById('buyerExcelOrderInput').click()" title="Загрузить заявку из Excel (колонки: Артикул, Количество)">📥 Загрузить заказ из Excel</button>
+                            <input type="file" id="buyerExcelOrderInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importCartFromExcel(event)">
+                            <button type="button" class="btn btn-success" onclick="downloadClientPriceExcel()">📊 Прайс Excel</button>
+                            <button type="button" class="btn" onclick="printClientPricePdf()">🖨️ Прайс PDF</button>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">
+                        <input type="text" id="searchInput" placeholder="Поиск по артикулу или названию..." style="flex: 2; min-width: 200px;">
+                        <select id="categoryFilter" style="flex: 1; min-width: 160px;">
+                            <option value="">Все категории</option>
+                        </select>
+                        <select id="stockFilter" style="flex: 1; min-width: 150px;">
+                            <option value="all">Все товары</option>
+                            <option value="in_stock">В наличии (> 0)</option>
+                            <option value="low">Мало (1–10)</option>
+                            <option value="out">Нет в наличии (0)</option>
+                        </select>
+                        <select id="priceSort" style="flex: 1; min-width: 150px;">
+                            <option value="default">Сортировка цены</option>
+                            <option value="asc">Сначала дешевле ↑</option>
+                            <option value="desc">Сначала дороже ↓</option>
+                        </select>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th style="vertical-align: top;">Артикул</th>
+                                    <th style="vertical-align: top;">Наименование</th>
+                                    <th style="text-align: center; vertical-align: top;">Остаток</th>
+                                    <th style="white-space: nowrap; text-align: center; vertical-align: top;">Базовая цена<br><small style="font-weight: 400;">(без НДС)</small></th>
+                                    <th style="white-space: nowrap; text-align: center; vertical-align: top;">Ваша цена<br><small style="font-weight: 400;">(без НДС)</small></th>
+                                    <th style="white-space: nowrap; vertical-align: top;">Заказ (шт.)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="catalogTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div id="paginationControls" style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); flex-wrap: wrap; gap: 10px;"></div>
+                </div>
+                <div class="card cart-panel">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <h3 style="margin:0;">Ваш заказ</h3>
+                        <button type="button" id="clearCartBtn" onclick="clearCart()" style="display:none; background:none; border:0; color:var(--danger); font-size:12px; font-weight:600; cursor:pointer; padding:2px 6px;">Очистить</button>
+                    </div>
+                    <div id="cartItemsList" style="max-height: 220px; overflow-y: auto; margin-bottom: 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; font-size: 13px;">
+                        <div style="color: var(--text-muted); text-align: center; padding: 10px 0;">Корзина пока пуста</div>
+                    </div>
+                    <div class="cart-row"><span>Позиций в заказе:</span> <strong id="cartItemsCount">0</strong></div>
+                    <div class="cart-row"><span>Всего единиц:</span> <strong id="cartTotalQty">0 шт.</strong></div>
+                    <div class="cart-row"><span>Общий вес:</span> <strong id="cartTotalWeight">0 кг</strong></div>
+                    <hr style="border: 0; border-top: 1px solid var(--border); margin: 12px 0;">
+                    <div class="form-group">
+                        <label>Условия оплаты</label>
+                        <select id="paymentTerm" onchange="updateCart()">
+                            <option value="prepay">Предоплата 100%</option>
+                            <option value="delay">Отсрочка платежа по договору</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Способ получения</label>
+                        <select id="deliveryTerm" onchange="updateCart()">
+                            <option value="pickup">Самовывоз со склада</option>
+                            <option value="delivery">Доставка транспортом поставщика</option>
+                        </select>
+                    </div>
+                    <div id="minOrderAlert" class="alert-box hidden"></div>
+                    <div class="cart-total" style="font-size: 14px; font-weight: 400;">
+                        <div class="cart-row"><span>Сумма без НДС:</span><strong id="cartSubTotal">0.00</strong></div>
+                        <div class="cart-row"><span>Сумма НДС (20%):</span><strong id="cartVatSum">0.00</strong></div>
+                        <div style="display: flex; justify-content: space-between; font-size: 18px; font-weight: 700; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);">
+                            <span>Итого с НДС:</span>
+                            <span id="cartTotalPrice" style="color: var(--primary);">0.00</span>
+                        </div>
+                    </div>
+                    <button id="checkoutBtn" class="btn btn-success" style="width: 100%; margin-top: 16px;" onclick="openOrderModal()" disabled>Оформить заказ</button>
+                </div>
+            </div>
+
+                        <div class="card" style="margin-top: 20px;">
+                <h3>Мои заказы</h3>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th style="width:75px;">Сост.</th>
+                                <th>№ Счета</th>
+                                <th>Дата</th>
+                                <th>Состав заказа</th>
+                                <th>Сумма с НДС</th>
+                                <th>Статус / Оплата</th>
+                                <th>Документ</th>
+                            </tr>
+                        </thead>
+                        <tbody id="buyerOrdersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= РЕЖИМ АДМИНИСТРАТОРА ================= -->
+       <div id="adminView" class="hidden">
+        <div class="card">
+            <div style="margin-bottom: 16px;">
+                <h3 style="display: inline; margin: 0;">1. Настройки компании и брендирование</h3>
+                <span id="settingsSummaryHint" style="font-size: 13px; color: var(--text-muted); margin-left: 10px;"></span>
+            </div>
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                <details id="companySettingsDetails" style="margin-bottom: 4px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 14px; background: #f9fafb;">
+                    <summary style="cursor: pointer; font-weight: 600; color: var(--primary, #2563eb); list-style: none; display: inline-flex; align-items: center; gap: 6px; user-select: none;">
+                        <span>⚙ Редактировать реквизиты, логотип и параметры</span>
+                    </summary>
+
+                    <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid #e5e7eb;">
+                        <div class="grid-2">
+                            <div>
+                                <div class="form-group"><label>Название вашей компании</label><input type="text" id="adminCompanyName" placeholder="ООО 'Фирма'"></div>
+                                <div class="form-group"><label>УНП компании</label><input type="text" id="adminUnp" placeholder="190000000"></div>
+                                <div class="form-group"><label>Р/с:</label><input type="text" id="adminBankAccount" placeholder="BY00 XXXX 0000 0000 0000 0000 0000"></div>
+                                <div class="form-group"><label>Юридический адрес (для прайса и счетов)</label><input type="text" id="adminLegalAddress" placeholder="220056, г. Минск, ул. ..."></div>
+                                <div class="form-group"><label>Почтовый адрес</label><input type="text" id="adminPostalAddress" placeholder="220056, г. Минск, ул. ..."></div>
+                                <div class="form-group"><label>Телефон отдела продаж</label><input type="text" id="adminPhone" placeholder="+375 29 1234567"></div>
+                                <div class="form-group">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                        <label for="adminLogoInput" style="margin: 0;">Логотип компании (PNG/JPG)</label>
+                                        <button type="button" id="clearLogoBtn" onclick="clearLogoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>
+                                    </div>
+                                    <input type="file" id="adminLogoInput" accept="image/*" onchange="handleLogoUpload(event)" style="padding: 5px 8px; min-height: 39px; font-size: 13px;">
+                                </div>
+                                <button type="button" class="btn" style="margin-top: 6px;" onclick="saveSettings()">Сохранить настройки</button>
+                            </div>
+                            <div>
+                                <div class="form-group"><label>Сайт компании</label><input type="text" id="adminWebsite" placeholder="www.furnova.by"></div>
+                                <div class="form-group"><label>Срок резерва по счету (часов)</label><input type="number" id="adminReserveHours" value="48" min="1" max="720"></div>
+                                <div class="form-group"><label>Срок поставки товаров под заказ (например: 10–14 раб. дн.)</label><input type="text" id="adminPreorderTerm" placeholder="10–14 раб. дн."></div>
+                                <div class="form-group"><label>Минимальная сумма оптового заказа (руб.)</label><input type="number" id="adminMinOrder" placeholder="0"></div>
+                                <div class="form-group"><label>Заголовок спецпредложения (акции на главной)</label><input type="text" id="adminPromoTitle" placeholder="Специальные предложения для вас"></div>
+                                <div class="form-group"><label>Текст спецпредложения (оставьте пустым, чтобы скрыть баннер)</label><input type="text" id="adminPromoText" placeholder="Получите дополнительную скидку 5% при заказе от 500 руб."></div>
+                                <div class="form-group">
+                                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                        <label for="adminPromoImageInput" style="margin: 0;">Фото для рекламного баннера 1600×240 px</label>
+                                        <button type="button" id="clearPromoImgBtn" onclick="clearPromoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>
+                                    </div>
+                                    <input type="file" id="adminPromoImageInput" accept="image/*" onchange="handlePromoImageUpload(event)">
+                                </div>
+                                <div class="form-group">
+                                    <label for="adminNewPassword">Новый пароль администратора (необязательно)</label>
+                                    <input type="password" id="adminNewPassword" placeholder="Оставьте пустым, чтобы не менять (по умолч. zxcv)">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </div>
+        </div>
+
+
+                       <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
+                <div>
+                    <h3 style="display: inline; margin: 0;">2. Загрузка и редактирование прайс-листа</h3>
+                    <span id="priceListSummaryHint" style="font-size: 13px; color: var(--text-muted); margin-left: 10px;"></span>
+                </div>
+                <button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openPriceManageModal()">+ Загрузить Excel / добавить товар</button>
+            </div>
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                <input type="text" id="adminProductSearch" placeholder="Поиск товара в текущем прайсе..." oninput="renderAdminProducts()" style="margin-bottom: 10px;">
+
+                <div style="max-height: 280px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px;">
+                    <table><thead><tr><th>Артикул</th><th>Наименование</th><th>Цена (EUR)</th><th>Остаток</th><th>Действие</th></tr></thead><tbody id="adminProductsTableBody"></tbody></table>
+                </div>
+            </div>
+        </div>
+
+                      <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 14px;">
+                <h3 style="display: inline; margin: 0;">3. Оптовые клиенты и уровни скидок</h3>
+                <button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openNewClientModal()">+ Добавить клиента</button>
+            </div>
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+
+               
+                    <input type="text" id="clientSearchInput" placeholder="Поиск по названию клиента или коду..." oninput="renderClientsTable()" style="flex: 2; min-width: 200px;">
+                    <select id="clientConditionFilter" onchange="renderClientsTable()" style="flex: 1; min-width: 170px;">
+                        <option value="all">Все клиенты</option>
+                        <option value="has_discount">Со скидкой (&gt; 0%)</option>
+                        <option value="has_delay">С отсрочкой (&gt; 0 дн.)</option>
+                    </select>
+                    <select id="clientSort" onchange="renderClientsTable()" style="flex: 1; min-width: 170px;">
+                        <option value="default">Без сортировки</option>
+                        <option value="name_asc">По названию (А–Я)</option>
+                        <option value="discount_desc">Скидка: больше ↓</option>
+                        <option value="delay_desc">Отсрочка: больше ↓</option>
+                    </select>
+                </div>
+
+                    <table>
+                    <thead><tr><th>Клиент</th><th>Код доступа</th><th>Персональная скидка</th><th>Отсрочка по договору</th><th>Сальдо (баланс)</th><th>Действие</th></tr></thead>
+                    <tbody id="clientsTableBody"></tbody>
+                </table>
+
+
+            </div>
+        </div>
+
+
+                      <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom: 6px;">
+                <h3 style="display: inline; margin: 0;">4. Журнал заказов и резервов</h3>
+                <button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminNewOrderModal()">+ Новый счёт / заказ</button>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-top: 0;">
+                Активные резервы автоматически уменьшают доступный остаток для других клиентов до истечения срока или оплаты.
+            </p>
+            <div style="border-top: 1px solid var(--border); padding-top: 14px;">
+                <div style="display: flex; gap: 10px; margin-bottom: 12px; flex-wrap: wrap;">
+
+
+                               <input type="text" id="orderSearchInput" placeholder="Поиск по № счета, клиенту или артикулу..." oninput="renderOrdersTable()" style="flex: 2; min-width: 220px;">
+                <select id="orderClientFilter" onchange="renderOrdersTable()" style="flex: 1; min-width: 180px;">
+                    <option value="">Все покупатели</option>
+                </select>
+                                           <div id="journalStatusTabs" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; width:100%; order:10; margin-top:4px;">
+                    <button type="button" class="btn" data-st="all" onclick="setJournalStatusFilter('all')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Все</button>
+                    <button type="button" class="btn btn-outline" data-st="reserved" onclick="setJournalStatusFilter('reserved')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Счета (активные)</button>
+                    <button type="button" class="btn btn-outline" data-st="shipped" onclick="setJournalStatusFilter('shipped')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Накладные (отгружен)</button>
+                    <button type="button" class="btn btn-outline" data-st="preorder" onclick="setJournalStatusFilter('preorder')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Под заказ</button>
+                    <button type="button" class="btn btn-outline" data-st="expired" onclick="setJournalStatusFilter('expired')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Резерв истек</button>
+                    <button type="button" class="btn btn-outline" data-st="cancelled" onclick="setJournalStatusFilter('cancelled')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Отменённые</button>
+                    <button type="button" class="btn btn-outline" data-st="deleted" onclick="setJournalStatusFilter('deleted')" style="height:30px !important; padding:0 12px !important; font-size:12px !important;">Удалённые</button>
+                </div>
+
+
+                <select id="orderSort" onchange="renderOrdersTable()" style="flex: 1; min-width: 160px;">
+                    <option value="newest">Сначала новые ↓</option>
+                    <option value="oldest">Сначала старые ↑</option>
+                    <option value="sum_desc">Сумма: дороже ↓</option>
+                    <option value="sum_asc">Сумма: дешевле ↑</option>
+                </select>
+            </div>
+            <div id="expiredReservesBanner" class="hidden" style="background:#fef2f2; border:1px solid #fecaca; color:#991b1b; border-radius:10px; padding:10px 14px; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-size:13px;">
+                <span id="expiredReservesBannerText"></span>
+                <button type="button" class="btn btn-danger" style="height:30px !important; padding:0 12px !important; font-size:12px !important;" onclick="releaseExpiredReserves()">Освободить просроченные резервы</button>
+            </div>
+                       <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th style="width:75px;">Сост.</th>
+                            <th>№ Счета</th>
+                            <th>Дата</th>
+                            <th>Покупатель</th>
+                            <th>Позиции</th>
+                            <th>Сумма с НДС</th>
+                            <th>Статус / Оплата</th>
+                            <th style="text-align: right;">Действия</th>
+                        </tr>
+                    </thead>
+                  <tbody id="ordersTableBody"></tbody>
+                </table>
+            </div>
+            </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline" onclick="exportAllDataBackup()">💾 Экспорт базы (.json)</button>
+                <button type="button" class="btn btn-outline" onclick="document.getElementById('importBackupInput').click()">📥 Восстановить из бэкапа</button>
+                <input type="file" id="importBackupInput" accept=".json,application/json" style="display:none;" onchange="importAllDataBackup(event)">
+            </div>
+            <button class="btn btn-outline" style="color: var(--danger);" onclick="resetDemoData()">
+                Сбросить все данные к заводским демо-настройкам
+            </button>
+        </div>
+
+    </div>
+</div>
+<!-- Модальные окна -->
+<div id="orderModal" class="modal" style="z-index: 602;">
+    <div class="modal-content" id="orderModalBox" style="max-width: 1080px; width: 96%; padding: 20px 24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 style="margin:0; font-size:18px;">Состав заказа по счету</h3>
+            <button type="button" onclick="closeOrderModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div id="orderSummaryText" style="font-size: 14px; line-height: 1.5; margin-bottom: 16px;"></div>
+        <div id="orderModalFooter" style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
+            <button type="button" class="btn btn-success" onclick="downloadOrderExcel()">📊 Скачать спецификацию в Excel (.xlsx)</button>
+            <button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>
+        </div>
+    </div>
+</div>
+<div id="priceManageModal" class="modal" style="z-index: 603;">
+    <div class="modal-content" style="max-width: 920px; width: 95%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;">📊 Загрузка Excel и управление товарами</h3>
+            <button type="button" onclick="closePriceManageModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <p style="font-size: 13px; color: var(--text-muted); margin-top: 0;">Поддерживаются файлы <strong>.xlsx, .xls, .csv</strong>. После выбора файла укажите соответствие колонок.</p>
+        <div class="form-group"><input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" onchange="handleExcelSelect(event)"></div>
+        <div id="mappingArea" class="hidden" style="background: #f8fafd; padding: 16px; border-radius: 8px; border: 1px solid var(--border); margin-top: 12px;">
+            <h4 style="margin-top: 0; margin-bottom: 12px;">Настройка колонок прайс-листа</h4>
+            <div class="grid-3" id="mappingSelectors"></div>
+            <div class="form-group" style="margin-top: 12px;">
+                <label>Режим импорта</label>
+                <select id="importModeSelect">
+                    <option value="merge">Обновить по артикулу и добавить новые (сохранить остальные товары)</option>
+                    <option value="replace">Полностью заменить текущий прайс-лист</option>
+                </select>
+            </div>
+            <div style="margin-top: 12px; overflow-x: auto;"><small style="color: var(--text-muted);">Предпросмотр первых строк файла:</small><table id="previewTable" style="font-size: 12px; margin-top: 6px; background: white;"></table></div>
+            <button type="button" class="btn btn-success" style="margin-top: 14px;" onclick="applyImportedPrice()">Применить загруженный прайс</button>
+        </div>
+
+        <hr style="border: 0; border-top: 1px solid var(--border); margin: 20px 0;">
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+            <h4 style="margin: 0;">Ручное добавление / редактирование товара</h4>
+            <button type="button" class="btn btn-danger" style="padding: 6px 12px; font-size: 12px;" onclick="clearPriceList()">🗑️ Удалить весь прайс-лист</button>
+        </div>
+        <div class="grid-3" style="margin-bottom: 16px;">
+            <div><label>Артикул *</label><input type="text" id="singleSku" placeholder="Артикул *"></div>
+            <div><label>Наименование товара *</label><input type="text" id="singleName" placeholder="Наименование товара *"></div>
+            <div><label>Базовая цена EUR (с НДС) *</label><input type="number" step="0.01" id="singlePrice" placeholder="0.00"></div>
+            <div><label>Остаток</label><input type="number" id="singleStock" placeholder="100" value="100"></div>
+            <div><label>Ед. изм.</label><input type="text" id="singleUnit" placeholder="шт." value="шт."></div>
+            <div><label>Вес 1 шт (кг)</label><input type="number" step="0.01" min="0" id="singleWeight" placeholder="0"></div>
+            <div style="grid-column: span 2;"><label>Категория</label><input type="text" id="singleCat" placeholder="Необязательно"></div>
+            <div style="display:flex; align-items:flex-end;"><button type="button" class="btn" style="width:100%;" onclick="addSingleProduct()">Сохранить товар</button></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+            <button type="button" class="btn btn-outline" onclick="closePriceManageModal()">Закрыть</button>
+        </div>
+    </div>
+</div>
+
+<div id="clientFormModal" class="modal" style="z-index: 604;">
+    <div class="modal-content" style="max-width: 820px; width: 95%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 id="clientFormModalTitle" style="margin:0;">👤 Карточка оптового клиента</h3>
+            <button type="button" onclick="closeClientFormModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <input type="hidden" id="editClientId" value="">
+        <div class="grid-3" style="margin: 0 0 14px;">
+            <div><label>Название организации *</label><input type="text" id="newClientName" placeholder="ООО «Костаинтерьер»"></div>
+            <div><label>УНП компании</label><input type="text" id="newClientUnp" placeholder="190000000"></div>
+            <div><label>Р/с</label><input type="text" id="newClientBank" placeholder="BY00 XXXX 0000 0000 0000 0000"></div>
+            <div><label>Юридический адрес</label><input type="text" id="newClientLegalAddr" placeholder="220056, г. Минск, ул. ..."></div>
+            <div><label>Почтовый адрес</label><input type="text" id="newClientPostalAddr" placeholder="220056, г. Минск, ул. ..."></div>
+            <div><label>Телефон</label><input type="text" id="newClientPhone" placeholder="+375 29 1234567"></div>
+            <div><label>Код доступа *</label><input type="text" id="newClientCode" placeholder="1001"></div>
+            <div><label>Персональная скидка (%)</label><input type="number" id="newClientDiscount" value="0"></div>
+            <div><label>Отсрочка платежа (дн.)</label><input type="number" id="newClientDelay" value="0"></div>
+        </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-danger" id="modalDeleteClientBtn" style="display:none;" onclick="deleteClientFromEditModal()">🗑️ Удалить</button>
+            <div style="display:flex; gap:10px; margin-left:auto;">
+                <button type="button" class="btn btn-outline" onclick="closeClientFormModal()">Отмена</button>
+                <button type="button" class="btn btn-success" id="saveClientBtn" onclick="addClient()">Добавить</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+<div id="adminNewOrderModal" class="modal" style="z-index: 605;">
+    <div class="modal-content" style="max-width: 1060px; width: 96%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;">🧾 Новый счёт / заказ от администратора</h3>
+            <button type="button" onclick="closeAdminNewOrderModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div class="grid-3" style="margin: 0 0 12px;">
+            <div><label>Покупатель *</label><select id="adminOrderClientSelect" onchange="onAdminOrderClientChange()"></select></div>
+            <div><label>Курс EUR/BYN для счёта *</label><input type="number" step="0.0001" id="adminOrderDocRate" oninput="renderAdminNewOrderProducts(); updateAdminNewOrderTotals();"></div>
+            <div><label>Условия оплаты</label><select id="adminOrderPayTerm"><option value="prepay">Предоплата 100%</option><option value="delay">Отсрочка по договору</option></select></div>
+            <div><label>Способ получения</label><select id="adminOrderDelivTerm"><option value="pickup">Самовывоз со склада</option><option value="delivery">Доставка поставщиком</option></select></div>
+            <div><label>Примечание к счёту</label><input type="text" id="adminOrderNoteInput" placeholder="Комментарий к заказу"></div>
+            <div><label>Поиск товара (артикул / название)</label><input type="text" id="adminOrderProdSearch" placeholder="Введите артикул или название..." oninput="renderAdminNewOrderProducts()"></div>
+        </div>
+        <div style="max-height: 360px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px;">
+            <table style="font-size: 13px;">
+                <thead>
+                    <tr>
+                        <th>Артикул</th>
+                        <th>Наименование</th>
+                        <th style="text-align:center;">Свободно</th>
+                        <th style="text-align:right;">Цена EUR (со скидкой)</th>
+                        <th style="text-align:right;">Цена BYN (без НДС)</th>
+                        <th style="text-align:center; width:105px;">Заяв. (кол-во)</th>
+                    </tr>
+                </thead>
+                <tbody id="adminOrderProductsBody"></tbody>
+            </table>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <div style="font-size:13px; background:#f8fafd; padding:8px 14px; border-radius:8px; border:1px solid var(--border); display:flex; gap:16px; flex-wrap:wrap;">
+                <span>Позиций: <strong id="adminOrderItemsCount">0</strong></span>
+                <span>Сумма EUR: <strong id="adminOrderSubEur">0.00 €</strong></span>
+                <span>Без НДС: <strong id="adminOrderSubTotal">0.00</strong></span>
+                <span>НДС (20%): <strong id="adminOrderVatTotal">0.00</strong></span>
+                <span>Итого с НДС: <strong id="adminOrderTotalVat" style="font-size:16px; color:var(--primary);">0.00</strong></span>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button type="button" class="btn btn-outline" onclick="closeAdminNewOrderModal()">Отмена</button>
+                <button type="button" class="btn btn-success" id="adminCreateOrderBtn" onclick="submitAdminNewOrder()" disabled>Сформировать счёт</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="adminPaymentModal" class="modal" style="z-index: 606;">
+    <div class="modal-content" style="max-width: 680px; width: 95%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;">💳 Внесение платежа от покупателя</h3>
+            <button type="button" onclick="closeAdminPaymentModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+                <div class="grid-2" style="gap:12px; margin-bottom:10px;">
+            <div><label>Покупатель *</label><select id="adminPayClientSelect" onchange="onAdminPayClientChange()"></select></div>
+            <div><label>Сумма оплаты (BYN) *</label><input type="number" step="0.01" min="0.01" id="adminPayAmount" placeholder="0.00"></div>
+            <div><label>Дата и время платежа *</label><input type="text" id="adminPayDate" placeholder="15.12.2026, 14:43"></div>
+            <div><label>Форма оплаты</label><select id="adminPayMethod"><option value="Безнал (р/с)">Безнал (р/с)</option><option value="Взаимозачёт">Взаимозачёт</option></select></div>
+            <div style="grid-column: 1 / -1;"><label>№ платёжного поручения / акта</label><input type="text" id="adminPayDocNum" placeholder="например: п/п 451"></div>
+        </div>
+
+        <div id="adminPayClientSummary" style="margin-bottom:10px; font-size:12px; padding:8px 12px; border-radius:8px; background:#f8fafd; border:1px solid var(--border); display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;"></div>
+        <div class="form-group">
+            <label>Примечание (необязательно)</label>
+            <input type="text" id="adminPayNote" placeholder="Оплата по договору / аванс за товар">
+            <div id="adminPayOrderHint" style="margin-top:4px; font-size:11px; color:var(--text-muted);"></div>
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-outline" onclick="closeAdminPaymentModal()">Отмена</button>
+            <button type="button" class="btn btn-success" onclick="submitAdminPayment()">Зачислить платёж</button>
+        </div>
+    </div>
+</div>
+
+<div id="supplierFormModal" class="modal" style="z-index: 608;">
+    <div class="modal-content" style="max-width: 820px; width: 95%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 id="supplierFormModalTitle" style="margin:0;">🏭 Карточка поставщика</h3>
+            <button type="button" onclick="closeSupplierFormModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <input type="hidden" id="editSupplierId" value="">
+        <div class="grid-3" style="margin: 0 0 14px;">
+            <div><label>Название организации / фабрики *</label><input type="text" id="newSupplierName" placeholder="AGB / ТБМ Бел"></div>
+            <div><label>УНП / ИНН</label><input type="text" id="newSupplierUnp" placeholder="190000000"></div>
+            <div><label>Р/с / IBAN</label><input type="text" id="newSupplierBank" placeholder="BY00 XXXX 0000 0000 0000 0000"></div>
+            <div><label>Юридический адрес</label><input type="text" id="newSupplierLegalAddr" placeholder="Страна, город, улица..."></div>
+            <div><label>Контактное лицо / Менеджер</label><input type="text" id="newSupplierContact" placeholder="Иван Иванов"></div>
+            <div><label>Телефон / Email</label><input type="text" id="newSupplierPhone" placeholder="+375 29 1234567"></div>
+            <div><label>Валюта расчётов по договору</label><select id="newSupplierCurrency"><option value="EUR">EUR (€)</option><option value="BYN">BYN (руб.)</option><option value="RUB">RUB (рос. руб.)</option><option value="USD">USD ($)</option></select></div>
+            <div><label>Отсрочка платежа (дн.)</label><input type="number" id="newSupplierDelay" value="0"></div>
+            <div><label>Примечание</label><input type="text" id="newSupplierNote" placeholder="Условия поставки, сроки"></div>
+        </div>
+               <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-danger" id="modalDeleteSupplierBtn" style="display:none;" onclick="deleteSupplierFromEditModal()">🗑️ Удалить</button>
+            <div style="display:flex; gap:10px; margin-left:auto;">
+                <button type="button" class="btn btn-outline" onclick="closeSupplierFormModal()">Отмена</button>
+                <button type="button" class="btn btn-success" id="saveSupplierBtn" onclick="saveSupplier()">Добавить</button>
+            </div>
+        </div>
+
+    </div>
+</div>
+<div id="adminNewSupplyModal" class="modal" style="z-index: 609;">
+    <div class="modal-content" style="max-width: 1060px; width: 96%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;">🚚 Новая поставка / заказ поставщику</h3>
+            <button type="button" onclick="closeAdminNewSupplyModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div class="grid-3" style="margin: 0 0 12px;">
+            <div><label>Поставщик *</label><select id="supplySupplierSelect" onchange="onSupplySupplierChange()"></select></div>
+            <div><label>Статус документа *</label><select id="supplyStatusSelect"><option value="received">Приходная накладная (сразу на склад +)</option><option value="in_transit">Заказ в пути (ожидаем поставку)</option></select></div>
+            <div><label>№ накладной / инвойса</label><input type="text" id="supplyDocNumInput" placeholder="например: INV-2026/14"></div>
+            <div><label>Дата документа *</label><input type="text" id="supplyDateInput"></div>
+            <div><label>Примечание</label><input type="text" id="supplyNoteInput" placeholder="Партия фурнитуры, срок поставки..."></div>
+            <div><label>Поиск товара (артикул / название)</label><input type="text" id="supplyProdSearch" placeholder="Введите артикул или название..." oninput="renderSupplyProductsList()"></div>
+        </div>
+        <div style="max-height: 350px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 14px;">
+            <table style="font-size: 13px;">
+                <thead>
+                    <tr>
+                        <th>Артикул</th>
+                        <th>Наименование</th>
+                        <th style="text-align:center;">Текущий остаток</th>
+                        <th style="text-align:right; width:130px;">Цена закупки (<span id="supplyCurrLabel">EUR</span>)</th>
+                        <th style="text-align:center; width:110px;">Кол-во прихода</th>
+                    </tr>
+                </thead>
+                <tbody id="supplyProductsBody"></tbody>
+            </table>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; padding-top:12px; border-top:1px solid var(--border);">
+            <div style="font-size:13px; background:#f8fafd; padding:8px 14px; border-radius:8px; border:1px solid var(--border); display:flex; gap:16px; flex-wrap:wrap;">
+                <span>Позиций: <strong id="supplyItemsCount">0</strong></span>
+                <span>Всего единиц: <strong id="supplyTotalUnits">0</strong></span>
+                <span>Итого сумма: <strong id="supplyTotalSum" style="font-size:16px; color:var(--primary);">0.00 EUR</strong></span>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button type="button" class="btn btn-outline" onclick="closeAdminNewSupplyModal()">Отмена</button>
+                <button type="button" class="btn btn-success" id="saveSupplyBtn" onclick="submitAdminNewSupply()" disabled>Провести документ</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="adminSupplierPayModal" class="modal" style="z-index: 609;">
+    <div class="modal-content" style="max-width: 640px; width: 95%;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:10px; border-bottom:1px solid var(--border);">
+            <h3 style="margin:0;">💳 Оплата / предоплата поставщику</h3>
+            <button type="button" onclick="closeAdminSupplierPayModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+                <div class="grid-2" style="gap:12px; margin-bottom:10px;">
+            <div><label>Поставщик *</label><select id="supPaySupplierSelect" onchange="onSupPaySupplierChange()"></select></div>
+            <div><label>Сумма оплаты (<span id="supPayCurrLabel">EUR</span>) *</label><input type="number" step="0.01" min="0.01" id="supPayAmount" placeholder="0.00"></div>
+            <div><label>Дата платежа *</label><input type="text" id="supPayDate"></div>
+            <div><label>Форма оплаты</label><select id="supPayMethod"><option value="Безнал (р/с)">Безнал (р/с)</option><option value="Взаимозачёт">Взаимозачёт</option></select></div>
+            <div style="grid-column: 1 / -1;"><label>№ платёжного поручения / свифта</label><input type="text" id="supPayDocNum" placeholder="например: п/п 108"></div>
+        </div>
+
+        <div class="form-group">
+            <label>Примечание</label>
+            <input type="text" id="supPayNote" placeholder="Оплата по инвойсу / предоплата за поставку">
+        </div>
+        <div style="display:flex; justify-content:flex-end; gap:10px; padding-top:12px; border-top:1px solid var(--border);">
+            <button type="button" class="btn btn-outline" onclick="closeAdminSupplierPayModal()">Отмена</button>
+            <button type="button" class="btn btn-success" onclick="submitAdminSupplierPayment()">Провести оплату</button>
+        </div>
+    </div>
+</div>
+<div id="supplyDetailModal" class="modal" style="z-index: 609;">
+    <div class="modal-content" style="max-width: 1120px; width: 96%; padding: 20px 24px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <h3 id="supplyDetailTitle" style="margin:0; font-size:18px;">Приходная накладная</h3>
+            <button type="button" onclick="closeSupplyDetailModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div id="supplyDetailBody" style="font-size: 14px; line-height: 1.5; margin-bottom: 16px;"></div>
+        <div id="supplyDetailFooter" style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;"></div>
+    </div>
+</div>
+
+<div id="editPaymentModal" class="modal" style="z-index: 607;">
+    <div class="modal-content" style="max-width: 460px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <h3 style="margin:0;">Платёжный документ <span id="editPayOrderTitle" style="color:var(--primary);"></span></h3>
+            <button type="button" onclick="closeEditPaymentModal()" style="background:none; border:none; font-size:20px; cursor:pointer; color:var(--text-muted);">✕</button>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+                <label>Сумма оплаты (BYN) *</label>
+                <input type="number" step="0.01" min="0.01" id="editPayAmount">
+            </div>
+            <div class="form-group">
+                <label>Дата и время платежа *</label>
+                <input type="text" id="editPayDate" placeholder="15.12.2026, 13:23">
+            </div>
+        </div>
+        <div class="grid-2" style="gap:10px;">
+            <div class="form-group">
+                <label>№ платёжного поручения</label>
+                <input type="text" id="editPayDocNum" placeholder="п/п">
+            </div>
+            <div class="form-group">
+                <label>Примечание</label>
+                <input type="text" id="editPayNote" placeholder="Оплата по счёту">
+            </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:16px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-danger" style="padding:8px 12px; font-size:13px;" onclick="deleteEditedPayment()">🗑️ Удалить платёж</button>
+            <div style="display:flex; gap:8px;">
+                <button type="button" class="btn btn-outline" onclick="closeEditPaymentModal()">Отмена</button>
+                <button type="button" class="btn btn-success" onclick="saveEditedPayment()">💾 Сохранить</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="noticeModal" class="modal" style="z-index: 610;">
+    <div class="modal-content" style="max-width: 440px; text-align: center; padding: 28px 24px;">
+        <div id="noticeIcon" style="font-size: 36px; margin-bottom: 10px;">⚠️</div>
+        <h3 id="noticeTitle" style="margin-bottom: 8px; font-size: 18px;">Внимание</h3>
+        <p id="noticeText" style="color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-bottom: 20px;"></p>
+        <button type="button" class="btn" style="width: 100%;" onclick="closeNoticeModal()">Понятно</button>
+    </div>
+</div>
+
+<div id="confirmModal" class="modal" style="z-index: 620;">
+    <div class="modal-content" style="max-width: 440px; text-align: center; padding: 28px 24px;">
+        <div id="confirmIcon" style="font-size: 36px; margin-bottom: 10px;">❓</div>
+        <h3 id="confirmTitle" style="margin-bottom: 8px; font-size: 18px;">Подтвердите действие</h3>
+        <p id="confirmText" style="color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-bottom: 20px;"></p>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeConfirmModal(false)">Отмена</button>
+            <button type="button" id="confirmOkBtn" class="btn" style="flex: 1;" onclick="closeConfirmModal(true)">Подтвердить</button>
+        </div>
+    </div>
+</div>
+
+<div id="promptModal" class="modal" style="z-index: 630;">
+    <div class="modal-content" style="max-width: 400px; text-align: center; padding: 28px 24px;">
+        <div style="font-size: 36px; margin-bottom: 10px;">🔒</div>
+        <h3 id="promptTitle" style="margin-bottom: 8px; font-size: 18px;">Вход для поставщика</h3>
+        <p id="promptText" style="color: var(--text-muted); font-size: 14px; line-height: 1.5; margin-bottom: 16px;"></p>
+        <div class="form-group" style="margin-bottom: 20px;">
+            <input type="password" id="promptInput" placeholder="Введите пароль" style="text-align: center; font-size: 16px;" onkeydown="if(event.key==='Enter') closePromptModal(true)">
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closePromptModal(false)">Отмена</button>
+            <button type="button" class="btn" style="flex: 1;" onclick="closePromptModal(true)">Войти</button>
+        </div>
+    </div>
+</div>
+
+<div id="changeCodeModal" class="modal" style="z-index: 640;">
+    <div class="modal-content" style="max-width: 420px; text-align: center; padding: 28px 24px;">
+        <div style="font-size: 36px; margin-bottom: 10px;">🔑</div>
+        <h3 style="margin-bottom: 8px; font-size: 18px;">Смена кода доступа</h3>
+        <p style="color: var(--text-muted); font-size: 13px; line-height: 1.5; margin-bottom: 16px;">
+            После сохранения ваш новый код будет зашифрован. Поставщик не сможет его увидеть, но при необходимости сможет сбросить.
+        </p>
+        <div class="form-group" style="margin-bottom: 12px;">
+            <input type="password" id="newPersonalCode1" placeholder="Введите новый код (мин. 4 символа)" style="text-align: center; font-size: 15px;">
+        </div>
+        <div class="form-group" style="margin-bottom: 20px;">
+            <input type="password" id="newPersonalCode2" placeholder="Повторите новый код" style="text-align: center; font-size: 15px;" onkeydown="if(event.key==='Enter') savePersonalCode()">
+        </div>
+        <div style="display: flex; gap: 10px;">
+            <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeChangeCodeModal()">Отмена</button>
+            <button type="button" class="btn" style="flex: 1;" onclick="savePersonalCode()">Сохранить</button>
+        </div>
+    </div>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>
