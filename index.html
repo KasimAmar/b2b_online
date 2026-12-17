@@ -2105,14 +2105,11 @@
             return { totalPaidIn: 0, totalShippedOut: 0, saldo: 0, ops: [] };
         }
 
-        const cName = String(c.name || '').trim();
-        const clientOrders = (orders || []).filter(o => {
-            if (typeof findClientForOrder === 'function') {
-                const found = findClientForOrder(o);
-                if (found) return found === c;
-            }
-            return String(o.clientName || '').trim() === cName;
-        });
+        const clientOrders = (typeof orders !== 'undefined' && Array.isArray(orders))
+            ? orders.filter(o => typeof isOrderForClient === 'function'
+                ? isOrderForClient(o, c)
+                : String(o.clientName || '').trim() === String(c.name || '').trim())
+            : [];
 
         let totalPaidIn = 0;
         let totalShippedOut = 0;
@@ -2121,15 +2118,13 @@
         clientOrders.forEach(o => {
             const isDeleted = o.status === 'deleted' || o.status === 'cancelled';
 
-            // 1. Отгрузки (начисление долга клиента) — учитываем только неаннулированные заказы,
-            // которые уже отгружены (или полностью закрыты по вашей логике)
             if (!isDeleted && o.isShipped) {
                 const sum = +(Number(o.totalWithVat) || 0).toFixed(2);
                 totalShippedOut = +(totalShippedOut + sum).toFixed(2);
                 ops.push({
                     sortId: (o.shippedAtTs || o.id || 0) + 0.5,
                     type: 'Отгрузка',
-                    docNum: String(o.docNum || o.id),
+                    docNum: String(o.invoiceNum || o.docNum || o.id || '—'),
                     date: o.shippedAt || o.date || '',
                     paidSum: 0,
                     shippedSum: sum,
@@ -2139,13 +2134,11 @@
                 });
             }
 
-            // 2. Оплаты по счёту
-            if (Array.isArray(o.payments) && o.payments.length > 0) {
+            if (!isDeleted && Array.isArray(o.payments) && o.payments.length > 0) {
                 o.payments.forEach((p, pIdx) => {
+                    if (String(p.date || '').includes('зачёт')) return;
                     const pSum = +(Number(p.amount) || 0).toFixed(2);
                     if (pSum <= 0) return;
-                    // Если заказ аннулирован и сумма уже возвращена на баланс,
-                    // избегаем двойного учёта, если возврат фиксируется отдельно
                     totalPaidIn = +(totalPaidIn + pSum).toFixed(2);
                     ops.push({
                         sortId: (o.id || 0) + 0.1 + pIdx * 0.01,
@@ -2155,7 +2148,7 @@
                         paidSum: pSum,
                         shippedSum: 0,
                         isRefund: false,
-                        note: p.note || `Оплата по счёту № ${o.docNum || o.id}`,
+                        note: p.note || `Оплата по счёту № ${o.invoiceNum || o.docNum || o.id}`,
                         orderId: o.id,
                         paymentIdx: pIdx
                     });
@@ -2163,7 +2156,6 @@
             }
         });
 
-        // 3. Прямые предоплаты по договору
         if (Array.isArray(c.directPayments)) {
             c.directPayments.forEach((dp, dpIdx) => {
                 const dpSum = +(Number(dp.amount) || 0).toFixed(2);
@@ -2183,7 +2175,6 @@
             });
         }
 
-        // 4. Возвраты клиенту (уменьшают его предоплату / увеличивают его задолженность)
         if (Array.isArray(c.refundHistory)) {
             c.refundHistory.forEach((r, rIdx) => {
                 const rSum = +(Number(r.amount) || 0).toFixed(2);
@@ -2206,7 +2197,6 @@
         const saldo = +(totalPaidIn - totalShippedOut).toFixed(2);
         return { totalPaidIn, totalShippedOut, saldo, ops };
     }
-
    function getClientRealSaldo(c) {
         if (!c) return 0;
         if (typeof calcClientLedger === 'function') {
