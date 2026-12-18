@@ -5036,6 +5036,7 @@ async function restoreSupplyToTransit(supplyId) {
                         '<div class="crm-report-tiles">' +
                             '<button type="button" class="crm-report-tile tile-green" onclick="exportAllSuppliesCostsExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span>Себестоимость<br>поставок</span></button>' +
                             '<button type="button" class="crm-report-tile tile-blue" onclick="exportOrdersMarginExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span>Маржа по<br>заказам</span></button>' +
+                            '<button type="button" class="crm-report-tile" style="border-color:#c7d2fe; background:#eef2ff; color:#3730a3;" onclick="openSalesAnalyticsModal()"><span class="crm-rt-icon" style="background:#e0e7ff; color:#4338ca;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span>Аналитика и<br>неликвид</span></button>' +
                             '<button type="button" class="crm-report-tile" onclick="exportOrdersExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></span><span>Заказы</span></button>' +
                             '<button type="button" class="crm-report-tile" onclick="exportPaymentsExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span>Платежи</span></button>' +
                             '<button type="button" class="crm-report-tile" onclick="exportSuppliesExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span>Поставки</span></button>' +
@@ -10991,3 +10992,356 @@ let editingSupplyDraft = null;
         new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
     }
 })();
+
+/* === АНАЛИТИКА ПРОДАЖ И НЕЛИКВИДА === */
+var _saState = { periodDays: 0, deadDays: 90, tab: 'revenue' };
+
+function _saParseRuDateTs(str, fallbackTs) {
+    if (!str) return Number(fallbackTs) || 0;
+    const s = String(str).trim();
+    const m = s.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})(?:[,\s]+(\d{1,2}):(\d{2}))?/);
+    if (m) {
+        const d = parseInt(m[1], 10);
+        const mo = parseInt(m[2], 10) - 1;
+        const y = parseInt(m[3], 10);
+        const hh = m[4] ? parseInt(m[4], 10) : 12;
+        const mm = m[5] ? parseInt(m[5], 10) : 0;
+        const ts = new Date(y, mo, d, hh, mm).getTime();
+        if (!isNaN(ts)) return ts;
+    }
+    const parsed = Date.parse(s);
+    if (!isNaN(parsed)) return parsed;
+    return Number(fallbackTs) || 0;
+}
+
+function computeSalesAnalyticsData(periodDays, deadDays) {
+    const now = Date.now();
+    const eurRate = Number(settings.eurRate) || 3.5;
+    const minTs = periodDays > 0 ? (now - periodDays * 86400000) : 0;
+
+    const skuStats = {};
+    const lastSaleTsAll = {};
+    let totalRev = 0;
+    let totalCost = 0;
+    let shippedOrdersCount = 0;
+
+    const shippedOrders = (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled');
+    shippedOrders.forEach(o => {
+        const ordTs = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : 0);
+        const ordRate = Number(o.rate) || eurRate;
+
+        (o.items || []).forEach(it => {
+            const sku = String(it.sku || '').trim();
+            const key = sku.toLowerCase();
+            if (!key) return;
+            const qty = Number(it.qty) > 0 ? Number(it.qty) : 0;
+            if (qty <= 0) return;
+            if (ordTs > 0 && (!lastSaleTsAll[key] || ordTs > lastSaleTsAll[key])) {
+                lastSaleTsAll[key] = ordTs;
+            }
+        });
+
+        if (minTs > 0 && ordTs > 0 && ordTs < minTs) return;
+        shippedOrdersCount++;
+
+        (o.items || []).forEach(it => {
+            const sku = String(it.sku || '').trim();
+            const key = sku.toLowerCase();
+            if (!key) return;
+            const qty = Number(it.qty) > 0 ? Number(it.qty) : 0;
+            if (qty <= 0) return;
+
+            // В сохранённых заказах it.price уже в BYN без НДС (со скидкой)
+            const unitPriceByn = Number(it.priceByn) > 0
+                ? Number(it.priceByn)
+                : (Number(it.price) > 0 ? Number(it.price) : 0);
+            const rev = unitPriceByn * qty;
+            const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(sku) : 0;
+            const hasCost = unitCostEur > 0;
+            const cost = hasCost ? (unitCostEur * ordRate * qty) : 0;
+
+            if (!skuStats[key]) {
+                const prod = (products || []).find(p => String(p.sku || '').trim().toLowerCase() === key);
+                skuStats[key] = {
+                    sku,
+                    name: it.name || (prod ? prod.name : ''),
+                    unit: it.unit || (prod ? (prod.unit || 'шт.') : 'шт.'),
+                    qty: 0,
+                    rev: 0,
+                    cost: 0,
+                    costKnownQty: 0,
+                    ordersCount: 0
+                };
+            }
+            skuStats[key].qty += qty;
+            skuStats[key].rev += rev;
+            skuStats[key].cost += cost;
+            if (hasCost) skuStats[key].costKnownQty += qty;
+            skuStats[key].ordersCount++;
+
+            totalRev += rev;
+            if (hasCost) totalCost += cost;
+        });
+    });
+
+    const rowsAll = Object.values(skuStats).map(r => {
+        const profit = r.costKnownQty > 0 ? +(r.rev - r.cost).toFixed(2) : null;
+        const marginPct = (profit !== null && r.rev > 0) ? ((profit / r.rev) * 100) : null;
+        const sharePct = totalRev > 0 ? ((r.rev / totalRev) * 100) : 0;
+        return {
+            ...r,
+            rev: +r.rev.toFixed(2),
+            cost: r.costKnownQty > 0 ? +r.cost.toFixed(2) : null,
+            profit,
+            marginPct,
+            sharePct
+        };
+    });
+
+    const topRevenue = rowsAll.slice().sort((a, b) => b.rev - a.rev).slice(0, 20);
+    const topMargin = rowsAll
+        .filter(r => r.profit !== null)
+        .slice()
+        .sort((a, b) => b.profit - a.profit)
+        .slice(0, 20);
+
+    // Неликвид: товары с остатком > 0, без отгрузок >= deadDays дней (или ни разу не продавались)
+    const deadRows = [];
+    let deadFrozenTotal = 0;
+    (products || []).forEach(p => {
+        const stock = Number(p.stock) || 0;
+        if (stock <= 0) return;
+        const sku = String(p.sku || '').trim();
+        const key = sku.toLowerCase();
+        const lastTs = lastSaleTsAll[key] || 0;
+        const daysSince = lastTs > 0 ? Math.max(0, Math.floor((now - lastTs) / 86400000)) : null;
+        if (daysSince !== null && daysSince < deadDays) return;
+
+        const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(sku) : 0;
+        let unitValByn = 0;
+        let basis = 'cost';
+        if (unitCostEur > 0) {
+            unitValByn = +(unitCostEur * eurRate).toFixed(2);
+        } else if (Number(p.price) > 0) {
+            unitValByn = typeof getBasePriceBynNoVat === 'function'
+                ? +getBasePriceBynNoVat(p.price)
+                : +((Number(p.price) / 1.2) * eurRate).toFixed(2);
+            basis = 'base';
+        }
+        const frozenSum = +(unitValByn * stock).toFixed(2);
+        deadFrozenTotal += frozenSum;
+        deadRows.push({
+            sku,
+            name: p.name || '',
+            unit: p.unit || 'шт.',
+            stock,
+            daysSince,
+            lastSaleDate: lastTs > 0 ? new Date(lastTs).toLocaleDateString('ru-RU') : 'Не продавался',
+            unitValByn,
+            basis,
+            frozenSum
+        });
+    });
+    deadRows.sort((a, b) => b.frozenSum - a.frozenSum);
+
+    const totalProfit = +(totalRev - totalCost).toFixed(2);
+    const totalMarginPct = totalRev > 0 ? ((totalProfit / totalRev) * 100) : 0;
+
+    return {
+        shippedOrdersCount,
+        totalRev: +totalRev.toFixed(2),
+        totalCost: +totalCost.toFixed(2),
+        totalProfit,
+        totalMarginPct,
+        topRevenue,
+        topMargin,
+        deadRows,
+        deadFrozenTotal: +deadFrozenTotal.toFixed(2)
+    };
+}
+
+function ensureSalesAnalyticsModal() {
+    let modal = document.getElementById('salesAnalyticsModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'salesAnalyticsModal';
+    modal.className = 'modal';
+    modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2000; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+    modal.innerHTML =
+        '<div class="modal-content" style="background:#fff; border-radius:16px; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28); display:flex; flex-direction:column; overflow:hidden;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:12px; margin-bottom:12px; border-bottom:1px solid #e2e8f0;">' +
+                '<div>' +
+                    '<h3 style="margin:0; font-size:19px; color:#0f172a;">📊 Аналитика продаж и неликвида</h3>' +
+                    '<div id="saSubtitle" style="font-size:12px; color:#64748b; margin-top:2px;">Расчёт по отгруженным накладным без НДС</div>' +
+                '</div>' +
+                '<div style="display:flex; gap:8px; align-items:center;">' +
+                    '<button type="button" class="btn btn-success crm-btn-xs" onclick="exportSalesAnalyticsExcel()">📊 Excel</button>' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" onclick="closeSalesAnalyticsModal()" style="padding:5px 10px;">✕</button>' +
+                '</div>' +
+            '</div>' +
+            '<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">' +
+                '<div style="display:flex; gap:6px; flex-wrap:wrap;" id="saTabBtns">' +
+                    '<button type="button" class="btn crm-btn-xs" data-sa-tab="revenue" onclick="setSalesAnalyticsTab(\'revenue\')">Топ по выручке</button>' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" data-sa-tab="margin" onclick="setSalesAnalyticsTab(\'margin\')">Топ по марже</button>' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" data-sa-tab="dead" onclick="setSalesAnalyticsTab(\'dead\')">Неликвид / Без движения</button>' +
+                '</div>' +
+                '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:12px;">' +
+                    '<label style="display:inline-flex; align-items:center; gap:6px; color:#475569; margin:0;">Период:' +
+                        '<select id="saPeriodSelect" onchange="onSalesAnalyticsFilterChange()" style="width:auto; min-height:30px; padding:3px 8px; font-size:12px;">' +
+                            '<option value="0">Всё время</option>' +
+                            '<option value="30">30 дней</option>' +
+                            '<option value="90">90 дней</option>' +
+                            '<option value="180">180 дней</option>' +
+                            '<option value="365">365 дней</option>' +
+                        '</select>' +
+                    '</label>' +
+                    '<label style="display:inline-flex; align-items:center; gap:6px; color:#475569; margin:0;">Без движения ≥:' +
+                        '<select id="saDeadSelect" onchange="onSalesAnalyticsFilterChange()" style="width:auto; min-height:30px; padding:3px 8px; font-size:12px;">' +
+                            '<option value="30">30 дн.</option>' +
+                            '<option value="60">60 дн.</option>' +
+                            '<option value="90" selected>90 дн.</option>' +
+                            '<option value="180">180 дн.</option>' +
+                        '</select>' +
+                    '</label>' +
+                '</div>' +
+            '</div>' +
+            '<div id="saKpiGrid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px;"></div>' +
+            '<div id="saTableWrap" style="flex:1; min-height:220px; overflow:auto; border:1px solid #e2e8f0; border-radius:10px;"></div>' +
+        '</div>';
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeSalesAnalyticsModal(); });
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function openSalesAnalyticsModal() {
+    const modal = ensureSalesAnalyticsModal();
+    document.getElementById('saPeriodSelect').value = String(_saState.periodDays);
+    document.getElementById('saDeadSelect').value = String(_saState.deadDays);
+    modal.style.display = 'flex';
+    renderSalesAnalytics();
+}
+
+function closeSalesAnalyticsModal() {
+    const modal = document.getElementById('salesAnalyticsModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function setSalesAnalyticsTab(tab) {
+    _saState.tab = tab;
+    renderSalesAnalytics();
+}
+
+function onSalesAnalyticsFilterChange() {
+    _saState.periodDays = parseInt(document.getElementById('saPeriodSelect').value, 10) || 0;
+    _saState.deadDays = parseInt(document.getElementById('saDeadSelect').value, 10) || 90;
+    renderSalesAnalytics();
+}
+
+function renderSalesAnalytics() {
+    const data = computeSalesAnalyticsData(_saState.periodDays, _saState.deadDays);
+    const sub = document.getElementById('saSubtitle');
+    if (sub) {
+        sub.textContent = `Отгружено накладных: ${data.shippedOrdersCount} • Порог неликвида: ${_saState.deadDays} дн. без продаж`;
+    }
+
+    document.querySelectorAll('#saTabBtns button[data-sa-tab]').forEach(btn => {
+        const active = btn.getAttribute('data-sa-tab') === _saState.tab;
+        btn.className = active ? 'btn crm-btn-xs' : 'btn btn-outline crm-btn-xs';
+    });
+
+    const kpi = document.getElementById('saKpiGrid');
+    if (kpi) {
+        const pColor = data.totalProfit >= 0 ? '#065f46' : '#b91c1c';
+        kpi.innerHTML =
+            `<div style="background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#64748b; font-weight:600;">Выручка без НДС</div>` +
+                `<div style="font-size:17px; font-weight:800; color:#0f172a; margin-top:2px;">${data.totalRev.toFixed(2)}${BYN_ICON}</div>` +
+            `</div>` +
+            `<div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#166534; font-weight:600;">Валовая маржа</div>` +
+                `<div style="font-size:17px; font-weight:800; color:${pColor}; margin-top:2px;">${data.totalProfit >= 0 ? '+' : ''}${data.totalProfit.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${data.totalMarginPct.toFixed(1)}%)</span></div>` +
+            `</div>` +
+            `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#991b1b; font-weight:600;">Заморожено в неликвиде</div>` +
+                `<div style="font-size:17px; font-weight:800; color:#991b1b; margin-top:2px;">${data.deadFrozenTotal.toFixed(2)}${BYN_ICON}</div>` +
+            `</div>` +
+            `<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#92400e; font-weight:600;">Позиций без движения</div>` +
+                `<div style="font-size:17px; font-weight:800; color:#92400e; margin-top:2px;">${data.deadRows.length} <span style="font-size:12px; font-weight:600;">SKU</span></div>` +
+            `</div>`;
+    }
+
+    const wrap = document.getElementById('saTableWrap');
+    if (!wrap) return;
+
+    if (_saState.tab === 'revenue' || _saState.tab === 'margin') {
+        const list = _saState.tab === 'revenue' ? data.topRevenue : data.topMargin;
+        if (list.length === 0) {
+            wrap.innerHTML = '<div style="text-align:center; padding:32px; color:#64748b; font-size:13px;">За выбранный период нет отгруженных продаж' + (_saState.tab === 'margin' ? ' с рассчитанной себестоимостью' : '') + '.</div>';
+            return;
+        }
+        const rowsHtml = list.map((r, i) => {
+            const profColor = r.profit === null ? '#94a3b8' : (r.profit >= 0 ? '#065f46' : '#b91c1c');
+            return `<tr>` +
+                `<td style="text-align:center; color:#64748b;">${i + 1}</td>` +
+                `<td style="max-width:300px;"><strong>${escapeHtml(r.sku)}</strong><div style="font-size:11.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div></td>` +
+                `<td class="crm-text-center"><strong>${r.qty}</strong> <span style="font-size:11px; color:#64748b;">${escapeHtml(r.unit)}</span></td>` +
+                `<td class="price-cell crm-text-right"><strong>${r.rev.toFixed(2)}${BYN_ICON}</strong><div style="margin-top:3px; height:4px; background:#e2e8f0; border-radius:99px; overflow:hidden;"><div style="height:100%; width:${Math.min(100, r.sharePct).toFixed(1)}%; background:#2563eb;"></div></div></td>` +
+                `<td class="price-cell crm-text-right">${r.cost !== null ? r.cost.toFixed(2) + BYN_ICON : '—'}</td>` +
+                `<td class="price-cell crm-text-right" style="color:${profColor}; font-weight:700;">${r.profit !== null ? ((r.profit >= 0 ? '+' : '') + r.profit.toFixed(2) + BYN_ICON + ' (' + r.marginPct.toFixed(1) + '%)') : '—'}</td>` +
+                `<td class="crm-text-right" style="color:#475569; font-size:12px;">${r.sharePct.toFixed(1)}%</td>` +
+            `</tr>`;
+        }).join('');
+        wrap.innerHTML =
+            `<table class="crm-fs-12">` +
+                `<thead><tr><th style="width:38px; text-align:center;">№</th><th>Артикул / Наименование</th><th class="crm-text-center">Продано</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себестоимость</th><th class="crm-text-right">Маржа</th><th class="crm-text-right">Доля</th></tr></thead>` +
+                `<tbody>${rowsHtml}</tbody>` +
+            `</table>`;
+    } else {
+        const list = data.deadRows;
+        if (list.length === 0) {
+            wrap.innerHTML = `<div style="text-align:center; padding:32px; color:#065f46; font-size:13px;">Отлично! Позиций с остатком и без движения ≥ ${_saState.deadDays} дн. нет.</div>`;
+            return;
+        }
+        const rowsHtml = list.map((r, i) => {
+            const ageBadge = r.daysSince === null
+                ? '<span class="badge crm-badge-red">Не продавался</span>'
+                : `<span class="badge badge-yellow">${r.daysSince} дн.</span>`;
+            const basisHint = r.basis === 'base' ? ' <span style="font-size:10.5px; color:#94a3b8;">(база)</span>' : '';
+            return `<tr>` +
+                `<td style="text-align:center; color:#64748b;">${i + 1}</td>` +
+                `<td style="max-width:300px;"><strong>${escapeHtml(r.sku)}</strong><div style="font-size:11.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div></td>` +
+                `<td class="crm-text-center"><strong>${r.stock}</strong> <span style="font-size:11px; color:#64748b;">${escapeHtml(r.unit)}</span></td>` +
+                `<td class="crm-text-center">${ageBadge}<div style="font-size:11px; color:#64748b; margin-top:2px;">${escapeHtml(r.lastSaleDate)}</div></td>` +
+                `<td class="price-cell crm-text-right">${r.unitValByn.toFixed(2)}${BYN_ICON}${basisHint}</td>` +
+                `<td class="price-cell crm-text-right" style="color:#991b1b; font-weight:700;">${r.frozenSum.toFixed(2)}${BYN_ICON}</td>` +
+            `</tr>`;
+        }).join('');
+        wrap.innerHTML =
+            `<table class="crm-fs-12">` +
+                `<thead><tr><th style="width:38px; text-align:center;">№</th><th>Артикул / Наименование</th><th class="crm-text-center">Остаток</th><th class="crm-text-center">Без движения</th><th class="crm-text-right">Цена / ед.</th><th class="crm-text-right">Заморожено, BYN</th></tr></thead>` +
+                `<tbody>${rowsHtml}</tbody>` +
+            `</table>`;
+    }
+}
+
+function exportSalesAnalyticsExcel() {
+    if (!requireXlsx()) return;
+    const data = computeSalesAnalyticsData(_saState.periodDays, _saState.deadDays);
+    const wb = XLSX.utils.book_new();
+
+    const revRows = [['Артикул', 'Наименование', 'Кол-во', 'Ед.', 'Выручка без НДС, BYN', 'Себестоимость, BYN', 'Маржа, BYN', 'Маржа, %', 'Доля, %']];
+    data.topRevenue.forEach(r => revRows.push([r.sku, r.name, r.qty, r.unit, r.rev, r.cost ?? '', r.profit ?? '', r.marginPct !== null ? +r.marginPct.toFixed(1) : '', +r.sharePct.toFixed(1)]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(revRows), 'Топ по выручке');
+
+    const marRows = [['Артикул', 'Наименование', 'Кол-во', 'Ед.', 'Выручка без НДС, BYN', 'Себестоимость, BYN', 'Маржа, BYN', 'Маржа, %']];
+    data.topMargin.forEach(r => marRows.push([r.sku, r.name, r.qty, r.unit, r.rev, r.cost ?? '', r.profit ?? '', r.marginPct !== null ? +r.marginPct.toFixed(1) : '']));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(marRows), 'Топ по марже');
+
+    const deadRows = [['Артикул', 'Наименование', 'Остаток', 'Ед.', 'Последняя продажа', 'Дней без движения', 'Оценка / ед. BYN', 'Основа', 'Заморожено, BYN']];
+    data.deadRows.forEach(r => deadRows.push([r.sku, r.name, r.stock, r.unit, r.lastSaleDate, r.daysSince ?? '', r.unitValByn, r.basis === 'cost' ? 'Себестоимость' : 'Базовая цена без НДС', r.frozenSum]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(deadRows), 'Неликвид');
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `Аналитика_продаж_и_неликвида_${dateTag}.xlsx`);
+}
