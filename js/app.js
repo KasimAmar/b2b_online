@@ -543,11 +543,58 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             `</tr>`;
         }).join('');
 
-        body.innerHTML = warnBanner +
-            `<div style="margin-bottom:14px;">` +
-                `<label style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:4px;">Номер ТТН / накладной (необязательно)</label>` +
-                `<input type="text" id="shipOrderTtnInput" value="${escapeHtml(st.ttn || '')}" oninput="if(_shipOrderModalState)_shipOrderModalState.ttn=this.value;" placeholder="Например: ТТН №123456" style="width:100%; max-width:360px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">` +
-            `</div>` +
+        const _cli = findClientForOrder(order);
+        const _disc = _cli ? (Number(_cli.discount) || 0) : (Number(order.discount) || 0);
+        const _delay = _cli ? (Number(_cli.delayDays) || 0) : 0;
+        const _rate = Number(order.rate) || ((Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100));
+        const _payInfo = getOrderPaidInfo(order);
+        let _sumBynNoVat = 0, _sumEur = 0, _totalWeight = 0;
+        (order.items || []).forEach(it => {
+            const q = Number(it.qty) || 0;
+            const pByn = Number(it.price) || 0;
+            _sumBynNoVat += pByn * q;
+            const baseEur = it.baseEur !== undefined ? Number(it.baseEur) : 0;
+            const discEur = baseEur > 0 ? +(baseEur * (1 - _disc / 100)).toFixed(2) : (_rate > 0 ? +((pByn * 1.2) / _rate).toFixed(2) : 0);
+            _sumEur += discEur * q;
+            const prod = (products || []).find(p => String(p.sku || '').trim() === String(it.sku || '').trim());
+            _totalWeight += (prod ? (parseFloat(String(prod.weight || '').replace(',', '.')) || 0) : 0) * q;
+        });
+        _sumBynNoVat = +_sumBynNoVat.toFixed(2);
+        const _vatSum = +(_sumBynNoVat * 0.20).toFixed(2);
+        const _totalWithVat = +(_sumBynNoVat + _vatSum).toFixed(2);
+
+        const _metaHeaderCard =
+            `<div style="display:grid; grid-template-columns: 1.55fr 1fr; gap:18px; align-items:stretch; background:#f8fafd; border:1px solid #e2e8f0; border-radius:12px; padding:14px 18px; margin-bottom:14px;">` +
+                `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
+                    `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 24px; font-size:13.5px; color:#334155;">` +
+                        `<div><span style="color:#64748b;">Продавец:</span> <strong>${escapeHtml(settings.companyName || '—')}</strong></div>` +
+                        `<div><span style="color:#64748b;">Покупатель:</span> <strong>${escapeHtml(order.clientName || '—')}</strong></div>` +
+                        `<div><span style="color:#64748b;">УНП:</span> <strong>${escapeHtml(settings.unp || '—')}</strong></div>` +
+                        `<div><span style="color:#64748b;">УНП:</span> <strong>${escapeHtml((_cli && _cli.unp) || '—')}</strong></div>` +
+                        `<div><span style="color:#64748b;">Дата док.:</span> <strong>${escapeHtml(order.date || '—')}</strong></div>` +
+                        `<div><span style="color:#64748b;">Отсрочка / Скидка:</span> <strong>${_delay} дн. / ${_disc}%</strong></div>` +
+                    `</div>` +
+                    `<div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding-top:6px; border-top:1px solid #e2e8f0;">` +
+                        `<span style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px;">` +
+                            `<span style="color:#1e40af; font-weight:600;">Курс EUR/BYN:</span> <strong>${_rate.toFixed(4)}</strong>` +
+                        `</span>` +
+                        `<div style="display:flex; align-items:center; gap:8px; flex:1 1 260px;">` +
+                            `<label for="shipOrderTtnInput" style="font-size:12.5px; font-weight:600; color:#334155; white-space:nowrap;">№ ТТН / накладной:</label>` +
+                            `<input type="text" id="shipOrderTtnInput" value="${escapeHtml(st.ttn || '')}" oninput="if(_shipOrderModalState)_shipOrderModalState.ttn=this.value;" placeholder="Например: ТТН №123456" style="flex:1 1 auto; max-width:280px; padding:5px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; background:#fff;">` +
+                        `</div>` +
+                    `</div>` +
+                `</div>` +
+                `<div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; display:flex; flex-direction:column; gap:4px; font-size:13px;">` +
+                    `<div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">Сумма EUR (с НДС):</span><strong>${_sumEur.toFixed(2)} EUR</strong></div>` +
+                    `<div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">Сумма BYN (без НДС):</span><strong>${_sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                    `<div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">НДС (20%):</span><strong>${_vatSum.toFixed(2)}${BYN_ICON}</strong></div>` +
+                    `<div style="display:flex; justify-content:space-between; font-size:14.5px; padding-top:4px; margin-top:2px; border-top:1px solid #f1f5f9;"><strong>Всего с НДС:</strong><strong style="color:#2563eb;">${_totalWithVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                    `<div style="display:flex; justify-content:space-between; font-size:12.5px;"><span style="color:#64748b;">Оплачено / Остаток:</span><span><strong style="color:#059669;">${_payInfo.paid.toFixed(2)}</strong> / <strong style="color:${_payInfo.left > 0.009 ? '#dc2626' : '#059669'};">${_payInfo.left.toFixed(2)}${BYN_ICON}</strong></span></div>` +
+                    `<div style="display:flex; justify-content:space-between; font-size:12px;"><span style="color:#64748b;">Общий вес:</span><span style="color:#475569;">${_totalWeight.toFixed(2)} кг</span></div>` +
+                `</div>` +
+            `</div>`;
+
+        body.innerHTML = warnBanner + _metaHeaderCard +
             `<div style="flex:1 1 auto; min-height:220px; overflow-y:auto; overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">` +
                 `<table style="width:100%; border-collapse:collapse;">` +
                     `<thead><tr>` +
