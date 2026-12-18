@@ -925,20 +925,21 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
         const catTbl = tbody.closest('table');
         const catHeadRow = catTbl ? catTbl.querySelector('thead tr') : null;
-        if (catHeadRow && catHeadRow.children.length !== 8) {
+        if (catHeadRow && catHeadRow.children.length !== 9) {
             catHeadRow.innerHTML =
                 '<th style="width:42px; text-align:center;">№</th>' +
                 '<th>Артикул</th>' +
                 '<th>Наименование</th>' +
-                '<th style="width:52px; text-align:center;">Ед.</th>' +
-                '<th style="width:96px; text-align:center;">Заяв.</th>' +
+                '<th style="width:48px; text-align:center;">Ед.</th>' +
+                '<th style="width:68px; text-align:center;">Уп.</th>' +
+                '<th style="width:92px; text-align:center;">Заяв.</th>' +
                 '<th style="text-align:center;">Свободно</th>' +
                 '<th style="text-align:right;">Базовая цена (без НДС)</th>' +
                 '<th style="text-align:right;">Ваша цена (без НДС)</th>';
         }
 
         if (paginatedItems.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
         } else {
             tbody.innerHTML = paginatedItems.map((p, idx) => {
                 const basePrice = parseFloat(p.price) || 0, personalPrice = getClientPrice(basePrice), qty = cart[p.sku] || '', u = escapeHtml(p.unit || 'шт.');
@@ -952,6 +953,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
                     `<td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>` +
                     `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
+                    `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                     `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" onclick="event.stopPropagation()" onfocus="event.stopPropagation()" onkeydown="handleQtyKey(event, '${safeSkuJs}', this)" onchange="setCartQty('${safeSkuJs}', this.value, this)" placeholder="0" style="width:76px;"></td>` +
                     `<td style="text-align: center;">${stockBadge}</td>` +
                     `<td class="price-cell" style="color: var(--text-muted); text-decoration: line-through;">${baseByn}${BYN_ICON}</td>` +
@@ -1949,34 +1951,53 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         showNotice('Прайс-лист полностью очищен!', 'Готово', '✅');
     }
 
+    function formatPackQtyBadge(p) {
+        const pq = Number(p && p.packQty) || 0;
+        return pq > 0
+            ? `<span style="font-size:12px; font-weight:600; color:#334155;">${pq}</span>`
+            : `<span style="color:#94a3b8;">—</span>`;
+    }
+
+    function getProductPackQty(sku) {
+        const prod = (products || []).find(x => String(x.sku).trim() === String(sku).trim());
+        return prod ? (Number(prod.packQty) || 0) : 0;
+    }
+
     function addSingleProduct() {
         const sku = document.getElementById('singleSku').value.trim(), name = document.getElementById('singleName').value.trim();
         const price = parseFloat(document.getElementById('singlePrice').value), stock = parseInt(document.getElementById('singleStock').value) || 0;
         const unit = (document.getElementById('singleUnit')?.value || 'шт.').trim() || 'шт.';
         const weight = Math.max(0, parseFloat(document.getElementById('singleWeight')?.value) || 0);
+        const packQty = Math.max(0, parseInt(document.getElementById('singlePackQty')?.value, 10) || 0);
         const category = document.getElementById('singleCat').value.trim() || 'Общий каталог';
         if (!sku || !name || isNaN(price)) { showNotice('Заполните Артикул, Наименование и Цену в EUR!', 'Заполните поля', '⚠️'); return; }
         const existingIdx = products.findIndex(p => p.sku.toLowerCase() === sku.toLowerCase());
         if (existingIdx >= 0) {
             const prev = products[existingIdx];
-            products[existingIdx] = { ...prev, sku, name, price, stock, unit, weight, category };
+            products[existingIdx] = { ...prev, sku, name, price, stock, unit, weight, packQty, category };
         } else {
-            products.unshift({ sku, name, price, stock, category, unit, weight });
+            products.unshift({ sku, name, price, stock, category, unit, weight, packQty });
         }
         safeStorageSet('b2b_products', products); populateCategories(); renderAdminProducts(); if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView(); if (currentClient) renderCatalog(true);
         document.getElementById('singleSku').value = ''; document.getElementById('singleName').value = ''; document.getElementById('singlePrice').value = '';
         if (document.getElementById('singleUnit')) document.getElementById('singleUnit').value = 'шт.';
         if (document.getElementById('singleWeight')) document.getElementById('singleWeight').value = '';
+        if (document.getElementById('singlePackQty')) document.getElementById('singlePackQty').value = '';
         closePriceManageModal();
         showToast(existingIdx >= 0 ? `Артикул ${sku} обновлён` : `Товар ${sku} добавлен`, 'success');
     }
 
     function renderAdminProducts() {
         const tbody = document.getElementById('adminProductsTableBody'); if (!tbody) return;
+        const pTbl = tbody.closest('table');
+        const pHeadRow = pTbl ? pTbl.querySelector('thead tr') : null;
+        if (pHeadRow && pHeadRow.children.length !== 6) {
+            pHeadRow.innerHTML = '<th>Артикул</th><th>Наименование</th><th style="text-align:center;">Уп. норма</th><th>Цена (EUR)</th><th>Остаток</th><th>Действие</th>';
+        }
         const search = (document.getElementById('adminProductSearch')?.value || '').toLowerCase();
         const matches = products.filter(p => String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search));
         const filtered = matches.slice(0, 200);
-        tbody.innerHTML = filtered.map(p => `<tr><td><strong>${escapeHtml(p.sku)}</strong></td><td>${escapeHtml(p.name)}</td><td>${(parseFloat(p.price) || 0).toFixed(2)} €</td><td style="cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>
+        tbody.innerHTML = filtered.map(p => `<tr><td><strong>${escapeHtml(p.sku)}</strong></td><td>${escapeHtml(p.name)}</td><td style="text-align:center;">${formatPackQtyBadge(p)}</td><td>${(parseFloat(p.price) || 0).toFixed(2)} €</td><td style="cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>
             <td><div style="display: flex; gap: 6px; align-items: center;">
                 <button type="button" class="btn btn-outline crm-btn-sm" onclick="editSingleProduct('${escapeJsStr(p.sku)}')">Изменить</button>
                 <button type="button" class="btn btn-danger crm-btn-sm" onclick="deleteSingleProduct('${escapeJsStr(p.sku)}')">Удалить</button>
@@ -1995,6 +2016,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         document.getElementById('singlePrice').value = p.price; document.getElementById('singleStock').value = p.stock; document.getElementById('singleCat').value = p.category || '';
         if (document.getElementById('singleUnit')) document.getElementById('singleUnit').value = p.unit || 'шт.';
         if (document.getElementById('singleWeight')) document.getElementById('singleWeight').value = p.weight || '';
+        if (document.getElementById('singlePackQty')) document.getElementById('singlePackQty').value = p.packQty || '';
         openPriceManageModal();
     }
 
@@ -2775,7 +2797,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
                 `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
                 `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
-                `<td class="crm-text-center">${escapeHtml(it.unit)}</td>` +
+                `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
@@ -4795,8 +4817,13 @@ async function restoreSupplyToTransit(supplyId) {
         if (sortMode === 'asc') filtered.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
         else if (sortMode === 'desc') filtered.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
 
-                if (filtered.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
+        const acTbl = tbody.closest('table');
+        const acHeadRow = acTbl ? acTbl.querySelector('thead tr') : null;
+        if (acHeadRow && acHeadRow.children.length !== 7) {
+            acHeadRow.innerHTML = '<th>Артикул</th><th>Наименование</th><th style="text-align:center;">Уп. норма</th><th style="text-align:center;">Свободно</th><th style="text-align:center;">В пути</th><th style="text-align:right;">Цена, EUR</th><th style="text-align:right;">Базовая цена, BYN</th>';
+        }
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
             return;
         }
 
@@ -4828,6 +4855,7 @@ async function restoreSupplyToTransit(supplyId) {
             return `<tr>
                 <td><strong>${escapeHtml(p.sku)}</strong></td>
                 <td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>
+                <td style="text-align: center;">${formatPackQtyBadge(p)}</td>
                 <td style="text-align: center; cursor: pointer; user-select: none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${stockBadge}${reserveNote}</td>
                 <td style="text-align: center;">${inTransitHtml}</td>
                 <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
@@ -5206,13 +5234,14 @@ async function restoreSupplyToTransit(supplyId) {
         if (!tbody || !c) return;
         const tbl = tbody.closest('table');
         const theadRow = tbl ? tbl.querySelector('thead tr') : null;
-        if (theadRow && theadRow.children.length !== 8) {
+        if (theadRow && theadRow.children.length !== 9) {
             theadRow.innerHTML =
                 '<th style="width:42px; text-align:center;">№</th>' +
                 '<th>Артикул</th>' +
                 '<th>Наименование</th>' +
-                '<th style="width:52px; text-align:center;">Ед.</th>' +
-                '<th style="width:96px; text-align:center;">Заяв.</th>' +
+                '<th style="width:48px; text-align:center;">Ед.</th>' +
+                '<th style="width:68px; text-align:center;">Уп.</th>' +
+                '<th style="width:92px; text-align:center;">Заяв.</th>' +
                 '<th style="text-align:center;">Свободно</th>' +
                 '<th style="text-align:right;">Цена, EUR (со скидкой)</th>' +
                 '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
@@ -5223,8 +5252,8 @@ async function restoreSupplyToTransit(supplyId) {
         );
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
-            ? `<tr><td colspan="8" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="8" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            ? `<tr><td colspan="9" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="9" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         const disc = Number(c.discount) || 0;
         tbody.innerHTML = filtered.map((p, idx) => {
@@ -5242,6 +5271,7 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
                 `<td>${escapeHtml(p.name)}</td>` +
                 `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
+                `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                 `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)" style="width:76px;"></td>` +
                 `<td class="crm-text-center">${badge}</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
@@ -7274,14 +7304,25 @@ async function restoreSupplyToTransit(supplyId) {
     function renderSupplyProductsList() {
         const tbody = document.getElementById('supplyProductsBody');
         if (!tbody) return;
+        const sTbl = tbody.closest('table');
+        const sHeadRow = sTbl ? sTbl.querySelector('thead tr') : null;
+        if (sHeadRow && sHeadRow.children.length !== 6) {
+            sHeadRow.innerHTML =
+                '<th>Артикул</th>' +
+                '<th>Наименование</th>' +
+                '<th style="text-align:center;">Уп. норма</th>' +
+                '<th style="text-align:center;">Текущий остаток</th>' +
+                '<th style="text-align:right;">Цена закупки</th>' +
+                '<th style="text-align:center; width:110px;">Кол-во прихода</th>';
+        }
         const search = (document.getElementById('supplyProdSearch')?.value || '').trim().toLowerCase();
         const allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
-            ? `<tr><td colspan="5" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="5" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            ? `<tr><td colspan="6" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="6" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         tbody.innerHTML = filtered.map(p => {
             const safeSku = escapeJsStr(p.sku);
@@ -7289,6 +7330,7 @@ async function restoreSupplyToTransit(supplyId) {
             return '<tr>' +
                 `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
                 `<td>${escapeHtml(p.name)}</td>` +
+                `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                 `<td class="crm-text-center"><span class="badge badge-green">${p.stock || 0} ${escapeHtml(p.unit || 'шт.')}</span></td>` +
                 `<td class="crm-text-right"><input type="number" step="0.01" min="0" value="${entry.cost}" onchange="setSupplyItemCost('${safeSku}', this.value)" style="width:96px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
                 `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" onchange="setSupplyItemQty('${safeSku}', this.value, this)" onkeydown="handleNewSupplyQtyKey(event, '${safeSku}', this)"></td>` +
@@ -7494,7 +7536,7 @@ let editingSupplyDraft = null;
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
                 `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
                 `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
-                `<td class="crm-text-center">${escapeHtml(it.unit)}</td>` +
+                `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
                 `<td class="crm-text-center"><input type="number" id="draftSupReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${reqStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftSupQty_${i}" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${recStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
@@ -9491,3 +9533,157 @@ let editingSupplyDraft = null;
             defs.forEach(([, tbodyId, key]) => applyTablePagination(tbodyId, key));
         }, 50);
     })();
+
+    /* === Загрузка поставки из Excel (Артикул | Наименование | Ед | кол-во | Уп.Норма | Цена) + поле Уп. норма === */
+    function ensurePackQtyAndSupplyExcelUI() {
+        const wEl = document.getElementById('singleWeight');
+        if (wEl && !document.getElementById('singlePackQty')) {
+            const wWrap = wEl.parentElement;
+            if (wWrap && wWrap.parentNode) {
+                const pqWrap = document.createElement('div');
+                pqWrap.innerHTML = '<label>Норма упаковки</label><input type="number" min="0" step="1" id="singlePackQty" placeholder="—">';
+                wWrap.parentNode.insertBefore(pqWrap, wWrap.nextSibling);
+            }
+        }
+
+        const supModal = document.getElementById('adminNewSupplyModal');
+        if (supModal && !document.getElementById('supplyExcelInput')) {
+            const headerRow = supModal.querySelector('.modal-content > div:first-child');
+            const closeBtn = headerRow ? headerRow.querySelector('button') : null;
+            if (headerRow && closeBtn) {
+                const wrap = document.createElement('div');
+                wrap.style.cssText = 'display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:12px;';
+                wrap.innerHTML =
+                    '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px; font-weight:600;" onclick="document.getElementById(\'supplyExcelInput\').click()" title="Колонки: Артикул, Наименование, Ед, кол-во, Уп.Норма, Цена">📥 Загрузить из Excel</button>' +
+                    '<input type="file" id="supplyExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importSupplyFromExcel(event)">';
+                headerRow.insertBefore(wrap, closeBtn);
+            }
+        }
+    }
+
+    function importSupplyFromExcel(e) {
+        const file = e && e.target && e.target.files ? e.target.files[0] : null;
+        if (!file) return;
+        if (!requireXlsx()) { e.target.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                const data = new Uint8Array(evt.target.result);
+                const wb = XLSX.read(data, { type: 'array' });
+                const ws = wb.Sheets[wb.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                if (!rows || rows.length === 0) {
+                    showNotice('Файл Excel пуст.', 'Нет данных', '⚠️');
+                    return;
+                }
+
+                let headerIdx = -1;
+                let colSku = 0, colName = 1, colUnit = 2, colQty = 3, colPack = 4, colPrice = 5;
+                for (let r = 0; r < Math.min(10, rows.length); r++) {
+                    const row = rows[r] || [];
+                    const foundSku = row.findIndex(c => /артикул|sku|код/i.test(String(c || '')));
+                    if (foundSku >= 0) {
+                        headerIdx = r;
+                        colSku = foundSku;
+                        const fn = row.findIndex(c => /наимен|назв|товар|name/i.test(String(c || '')));
+                        const fu = row.findIndex(c => /^(ед|единиц|unit)/i.test(String(c || '').trim()));
+                        const fq = row.findIndex(c => /кол|qty|приход|заказ|шт/i.test(String(c || '')));
+                        const fp = row.findIndex(c => /уп\.?\s*норм|норм.*уп|упаков|pack|кратн/i.test(String(c || '')));
+                        const fprice = row.findIndex(c => /цена|cost|price|стоим/i.test(String(c || '')));
+                        if (fn >= 0) colName = fn;
+                        if (fu >= 0) colUnit = fu;
+                        if (fq >= 0) colQty = fq;
+                        if (fp >= 0) colPack = fp;
+                        if (fprice >= 0) colPrice = fprice;
+                        break;
+                    }
+                }
+
+                let loadedCount = 0;
+                let createdCount = 0;
+                let productsChanged = false;
+                const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+
+                for (let i = startRow; i < rows.length; i++) {
+                    const r = rows[i] || [];
+                    const sku = String(r[colSku] ?? '').trim();
+                    if (!sku) continue;
+                    const name = String(r[colName] ?? '').trim() || sku;
+                    const unit = String(r[colUnit] ?? '').trim() || 'шт.';
+                    const qtyRaw = String(r[colQty] ?? '').replace(/\s+/g, '').replace(',', '.');
+                    const qty = Math.max(0, Math.round(parseFloat(qtyRaw) || 0));
+                    const packRaw = String(r[colPack] ?? '').replace(/\s+/g, '').replace(',', '.');
+                    const packQty = Math.max(0, parseInt(packRaw, 10) || 0);
+                    const priceRaw = String(r[colPrice] ?? '').replace(/\s+/g, '').replace(',', '.');
+                    const cost = Math.max(0, parseFloat(priceRaw) || 0);
+
+                    if (qty <= 0) continue;
+
+                    let prod = products.find(p => String(p.sku || '').trim().toLowerCase() === sku.toLowerCase());
+                    if (!prod) {
+                        prod = {
+                            sku,
+                            name,
+                            price: cost > 0 ? cost : 0,
+                            lastCostPrice: cost > 0 ? cost : 0,
+                            stock: 0,
+                            unit,
+                            packQty,
+                            category: 'Общий каталог',
+                            weight: 0
+                        };
+                        products.unshift(prod);
+                        createdCount++;
+                        productsChanged = true;
+                    } else {
+                        if (packQty > 0 && Number(prod.packQty) !== packQty) {
+                            prod.packQty = packQty;
+                            productsChanged = true;
+                        }
+                        if (!prod.unit && unit) {
+                            prod.unit = unit;
+                            productsChanged = true;
+                        }
+                    }
+
+                    const realSku = prod.sku;
+                    const finalCost = cost > 0 ? cost : (Number(prod.lastCostPrice ?? prod.price ?? 0) || 0);
+                    if (adminSupplyCart[realSku]) {
+                        adminSupplyCart[realSku].qty += qty;
+                        if (cost > 0) adminSupplyCart[realSku].cost = finalCost.toFixed(2);
+                    } else {
+                        adminSupplyCart[realSku] = { qty, cost: finalCost.toFixed(2) };
+                    }
+                    loadedCount++;
+                }
+
+                if (productsChanged) {
+                    safeStorageSet('b2b_products', products);
+                    if (typeof populateCategories === 'function') populateCategories();
+                    if (typeof renderAdminProducts === 'function') renderAdminProducts();
+                    if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+                    if (currentClient && typeof renderCatalog === 'function') renderCatalog(false);
+                }
+                renderSupplyProductsList();
+                updateSupplyTotals();
+
+                if (loadedCount === 0) {
+                    showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Наименование, Ед, кол-во, Уп.Норма, Цена.', 'Пустая загрузка', '⚠️');
+                } else {
+                    showNotice(`Загружено позиций из Excel: ${loadedCount}.${createdCount > 0 ? ` Новых артикулов создано: ${createdCount}.` : ''}`, 'Excel загружен', '✅');
+                }
+            } catch (err) {
+                console.error(err);
+                showNotice('Не удалось прочитать файл Excel. Проверьте формат (.xlsx / .xls / .csv).', 'Ошибка файла', '⚠️');
+            } finally {
+                e.target.value = '';
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ensurePackQtyAndSupplyExcelUI);
+    } else {
+        ensurePackQtyAndSupplyExcelUI();
+    }
