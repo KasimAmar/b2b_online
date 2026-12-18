@@ -9254,7 +9254,7 @@ let editingSupplyDraft = null;
                     `<span>НДС 20%: <strong style="color:#4338ca;">+${(calc.vatTotal || 0).toFixed(2)} / −${(calc.vatTotal || 0).toFixed(2)}</strong></span>` +
                     `<span>Общие затраты: <strong>+${calc.commonCostsTotal.toFixed(2)}</strong></span>` +
                     `<span>Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong></span>` +
-                    `<span title="Справочно: полная сумма затрат с учётом ввозного НДС до его принятия к вычету">Итого себест. с НДС: <strong style="color:#334155;">${(calc.grandTotal + (calc.vatTotal || 0)).toFixed(2)} ${curr}</strong></span>` +
+                    `<span title="Справочно: полная сумма затрат с учётом ввозного НДС до его принятия к вычету">Итого себест. с НДС: <strong style="color:#334155;">${(calc.grandTotal + (calc.vatTotal || 0)).toFixed(2)} ${curr} (+${(calc.itemsTotal > 0 ? (((calc.grandTotal + (calc.vatTotal || 0) - calc.itemsTotal) / calc.itemsTotal) * 100) : 0).toFixed(1)}%)</strong></span>` +
                     (showByn
                         ? `<span style="font-size:10px; color:var(--text-muted);">Инвойс: ${(calc.itemsTotal * rate).toFixed(2)}</span>` +
                           `<span style="font-size:10px; color:var(--text-muted);">Пошлины: +${(calc.dutyTotal * rate).toFixed(2)}</span>` +
