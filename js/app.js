@@ -2486,9 +2486,71 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 ? `(Найдено: ${matches.length} из ${products.length} поз.)`
                 : `(В каталоге: ${products.length} поз.)`;
         }
+        if (typeof ensureResetUnreceivedStocksBtn === 'function') ensureResetUnreceivedStocksBtn();
         if (typeof applyTablePagination === 'function') {
             applyTablePagination('adminProductsTableBody', 'adminProducts');
         }
+    }
+
+
+    function ensureResetUnreceivedStocksBtn() {
+        const hint = document.getElementById('priceListSummaryHint');
+        if (!hint || !hint.parentNode) return;
+        let btn = document.getElementById('resetUnreceivedStocksBtn');
+        if (!btn) {
+            btn = document.createElement('button');
+            btn.id = 'resetUnreceivedStocksBtn';
+            btn.type = 'button';
+            btn.className = 'btn btn-outline crm-btn-sm';
+            btn.style.cssText = 'margin-left:10px; font-size:12px; padding:4px 10px; border-color:#f59e0b; color:#92400e; background:#fffbeb;';
+            btn.textContent = 'Обнулить неоприходованные остатки';
+            btn.title = 'Обнулит складской остаток (до 0) только у товаров, по которым нет проведённых приходов (received). Норма упаковки и заказы «В пути» сохранятся.';
+            btn.onclick = resetUnreceivedProductStocks;
+            hint.parentNode.appendChild(btn);
+        }
+    }
+
+    async function resetUnreceivedProductStocks() {
+        const receivedSkus = new Set();
+        (supplies || []).forEach(s => {
+            if (!s || s.status !== 'received') return;
+            (s.items || []).forEach(it => {
+                const k = String(it.sku || '').trim().toLowerCase();
+                if (k && (Number(it.qty) || 0) > 0) receivedSkus.add(k);
+            });
+        });
+
+        const targets = (products || []).filter(p => {
+            const k = String(p.sku || '').trim().toLowerCase();
+            return (Number(p.stock) || 0) > 0 && !receivedSkus.has(k);
+        });
+
+        if (targets.length === 0) {
+            showNotice('Нет товаров с остатком без оприходованных приходов — всё уже чисто.', 'Проверка остатков', '✅');
+            return;
+        }
+
+        const totalUnits = targets.reduce((s, p) => s + (Number(p.stock) || 0), 0);
+        const ok = await showConfirm(
+            `Найдено товаров с остатком без оприходованных приходов: ${targets.length} поз. (всего ${totalUnits} ед.).
+
+Обнулить им складской остаток до 0?
+
+Норма упаковки («Уп. норма»), цены и заказы «В пути» не изменятся.`,
+            'Обнуление неоприходованных остатков',
+            '🔄',
+            'Обнулить до 0',
+            true
+        );
+        if (!ok) return;
+
+        targets.forEach(p => { p.stock = 0; });
+        safeStorageSet('b2b_products', products);
+        renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (currentClient && typeof renderCatalog === 'function') renderCatalog(false);
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showToast(`Обнулены остатки у ${targets.length} поз. (${totalUnits} ед.)`, 'success');
     }
 
     function editSingleProduct(sku) {
