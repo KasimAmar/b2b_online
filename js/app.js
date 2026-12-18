@@ -4645,6 +4645,30 @@ async function restoreSupplyToTransit(supplyId) {
 
         document.body.insertBefore(sidebar, container);
 
+        // Мобильная шапка с кнопкой бургер-меню и подложка
+        const mobileTopbar = document.createElement('header');
+        mobileTopbar.className = 'crm-mobile-topbar';
+        mobileTopbar.innerHTML =
+            '<button type="button" class="crm-burger-btn" id="crmBurgerBtn" aria-label="Открыть меню">' +
+                '<span></span><span></span><span></span>' +
+            '</button>' +
+            '<div class="crm-mobile-title" id="crmMobilePageTitle">CRM</div>' +
+            '<button type="button" class="crm-mobile-role-chip" id="crmMobileRoleChip" onclick="toggleMobileMode()">Покупатель</button>';
+        const mobileBackdrop = document.createElement('div');
+        mobileBackdrop.className = 'crm-mobile-backdrop';
+        mobileBackdrop.id = 'crmMobileBackdrop';
+        document.body.insertBefore(mobileTopbar, sidebar);
+        document.body.insertBefore(mobileBackdrop, sidebar);
+
+        const closeMobileDrawer = () => document.body.classList.remove('crm-mobile-nav-open');
+        const toggleMobileDrawer = () => document.body.classList.toggle('crm-mobile-nav-open');
+        window.closeCrmMobileDrawer = closeMobileDrawer;
+        mobileTopbar.querySelector('#crmBurgerBtn').addEventListener('click', toggleMobileDrawer);
+        mobileBackdrop.addEventListener('click', closeMobileDrawer);
+        sidebar.addEventListener('click', (e) => {
+            if (e.target.closest('button')) closeMobileDrawer();
+        });
+
 
               const dash = document.createElement('section');
         dash.id = 'crmBuyerDashboard';
@@ -5355,6 +5379,12 @@ async function restoreSupplyToTransit(supplyId) {
             });
 
             sidebar.querySelectorAll('.crm-nav button[data-page]').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+            const mobTitle = document.getElementById('crmMobilePageTitle');
+            const activeBtn = sidebar.querySelector(`.crm-nav button[data-page="${page}"]`);
+            if (mobTitle && activeBtn) mobTitle.textContent = (activeBtn.textContent || '').trim() || 'CRM';
+            const mobRole = document.getElementById('crmMobileRoleChip');
+            if (mobRole) mobRole.textContent = isAdmin ? 'Поставщик' : 'Покупатель';
+            if (typeof window.closeCrmMobileDrawer === 'function') window.closeCrmMobileDrawer();
 
             if (page === 'buyer-home') updateStats();
             if (page === 'buyer-catalog') { populateCategories(); renderCatalog(false); }
