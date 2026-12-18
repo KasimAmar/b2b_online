@@ -11726,9 +11726,15 @@ function computePaymentScheduleData() {
         const client = typeof findClientForOrder === 'function' ? findClientForOrder(o) : null;
         const delayDays = client ? (Number(client.delayDays) || 0) : 0;
         const baseTs = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : now);
-        const dueTs = baseTs + delayDays * 86400000;
-        const dueDateObj = new Date(dueTs);
+        let dueDateObj = new Date(baseTs + delayDays * 86400000);
+        let isManualDue = false;
+        if (o.manualDueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(o.manualDueDate))) {
+            const [yy, mm, dd] = String(o.manualDueDate).split('-').map(Number);
+            dueDateObj = new Date(yy, mm - 1, dd);
+            isManualDue = true;
+        }
         dueDateObj.setHours(0, 0, 0, 0);
+        const dueIso = `${dueDateObj.getFullYear()}-${String(dueDateObj.getMonth() + 1).padStart(2, '0')}-${String(dueDateObj.getDate()).padStart(2, '0')}`;
         const diffDays = Math.round((dueDateObj.getTime() - todayTs) / 86400000);
         const isOverdue = diffDays < 0;
         recTotal += left;
@@ -11740,6 +11746,8 @@ function computePaymentScheduleData() {
             docDate: o.shippedAt || o.date || '',
             delayDays,
             dueDate: dueDateObj.toLocaleDateString('ru-RU'),
+            dueIso,
+            isManualDue,
             diffDays,
             isOverdue,
             left: +left.toFixed(2),
@@ -11758,9 +11766,15 @@ function computePaymentScheduleData() {
         const supObj = (suppliers || []).find(sp => String(sp.name || '').trim().toLowerCase() === String(s.supplierName || '').trim().toLowerCase());
         const delayDays = supObj ? (Number(supObj.delayDays) || 0) : 0;
         const baseTs = _saParseRuDateTs(s.receivedAt || s.date, s.id > 1000000000000 ? s.id : now);
-        const dueTs = baseTs + delayDays * 86400000;
-        const dueDateObj = new Date(dueTs);
+        let dueDateObj = new Date(baseTs + delayDays * 86400000);
+        let isManualDue = false;
+        if (s.manualDueDate && /^\d{4}-\d{2}-\d{2}$/.test(String(s.manualDueDate))) {
+            const [yy, mm, dd] = String(s.manualDueDate).split('-').map(Number);
+            dueDateObj = new Date(yy, mm - 1, dd);
+            isManualDue = true;
+        }
         dueDateObj.setHours(0, 0, 0, 0);
+        const dueIso = `${dueDateObj.getFullYear()}-${String(dueDateObj.getMonth() + 1).padStart(2, '0')}-${String(dueDateObj.getDate()).padStart(2, '0')}`;
         const diffDays = Math.round((dueDateObj.getTime() - todayTs) / 86400000);
         const isOverdue = diffDays < 0;
         const curr = s.currency || 'EUR';
@@ -11773,6 +11787,8 @@ function computePaymentScheduleData() {
             docDate: s.receivedAt || s.date || '',
             delayDays,
             dueDate: dueDateObj.toLocaleDateString('ru-RU'),
+            dueIso,
+            isManualDue,
             diffDays,
             isOverdue,
             left: +left.toFixed(2),
@@ -11839,6 +11855,24 @@ function setPaymentScheduleTab(tab) {
     renderPaymentSchedule();
 }
 
+function setPaymentScheduleManualDue(kind, docId, isoDate) {
+    const clean = (isoDate && /^\d{4}-\d{2}-\d{2}$/.test(String(isoDate).trim())) ? String(isoDate).trim() : '';
+    if (kind === 'receivable') {
+        const o = (orders || []).find(x => x && x.id === docId);
+        if (!o) return;
+        if (clean) o.manualDueDate = clean;
+        else delete o.manualDueDate;
+        safeStorageSet('b2b_orders', orders);
+    } else {
+        const s = (supplies || []).find(x => x && x.id === docId);
+        if (!s) return;
+        if (clean) s.manualDueDate = clean;
+        else delete s.manualDueDate;
+        safeStorageSet('b2b_supplies', supplies);
+    }
+    renderPaymentSchedule();
+}
+
 function renderPaymentSchedule() {
     const d = computePaymentScheduleData();
     document.querySelectorAll('#psTabBtns button[data-ps-tab]').forEach(btn => {
@@ -11895,7 +11929,7 @@ function renderPaymentSchedule() {
             `<td><strong>${escapeHtml(r.partner)}</strong></td>` +
             `<td class="crm-nowrap-sm">${escapeHtml(r.docDate)}</td>` +
             `<td class="crm-text-center">${r.delayDays} дн.</td>` +
-            `<td class="crm-text-center">${escapeHtml(r.dueDate)}</td>` +
+            `<td class="crm-text-center"><div style="display:inline-flex; align-items:center; gap:4px; justify-content:center;"><input type="date" value="${escapeHtml(r.dueIso)}" onchange="setPaymentScheduleManualDue('${isRec ? 'receivable' : 'payable'}', ${r.id}, this.value)" title="Указать дату оплаты вручную" style="width:130px; min-height:28px; padding:2px 6px; font-size:12px; border:1px solid ${r.isManualDue ? '#2563eb' : '#cbd5e1'}; background:${r.isManualDue ? '#eff6ff' : '#fff'}; border-radius:6px;">${r.isManualDue ? `<button type="button" class="btn btn-outline crm-btn-xs" onclick="setPaymentScheduleManualDue('${isRec ? 'receivable' : 'payable'}', ${r.id}, '')" title="Сбросить на расчёт по отсрочке" style="padding:2px 6px; min-height:26px; font-size:11px;">↺</button>` : ''}</div></td>` +
             `<td class="crm-text-center">${statusBadge}</td>` +
             `<td class="price-cell crm-text-right" style="color:${r.isOverdue ? '#991b1b' : '#0f172a'}; font-weight:700;">${r.left.toFixed(2)} ${r.curr}</td>` +
             `<td class="crm-text-right">${payAction}</td>` +
