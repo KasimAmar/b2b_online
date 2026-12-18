@@ -3005,7 +3005,22 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть состав заказа">№ ${escapeHtml(o.invoiceNum)}</a></td>
                 <td style="font-size: 13px;">${escapeHtml(o.date)}</td>
 
-                <td style="font-size: 13px; max-width: 320px;">${itemsSummary}</td>
+                <td style="font-size: 13px; max-width: 340px; white-space: nowrap;">${(() => {
+                    const itemsList = Array.isArray(o.items) ? o.items : [];
+                    const tooltipText = itemsList.map(i => {
+                        const u = i.unit || 'шт.';
+                        if (i.preorderQty > 0) {
+                            return i.stockQty > 0
+                                ? `${i.sku} — ${i.stockQty} склад + ${i.preorderQty} под заказ ${u}`
+                                : `${i.sku} — ${i.qty} ${u} под заказ`;
+                        }
+                        return `${i.sku} — ${i.qty} ${u}`;
+                    }).join('\n');
+                    const parts = [`<span title="${escapeHtml(tooltipText)}" style="cursor:help; border-bottom:1px dashed #94a3b8; font-weight:600; color:#0f172a;">${itemsList.length} поз.</span>`];
+                    if (o.paymentTermText) parts.push(escapeHtml(o.paymentTermText));
+                    if (o.deliveryTermText) parts.push(escapeHtml(o.deliveryTermText));
+                    return parts.join(' <span style="color:#94a3b8;">•</span> ');
+                })()}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
                 <td>${statusHtml}</td>
                 <td><div style="display:flex; gap:5px; flex-wrap:wrap;">
