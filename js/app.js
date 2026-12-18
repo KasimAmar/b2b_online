@@ -5744,6 +5744,7 @@ async function restoreSupplyToTransit(supplyId) {
         }
 
         adminOrderCart = {};
+        window._adminNewOrderCustomPrices = {};
         const effRate = +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
         const rateInp = document.getElementById('adminOrderDocRate');
         if (rateInp) rateInp.value = effRate;
@@ -5802,18 +5803,21 @@ async function restoreSupplyToTransit(supplyId) {
         if (!tbody || !c) return;
         const tbl = tbody.closest('table');
         const theadRow = tbl ? tbl.querySelector('thead tr') : null;
-        if (theadRow && theadRow.children.length !== 10) {
+        if (theadRow && theadRow.children.length !== 13) {
             theadRow.innerHTML =
-                '<th style="width:42px; text-align:center;">№</th>' +
-                '<th>Артикул</th>' +
-                '<th>Наименование</th>' +
-                '<th style="width:48px; text-align:center;">Ед.</th>' +
-                '<th style="width:68px; text-align:center;">Уп.</th>' +
-                '<th style="width:92px; text-align:center;">Заяв.</th>' +
+                '<th style="width:36px; text-align:center;">№</th>' +
+                '<th style="max-width:250px;">Артикул / Наименование</th>' +
+                '<th style="width:46px; text-align:center;">Ед.</th>' +
+                '<th style="width:58px; text-align:center;">Уп.</th>' +
+                '<th style="width:82px; text-align:center;">Заяв.</th>' +
                 '<th style="text-align:center;">Свободно</th>' +
                 '<th style="text-align:center;">В пути</th>' +
-                '<th style="text-align:right;">Цена, EUR (со скидкой)</th>' +
-                '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
+                '<th style="text-align:right;">Цена EUR</th>' +
+                '<th style="text-align:right;">Цена BYN</th>' +
+                '<th style="text-align:right;">Сумма BYN</th>' +
+                '<th style="text-align:center;">НДС, %</th>' +
+                '<th style="text-align:right;">Сумма НДС</th>' +
+                '<th style="text-align:right;">Всего с НДС</th>';
         }
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
         const allMatches = (products || []).filter(p =>
@@ -5821,16 +5825,19 @@ async function restoreSupplyToTransit(supplyId) {
         ).sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
-            ? `<tr><td colspan="10" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="10" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            ? `<tr><td colspan="13" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="13" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         const disc = Number(c.discount) || 0;
         tbody.innerHTML = filtered.map((p, idx) => {
             const avail = Number(getAvailableStock(p.sku)) || 0;
             const u = escapeHtml(p.unit || 'шт.');
-            const discEur = +((Number(p.price) || 0) * (1 - disc / 100)).toFixed(2);
-            const priceByn = getAdminClientPrice(p.price, c);
+            const prices = getAdminNewOrderItemPrices(p, c);
             const qty = adminOrderCart[p.sku] || '';
+            const qtyNum = Number(qty) || 0;
+            const rowSum = qtyNum > 0 ? +(prices.priceByn * qtyNum).toFixed(2) : 0;
+            const rowVat = qtyNum > 0 ? +(rowSum * 0.20).toFixed(2) : 0;
+            const rowWithVat = qtyNum > 0 ? +(rowSum + rowVat).toFixed(2) : 0;
             const safeSku = escapeJsStr(p.sku);
             const badge = avail > 0
                 ? `<span class="badge badge-green">${avail} ${u}</span>`
@@ -5843,21 +5850,105 @@ async function restoreSupplyToTransit(supplyId) {
                     return sum + (item ? (Number(item.qty) || 0) : 0);
                 }, 0);
             const inTransitHtml = inTransitQty > 0
-                ? `<span class="badge crm-badge-indigo" style="white-space:nowrap;">🚚 ${inTransitQty} ${u}</span>`
+                ? `<span class="badge crm-badge-indigo" style="white-space:nowrap;">🚚 ${inTransitQty}</span>`
                 : '<span class="crm-muted">—</span>';
             return '<tr>' +
                 `<td style="text-align:center; color:var(--text-muted);">${idx + 1}</td>` +
-                `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
-                `<td>${escapeHtml(p.name)}</td>` +
+                `<td style="max-width:250px;">` +
+                    `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(p.sku)}</strong>` +
+                    `<div title="${escapeHtml(p.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(p.name)}</div>` +
+                `</td>` +
                 `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
                 `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
-                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)" style="width:76px;"></td>` +
+                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" oninput="setAdminOrderQtyLive('${safeSku}', this.value, this)" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)" style="width:70px;"></td>` +
                 `<td class="crm-text-center">${badge}</td>` +
                 `<td class="crm-text-center">${inTransitHtml}</td>` +
-                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
-                `<td style="text-align:right; white-space:nowrap;"><strong>${priceByn.toFixed(2)}${BYN_ICON}</strong></td>` +
+                `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.01" min="0" value="${prices.eurWithVat.toFixed(2)}" onchange="setAdminOrderItemEur('${safeSku}', this.value, this)" style="width:78px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
+                `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.01" min="0" value="${prices.priceByn.toFixed(2)}" onchange="setAdminOrderItemByn('${safeSku}', this.value, this)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td class="crm-text-right ano-row-sum" style="font-weight:700; white-space:nowrap;">${rowSum > 0 ? rowSum.toFixed(2) + BYN_ICON : '—'}</td>` +
+                `<td class="crm-text-center" style="color:var(--text-muted); white-space:nowrap;">20%</td>` +
+                `<td class="crm-text-right ano-row-vat" style="color:var(--text-muted); white-space:nowrap;">${rowSum > 0 ? rowVat.toFixed(2) + BYN_ICON : '—'}</td>` +
+                `<td class="crm-text-right ano-row-total" style="font-weight:700; color:var(--primary); white-space:nowrap;">${rowSum > 0 ? rowWithVat.toFixed(2) + BYN_ICON : '—'}</td>` +
             '</tr>';
         }).join('') + moreRow;
+    }
+
+    var _adminNewOrderCustomPrices = window._adminNewOrderCustomPrices || (window._adminNewOrderCustomPrices = {});
+
+    function getAdminNewOrderItemPrices(prod, clientObj) {
+        if (!prod) return { eurWithVat: 0, priceByn: 0, baseEur: 0 };
+        const custom = window._adminNewOrderCustomPrices && window._adminNewOrderCustomPrices[prod.sku];
+        if (custom) return custom;
+        const disc = clientObj ? (Number(clientObj.discount) || 0) : 0;
+        const baseEur = Number(prod.price) || 0;
+        const eurWithVat = +(baseEur * (1 - disc / 100)).toFixed(2);
+        const priceByn = getAdminClientPrice(baseEur, clientObj);
+        return { eurWithVat, priceByn, baseEur };
+    }
+
+    function updateAdminNewOrderRowCells(sku, inputEl) {
+        const row = inputEl ? inputEl.closest('tr') : null;
+        if (!row) return;
+        const c = getAdminOrderSelectedClient();
+        const prod = (products || []).find(p => p.sku === sku);
+        if (!c || !prod) return;
+        const prices = getAdminNewOrderItemPrices(prod, c);
+        const qtyNum = Number(adminOrderCart[sku]) || 0;
+        const rowSum = qtyNum > 0 ? +(prices.priceByn * qtyNum).toFixed(2) : 0;
+        const rowVat = qtyNum > 0 ? +(rowSum * 0.20).toFixed(2) : 0;
+        const rowWithVat = qtyNum > 0 ? +(rowSum + rowVat).toFixed(2) : 0;
+        const sEl = row.querySelector('.ano-row-sum');
+        const vEl = row.querySelector('.ano-row-vat');
+        const tEl = row.querySelector('.ano-row-total');
+        if (sEl) sEl.innerHTML = rowSum > 0 ? rowSum.toFixed(2) + BYN_ICON : '—';
+        if (vEl) vEl.innerHTML = rowSum > 0 ? rowVat.toFixed(2) + BYN_ICON : '—';
+        if (tEl) tEl.innerHTML = rowSum > 0 ? rowWithVat.toFixed(2) + BYN_ICON : '—';
+    }
+
+    function setAdminOrderQtyLive(sku, val, inputEl) {
+        const q = parseInt(val, 10) || 0;
+        if (q <= 0) delete adminOrderCart[sku];
+        else adminOrderCart[sku] = q;
+        updateAdminNewOrderRowCells(sku, inputEl);
+        updateAdminNewOrderTotals();
+    }
+
+    function setAdminOrderItemEur(sku, val, inputEl) {
+        const c = getAdminOrderSelectedClient();
+        if (!c) return;
+        const eurWithVat = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
+        const rate = getAdminOrderCustomRate() || ((Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100));
+        const discFactor = 1 - (Number(c.discount) || 0) / 100;
+        const priceByn = +((eurWithVat / 1.2) * rate).toFixed(2);
+        const baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+        if (!window._adminNewOrderCustomPrices) window._adminNewOrderCustomPrices = {};
+        window._adminNewOrderCustomPrices[sku] = { eurWithVat: +eurWithVat.toFixed(2), priceByn, baseEur };
+        const row = inputEl ? inputEl.closest('tr') : null;
+        if (row) {
+            const bynInp = row.querySelector('input[onchange*="setAdminOrderItemByn"]');
+            if (bynInp) bynInp.value = priceByn.toFixed(2);
+        }
+        updateAdminNewOrderRowCells(sku, inputEl);
+        updateAdminNewOrderTotals();
+    }
+
+    function setAdminOrderItemByn(sku, val, inputEl) {
+        const c = getAdminOrderSelectedClient();
+        if (!c) return;
+        const priceByn = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
+        const rate = getAdminOrderCustomRate() || ((Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100));
+        const discFactor = 1 - (Number(c.discount) || 0) / 100;
+        const eurWithVat = +((priceByn * 1.2) / rate).toFixed(2);
+        const baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+        if (!window._adminNewOrderCustomPrices) window._adminNewOrderCustomPrices = {};
+        window._adminNewOrderCustomPrices[sku] = { eurWithVat, priceByn: +priceByn.toFixed(2), baseEur };
+        const row = inputEl ? inputEl.closest('tr') : null;
+        if (row) {
+            const eurInp = row.querySelector('input[onchange*="setAdminOrderItemEur"]');
+            if (eurInp) eurInp.value = eurWithVat.toFixed(2);
+        }
+        updateAdminNewOrderRowCells(sku, inputEl);
+        updateAdminNewOrderTotals();
     }
 
     function setAdminOrderQty(sku, val, inputEl) {
@@ -5868,6 +5959,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (qty <= 0) {
             delete adminOrderCart[sku];
             if (inputEl) inputEl.value = '';
+            updateAdminNewOrderRowCells(sku, inputEl);
             updateAdminNewOrderTotals();
             return;
         }
@@ -5877,6 +5969,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (inputEl) inputEl.value = avail;
         }
         adminOrderCart[sku] = qty;
+        updateAdminNewOrderRowCells(sku, inputEl);
         updateAdminNewOrderTotals();
     }
 
@@ -5889,8 +5982,9 @@ async function restoreSupplyToTransit(supplyId) {
             const prod = products.find(p => p.sku === sku);
             if (!prod) continue;
             count++;
-            sumNoVat += getAdminClientPrice(prod.price, c) * qty;
-            sumEur += +((Number(prod.price) || 0) * (1 - disc / 100)).toFixed(2) * qty;
+            const _pr = getAdminNewOrderItemPrices(prod, c);
+            sumNoVat += _pr.priceByn * qty;
+            sumEur += _pr.eurWithVat * qty;
         }
         sumNoVat = +sumNoVat.toFixed(2);
         const vatSum = +(sumNoVat * 0.20).toFixed(2);
@@ -5928,12 +6022,13 @@ async function restoreSupplyToTransit(supplyId) {
             const stockQty = Math.min(qty, avail);
             const preorderQty = Math.max(0, qty - avail);
             totalPreorderUnits += preorderQty;
-            const price = getAdminClientPrice(prod.price, c);
+            const _pr = getAdminNewOrderItemPrices(prod, c);
+            const price = _pr.priceByn;
             sumNoVat += price * qty;
             orderItems.push({
                 sku: prod.sku, name: prod.name, reqQty: qty, qty,
                 stockQty, preorderQty, unit: prod.unit || 'шт.',
-                baseEur: Number(prod.price) || 0, price
+                baseEur: _pr.baseEur, price
             });
         }
 
