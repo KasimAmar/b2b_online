@@ -95,10 +95,10 @@ td input[type="text"], td input[type="number"] {
 .cart-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
 .cart-total { font-size: 18px; font-weight: 700; border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
 .alert-box { background: #fef2f2; color: #991b1b; padding: 10px; border-radius: 6px; font-size: 13px; margin: 12px 0; }
-.modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(3px); align-items: center; justify-content: center; z-index: 600; padding: 16px; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.52); backdrop-filter: blur(3px); align-items: center; justify-content: center; z-index: 1100; padding: 16px; }
 .modal-content { background: white; padding: 24px; border-radius: 16px; max-width: 700px; width: 95%; max-height: 90vh; overflow-y: auto; box-shadow: 0 24px 48px rgba(15, 23, 42, 0.22); animation: crmModalIn .18s ease-out; }
 @keyframes crmModalIn { from { opacity: 0; transform: translateY(8px) scale(0.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.crm-toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 950; display: flex; flex-direction: column; gap: 8px; max-width: 360px; pointer-events: none; }
+.crm-toast-stack { position: fixed; right: 20px; bottom: 20px; z-index: 1250; display: flex; flex-direction: column; gap: 8px; max-width: 360px; pointer-events: none; }
 .crm-toast { background: #142342; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28); display: flex; align-items: center; gap: 10px; pointer-events: auto; animation: crmModalIn .18s ease-out; border-left: 4px solid #3485ff; }
 .crm-toast.is-success { border-left-color: #10b981; }
 .crm-toast.is-warn { border-left-color: #f59e0b; }
@@ -1447,10 +1447,11 @@ tr.crm-kbd-row-active td:first-child {
         min-height: 34px !important;
     }
 
-    /* Модальные окна на телефоне */
+    /* Модальные окна на телефоне — поверх шапки и бургер-меню */
     .modal {
         padding: 8px !important;
         align-items: flex-end !important;
+        z-index: 1100;
     }
 
     #orderModal .modal-content,
