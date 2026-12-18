@@ -4646,7 +4646,7 @@ async function restoreSupplyToTransit(supplyId) {
         document.body.insertBefore(sidebar, container);
 
         // Мобильная шапка с кнопкой бургер-меню и подложка
-        const mobileTopbar = document.createElement('header');
+        const mobileTopbar = document.createElement('div');
         mobileTopbar.className = 'crm-mobile-topbar';
         mobileTopbar.innerHTML =
             '<button type="button" class="crm-burger-btn" id="crmBurgerBtn" aria-label="Открыть меню">' +
