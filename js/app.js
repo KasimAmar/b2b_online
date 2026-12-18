@@ -950,7 +950,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 const safeSkuJs = escapeJsStr(p.sku), baseByn = getBasePriceBynNoVat(basePrice).toFixed(2);
                 return `<tr>` +
                     `<td style="text-align:center; color:var(--text-muted);">${startIdx + idx + 1}</td>` +
-                    `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
+                    `<td><strong>${escapeHtml(p.sku)}</strong>${p._isDraftNew ? ' <span class="badge" style="background:#eef2ff;color:#4338ca;font-size:10px;padding:1px 5px;vertical-align:middle;" title="Попадёт в прайс-лист только после нажатия «Провести документ»">Новый</span>' : ''}</td>` +
                     `<td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>` +
                     `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
                     `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
@@ -1779,6 +1779,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     }
 
     function closePriceManageModal() {
+        window._editingProductSku = null;
         document.getElementById('priceManageModal').style.display = 'none';
     }
 
@@ -1971,13 +1972,29 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const packQty = Math.max(0, parseInt(document.getElementById('singlePackQty')?.value, 10) || 0);
         const category = document.getElementById('singleCat').value.trim() || 'Общий каталог';
         if (!sku || !name || isNaN(price)) { showNotice('Заполните Артикул, Наименование и Цену в EUR!', 'Заполните поля', '⚠️'); return; }
-        const existingIdx = products.findIndex(p => p.sku.toLowerCase() === sku.toLowerCase());
-        if (existingIdx >= 0) {
-            const prev = products[existingIdx];
-            products[existingIdx] = { ...prev, sku, name, price, stock, unit, weight, packQty, category };
-        } else {
+        const editingSku = window._editingProductSku ? String(window._editingProductSku).trim() : null;
+        const dupIdx = products.findIndex(p => String(p.sku || '').trim().toLowerCase() === sku.toLowerCase());
+        if (!editingSku) {
+            if (dupIdx >= 0) {
+                showNotice(`Артикул «${sku}» уже существует в прайс-листе («${products[dupIdx].name}»). Дублирование артикулов запрещено — введите уникальный код или отредактируйте существующий товар.`, 'Дубликат артикула', '⚠️');
+                return;
+            }
             products.unshift({ sku, name, price, stock, category, unit, weight, packQty });
+        } else {
+            const editingIdx = products.findIndex(p => String(p.sku || '').trim().toLowerCase() === editingSku.toLowerCase());
+            if (dupIdx >= 0 && dupIdx !== editingIdx) {
+                showNotice(`Артикул «${sku}» уже занят другим товаром («${products[dupIdx].name}»). Дублирование артикулов запрещено.`, 'Дубликат артикула', '⚠️');
+                return;
+            }
+            if (editingIdx >= 0) {
+                const prev = products[editingIdx];
+                products[editingIdx] = { ...prev, sku, name, price, stock, unit, weight, packQty, category };
+            } else {
+                products.unshift({ sku, name, price, stock, category, unit, weight, packQty });
+            }
         }
+        const existingIdx = editingSku ? 0 : -1;
+        window._editingProductSku = null;
         safeStorageSet('b2b_products', products); populateCategories(); renderAdminProducts(); if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView(); if (currentClient) renderCatalog(true);
         document.getElementById('singleSku').value = ''; document.getElementById('singleName').value = ''; document.getElementById('singlePrice').value = '';
         if (document.getElementById('singleUnit')) document.getElementById('singleUnit').value = 'шт.';
@@ -2169,6 +2186,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
     function editSingleProduct(sku) {
         const p = products.find(item => item.sku === sku); if (!p) return;
+        window._editingProductSku = p.sku;
         document.getElementById('singleSku').value = p.sku; document.getElementById('singleName').value = p.name;
         document.getElementById('singlePrice').value = p.price; document.getElementById('singleStock').value = p.stock; document.getElementById('singleCat').value = p.category || '';
         if (document.getElementById('singleUnit')) document.getElementById('singleUnit').value = p.unit || 'шт.';
@@ -5409,7 +5427,9 @@ async function restoreSupplyToTransit(supplyId) {
                 '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
         }
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
-        let allMatches = (products || []).filter(p =>
+        const _pendingList = Object.values(window._pendingSupplyNewProducts || {});
+        const _combinedSupplyProducts = (products || []).concat(_pendingList);
+        let allMatches = _combinedSupplyProducts.filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
         if (Array.isArray(window._lastSupplyImportOrder) && window._lastSupplyImportOrder.length > 0) {
@@ -7450,6 +7470,8 @@ async function restoreSupplyToTransit(supplyId) {
 
         adminSupplyCart = {};
         window._lastSupplyImportOrder = null;
+        window._pendingSupplyNewProducts = {};
+        window._pendingSupplyProductUpdates = {};
         document.getElementById('supplyStatusSelect').value = 'received';
         document.getElementById('supplyDocNumInput').value = '';
         document.getElementById('supplyDateInput').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -7460,6 +7482,9 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
     function closeAdminNewSupplyModal() {
+        window._pendingSupplyNewProducts = {};
+        window._pendingSupplyProductUpdates = {};
+        window._lastSupplyImportOrder = null;
         document.getElementById('adminNewSupplyModal').style.display = 'none';
     }
 
@@ -7573,7 +7598,7 @@ async function restoreSupplyToTransit(supplyId) {
             delete adminSupplyCart[sku];
             if (finalize && inputEl) inputEl.value = '';
         } else {
-            const p = products.find(x => x.sku === sku);
+            const p = products.find(x => x.sku === sku) || (window._pendingSupplyNewProducts && window._pendingSupplyNewProducts[String(sku).toLowerCase()]);
             const prevCost = adminSupplyCart[sku]?.cost ?? Number(p?.lastCostPrice ?? p?.price ?? 0).toFixed(2);
             adminSupplyCart[sku] = { qty, cost: prevCost };
         }
@@ -7624,16 +7649,40 @@ async function restoreSupplyToTransit(supplyId) {
                 return ia - ib;
             });
         }
+        let productsChangedOnSubmit = false;
+        const _pendingNewMap = window._pendingSupplyNewProducts || {};
+        const _pendingUpdMap = window._pendingSupplyProductUpdates || {};
+
         for (const [sku, entry] of _supCartEntries) {
             if ((entry.qty || 0) <= 0) continue;
-            const prod = products.find(p => p.sku === sku);
+            const skuKey = String(sku || '').trim().toLowerCase();
+            let prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+            if (!prod && _pendingNewMap[skuKey]) {
+                const draftProd = { ..._pendingNewMap[skuKey] };
+                delete draftProd._isDraftNew;
+                draftProd.stock = 0; // На склад попадает только при статусе 'received' или через «Оприходовать»
+                products.push(draftProd);
+                prod = draftProd;
+                productsChangedOnSubmit = true;
+            }
             if (!prod) continue;
+            if (_pendingUpdMap[skuKey]) {
+                if (_pendingUpdMap[skuKey].packQty > 0 && Number(prod.packQty) !== _pendingUpdMap[skuKey].packQty) {
+                    prod.packQty = _pendingUpdMap[skuKey].packQty;
+                    productsChangedOnSubmit = true;
+                }
+                if (_pendingUpdMap[skuKey].unit && !prod.unit) {
+                    prod.unit = _pendingUpdMap[skuKey].unit;
+                    productsChangedOnSubmit = true;
+                }
+            }
             const cost = +(parseFloat(entry.cost) || 0).toFixed(2);
             totalAmount += cost * entry.qty;
             items.push({ sku: prod.sku, name: prod.name, unit: prod.unit || 'шт.', qty: entry.qty, cost });
             if (status === 'received') {
                 prod.stock = (Number(prod.stock) || 0) + entry.qty;
                 prod.lastCostPrice = cost;
+                productsChangedOnSubmit = true;
             }
         }
 
@@ -7654,11 +7703,12 @@ async function restoreSupplyToTransit(supplyId) {
         });
 
         safeStorageSet('b2b_supplies', supplies);
-        if (status === 'received') {
+        if (productsChangedOnSubmit) {
             safeStorageSet('b2b_products', products);
+            if (typeof populateCategories === 'function') populateCategories();
             renderAdminProducts();
             if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
-            if (typeof renderCatalog === 'function') renderCatalog(false);
+            if (currentClient && typeof renderCatalog === 'function') renderCatalog(false);
         }
                 closeAdminNewSupplyModal();
         renderSuppliersTable();
@@ -9846,18 +9896,19 @@ let editingSupplyDraft = null;
                     }
                 }
 
+                if (!window._pendingSupplyNewProducts) window._pendingSupplyNewProducts = {};
+                if (!window._pendingSupplyProductUpdates) window._pendingSupplyProductUpdates = {};
                 let loadedCount = 0;
                 let createdCount = 0;
-                let productsChanged = false;
                 const importOrder = [];
                 const seenImportSkus = new Set();
-                const newlyCreated = [];
                 const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
 
                 for (let i = startRow; i < rows.length; i++) {
                     const r = rows[i] || [];
                     const sku = String(r[colSku] ?? '').trim();
                     if (!sku) continue;
+                    const skuKey = sku.toLowerCase();
                     const name = String(r[colName] ?? '').trim() || sku;
                     const unit = String(r[colUnit] ?? '').trim() || 'шт.';
                     const qtyRaw = String(r[colQty] ?? '').replace(/\s+/g, '').replace(',', '.');
@@ -9869,31 +9920,33 @@ let editingSupplyDraft = null;
 
                     if (qty <= 0) continue;
 
-                    let prod = products.find(p => String(p.sku || '').trim().toLowerCase() === sku.toLowerCase());
+                    let prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
                     if (!prod) {
-                        prod = {
-                            sku,
-                            name,
-                            price: cost > 0 ? cost : 0,
-                            lastCostPrice: cost > 0 ? cost : 0,
-                            stock: 0,
-                            unit,
-                            packQty,
-                            category: 'Общий каталог',
-                            weight: 0
-                        };
-                        newlyCreated.push(prod);
-                        createdCount++;
-                        productsChanged = true;
+                        if (window._pendingSupplyNewProducts[skuKey]) {
+                            prod = window._pendingSupplyNewProducts[skuKey];
+                            if (packQty > 0 && Number(prod.packQty) !== packQty) prod.packQty = packQty;
+                            if (!prod.unit && unit) prod.unit = unit;
+                        } else {
+                            prod = {
+                                sku,
+                                name,
+                                price: cost > 0 ? cost : 0,
+                                lastCostPrice: cost > 0 ? cost : 0,
+                                stock: 0,
+                                unit,
+                                packQty,
+                                category: 'Общий каталог',
+                                weight: 0,
+                                _isDraftNew: true
+                            };
+                            window._pendingSupplyNewProducts[skuKey] = prod;
+                            createdCount++;
+                        }
                     } else {
-                        if (packQty > 0 && Number(prod.packQty) !== packQty) {
-                            prod.packQty = packQty;
-                            productsChanged = true;
-                        }
-                        if (!prod.unit && unit) {
-                            prod.unit = unit;
-                            productsChanged = true;
-                        }
+                        const upd = window._pendingSupplyProductUpdates[skuKey] || {};
+                        if (packQty > 0 && Number(prod.packQty) !== packQty) upd.packQty = packQty;
+                        if (!prod.unit && unit) upd.unit = unit;
+                        if (Object.keys(upd).length > 0) window._pendingSupplyProductUpdates[skuKey] = upd;
                     }
 
                     const realSku = prod.sku;
@@ -9912,19 +9965,8 @@ let editingSupplyDraft = null;
                     loadedCount++;
                 }
 
-                if (newlyCreated.length > 0) {
-                    products.push(...newlyCreated);
-                }
                 if (importOrder.length > 0) {
                     window._lastSupplyImportOrder = importOrder;
-                }
-
-                if (productsChanged) {
-                    safeStorageSet('b2b_products', products);
-                    if (typeof populateCategories === 'function') populateCategories();
-                    if (typeof renderAdminProducts === 'function') renderAdminProducts();
-                    if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
-                    if (currentClient && typeof renderCatalog === 'function') renderCatalog(false);
                 }
                 renderSupplyProductsList();
                 updateSupplyTotals();
