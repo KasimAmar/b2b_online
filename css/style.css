@@ -1897,3 +1897,25 @@ tr.crm-kbd-row-active td:first-child {
         padding: 6px 10px !important;
     }
 }
+
+/* === Окно аналитики продаж и неликвида === */
+#salesAnalyticsModal .modal-content {
+    width: min(1240px, 96vw) !important;
+    max-width: min(1240px, 96vw) !important;
+    height: min(86vh, 780px) !important;
+    padding: 20px 24px !important;
+}
+
+@media (max-width: 768px) {
+    #salesAnalyticsModal .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 92dvh !important;
+        padding: 14px 12px !important;
+    }
+
+    #saKpiGrid {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+}
