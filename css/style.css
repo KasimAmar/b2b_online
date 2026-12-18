@@ -1170,3 +1170,12 @@ tr.crm-kbd-row-active td:first-child {
     color: #334155;
     white-space: nowrap;
 }
+
+/* === Модернизированные окна внесения и редактирования оплаты === */
+#orderPayModal .modal-content,
+#editPaymentModal .modal-content {
+    width: min(620px, 94vw) !important;
+    max-width: min(620px, 94vw) !important;
+    padding: 24px 28px !important;
+    border-radius: 16px !important;
+}
