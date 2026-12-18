@@ -1634,3 +1634,152 @@ tr.crm-kbd-row-active td:first-child {
         padding: 9px 10px !important;
     }
 }
+
+/* === Мобильный карточный вид таблиц: ПОЛНЫЙ отказ от горизонтального скролла (<= 768px) === */
+@media (max-width: 768px) {
+    .card > div[style*="overflow-x"],
+    .card div[style*="overflow-x: auto"],
+    .card div[style*="overflow-x:auto"],
+    .table-wrap,
+    .modal-content div[style*="overflow-x"],
+    .modal-content div[style*="overflow-y"] {
+        overflow-x: hidden !important;
+        max-width: 100% !important;
+    }
+
+    .card table,
+    .modal-content table {
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        table-layout: auto !important;
+        border-collapse: separate !important;
+        border-spacing: 0 !important;
+        display: block !important;
+    }
+
+    .card table thead,
+    .modal-content table thead {
+        display: none !important;
+    }
+
+    .card table tbody,
+    .modal-content table tbody {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    .card table tfoot,
+    .modal-content table tfoot {
+        display: block !important;
+        width: 100% !important;
+    }
+
+    .card table tbody tr,
+    .modal-content table tbody tr {
+        display: block !important;
+        width: 100% !important;
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 12px !important;
+        padding: 10px 12px !important;
+        margin-bottom: 10px !important;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        box-sizing: border-box !important;
+    }
+
+    .card table tbody tr td,
+    .modal-content table tbody tr td {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        gap: 10px !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-width: 0 !important;
+        padding: 4px 0 !important;
+        border: none !important;
+        text-align: right !important;
+        white-space: normal !important;
+        word-break: break-word !important;
+        box-sizing: border-box !important;
+        font-size: 13px !important;
+    }
+
+    .card table tbody tr td::before,
+    .modal-content table tbody tr td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        max-width: 44%;
+        font-size: 11px;
+        font-weight: 600;
+        color: #64748b;
+        text-align: left;
+        line-height: 1.25;
+    }
+
+    .card table tbody tr td[data-label=""]::before,
+    .modal-content table tbody tr td[data-label=""]::before,
+    .card table tbody tr td:not([data-label])::before,
+    .modal-content table tbody tr td:not([data-label])::before {
+        display: none !important;
+    }
+
+    /* Скрываем второстепенные колонки (№, Уп., Ед., НДС %, Сумма НДС) и пустые ячейки */
+    .card table tbody tr td[data-mob-skip="1"],
+    .modal-content table tbody tr td[data-mob-skip="1"],
+    .card table tbody tr td:empty,
+    .modal-content table tbody tr td:empty {
+        display: none !important;
+    }
+
+    /* Пустые заглушки ("Нет позиций", "Нет заказов") */
+    .card table tbody tr td[data-mob-empty="1"],
+    .modal-content table tbody tr td[data-mob-empty="1"] {
+        display: block !important;
+        text-align: center !important;
+        padding: 14px 8px !important;
+    }
+
+    .card table tbody tr td[data-mob-empty="1"]::before,
+    .modal-content table tbody tr td[data-mob-empty="1"]::before {
+        display: none !important;
+    }
+
+    /* Ячейки с кнопками действий — аккуратный перенос внизу карточки */
+    .card table tbody tr td > div[style*="display:flex"],
+    .card table tbody tr td > div[style*="display: flex"],
+    .modal-content table tbody tr td > div[style*="display:flex"],
+    .modal-content table tbody tr td > div[style*="display: flex"] {
+        justify-content: flex-end !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+    }
+
+    .card table tbody tr td input,
+    .card table tbody tr td select,
+    .modal-content table tbody tr td input,
+    .modal-content table tbody tr td select {
+        max-width: 140px !important;
+        min-height: 34px !important;
+    }
+
+    /* Итоговые строки (tfoot) */
+    .card table tfoot tr,
+    .modal-content table tfoot tr {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        justify-content: space-between !important;
+        gap: 8px !important;
+        background: #f8fafd !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 10px !important;
+        padding: 10px 12px !important;
+    }
+
+    .card table tfoot td,
+    .modal-content table tfoot td {
+        border: none !important;
+        padding: 2px 0 !important;
+    }
+}
