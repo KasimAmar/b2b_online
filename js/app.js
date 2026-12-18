@@ -3144,7 +3144,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
                 `<td class="crm-text-center" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
                 `<td class="crm-text-center"><strong>${qty}</strong></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${discEur.toFixed(2)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
+                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;">${priceByn.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
@@ -3353,7 +3353,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
-                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
+                `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { const _m = (s.items || []).find(x => String(x.sku || '').trim().toLowerCase() === _k); return sum + (_m ? (Number(_m.qty) || 0) : 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${discEur.toFixed(2)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
@@ -3434,8 +3435,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             (!isReadOnly ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
-                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml || '<tr><td colspan="13" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">В пути</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
+                    `<tbody>${rowsHtml || '<tr><td colspan="14" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
                 `</table>` +
 
             `</div>` +
