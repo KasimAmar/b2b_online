@@ -9112,7 +9112,7 @@ let editingSupplyDraft = null;
                 `<strong class="crm-fs-13">Пошлины по артикулам и расчёт себестоимости (${curr})</strong>` +
                 (!isLocked ? `<div style="display:flex; gap:6px; align-items:center;"><input type="number" step="0.1" min="0" id="scBulkDuty" placeholder="% для всех" style="width:110px; min-height:30px; padding:3px 8px; font-size:12px;"><button type="button" class="btn btn-outline crm-btn-sm" onclick="applyBulkDutyPct()">Применить ко всем</button></div>` : '') +
             `</div>` +
-            `<div style="max-height:38vh; overflow:auto; border:1px solid var(--border); border-radius:8px;">` +
+            `<div class="sc-table-scroll" style="flex:1 1 auto; min-height:220px; overflow:auto; border:1px solid var(--border); border-radius:8px;">` +
                 `<table style="width:100%; font-size:12px; border-collapse:collapse;">` +
                     `<thead><tr>` +
                         `<th>Артикул</th>` +
@@ -9137,6 +9137,20 @@ let editingSupplyDraft = null;
         const val = Math.max(0, parseFloat(String(document.getElementById('scBulkDuty')?.value || '0').replace(',', '.')) || 0);
         _supCostsTemp.dutyPcts = (editingSupplyDraft.items || []).map(() => val);
         refreshSupplyCostsPreview();
+    }
+
+
+    function handleSupplyCostDutyKey(e, idx) {
+        if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+        e.preventDefault();
+        const dir = (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey)) ? -1 : 1;
+        updateTempDutyPct(idx, e.target.value);
+        const nextEl = document.getElementById(`scDutyInput_${idx + dir}`);
+        if (nextEl && !nextEl.disabled) {
+            nextEl.focus();
+            nextEl.select();
+            nextEl.scrollIntoView({ block: 'nearest' });
+        }
     }
 
     function updateTempDutyPct(idx, val) {
@@ -9206,7 +9220,7 @@ let editingSupplyDraft = null;
                     `<td style="max-width:220px;">${escapeHtml(r.name)}</td>` +
                     `<td style="text-align:center; white-space:nowrap;">${r.qty} ${escapeHtml(r.unit)}</td>` +
                     `<td style="text-align:right; white-space:nowrap;">${r.cost.toFixed(2)} ${curr}</td>` +
-                    `<td class="crm-text-center"><input type="number" step="0.1" min="0" value="${r.dutyPct}" ${disAttr} onchange="updateTempDutyPct(${i}, this.value)" style="width:72px; min-height:28px; padding:2px 6px; text-align:center;"></td>` +
+                    `<td class="crm-text-center"><input type="number" id="scDutyInput_${i}" step="0.1" min="0" value="${r.dutyPct}" ${disAttr} onchange="updateTempDutyPct(${i}, this.value)" onkeydown="handleSupplyCostDutyKey(event, ${i})" style="width:72px; min-height:28px; padding:2px 6px; text-align:center;"></td>` +
                     `<td style="text-align:right; white-space:nowrap; color:#92400e;">${r.dutySum > 0 ? '+' + r.dutySum.toFixed(2) + ' ' + curr : '—'}</td>` +
                     `<td style="text-align:right; white-space:nowrap; color:var(--text-muted);">${r.commonShare > 0 ? '+' + r.commonShare.toFixed(2) + ' ' + curr : '—'}</td>` +
                     `<td style="text-align:right; white-space:nowrap; font-weight:700; color:#065f46;">${r.landedUnit.toFixed(2)} ${curr}</td>` +
