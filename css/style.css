@@ -1181,6 +1181,11 @@ tr.crm-kbd-row-active td:first-child {
 }
 
 /* === Full Mobile Responsive Polish === */
+.crm-mobile-topbar,
+.crm-mobile-backdrop {
+    display: none;
+}
+
 @media (max-width: 768px) {
     html,
     body {
@@ -1190,7 +1195,8 @@ tr.crm-kbd-row-active td:first-child {
 
     body.crm-redesigned {
         padding-left: 0 !important;
-        padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)) !important;
+        padding-top: 56px !important;
+        padding-bottom: 18px !important;
     }
 
     body.crm-redesigned .container {
@@ -1199,70 +1205,163 @@ tr.crm-kbd-row-active td:first-child {
         overflow-x: hidden;
     }
 
-    /* Нижняя панель навигации с плавной горизонтальной прокруткой */
-    .crm-sidebar {
-        inset: auto 0 0 0 !important;
-        top: auto !important;
-        left: 0 !important;
-        right: 0 !important;
-        bottom: 0 !important;
-        width: 100% !important;
-        height: auto !important;
-        min-height: 62px;
-        padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        box-shadow: 0 -6px 24px rgba(15, 23, 42, 0.22);
-        z-index: 950;
+    /* Верхняя мобильная шапка с кнопкой бургера */
+    .crm-mobile-topbar {
+        display: flex !important;
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 54px;
+        background: #0f172a;
+        color: #fff;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 0 12px;
+        z-index: 940;
+        box-shadow: 0 2px 12px rgba(15, 23, 42, 0.25);
     }
 
-    .crm-brand,
-    .crm-nav-label,
-    .crm-sidebar-spacer,
-    .crm-user,
-    .crm-side-switch,
-    .crm-side-rate {
-        display: none !important;
+    .crm-burger-btn {
+        width: 40px;
+        height: 40px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.08);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4.5px;
+        padding: 0;
+        cursor: pointer;
+        flex: 0 0 auto;
+    }
+
+    .crm-burger-btn span {
+        display: block;
+        width: 18px;
+        height: 2px;
+        background: #ffffff;
+        border-radius: 2px;
+    }
+
+    .crm-mobile-title {
+        flex: 1;
+        font-size: 15px;
+        font-weight: 700;
+        color: #f8fafc;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .crm-mobile-role-chip {
+        flex: 0 0 auto;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        background: rgba(59, 130, 246, 0.22);
+        color: #dbeafe;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 5px 10px;
+        border-radius: 999px;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    /* Подложка при открытом меню */
+    .crm-mobile-backdrop {
+        display: block !important;
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.5);
+        backdrop-filter: blur(2px);
+        z-index: 950;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.2s ease;
+    }
+
+    body.crm-mobile-nav-open .crm-mobile-backdrop {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    /* Выдвижной боковой ящик (только активная роль!) */
+    .crm-sidebar {
+        position: fixed !important;
+        inset: 0 auto 0 0 !important;
+        top: 0 !important;
+        left: 0 !important;
+        bottom: 0 !important;
+        right: auto !important;
+        width: min(286px, 84vw) !important;
+        height: 100vh !important;
+        height: 100dvh !important;
+        padding: 18px 14px calc(18px + env(safe-area-inset-bottom, 0px)) !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        justify-content: flex-start !important;
+        overflow-y: auto !important;
+        -webkit-overflow-scrolling: touch;
+        z-index: 960 !important;
+        transform: translateX(-105%);
+        transition: transform 0.22s ease;
+        box-shadow: 12px 0 32px rgba(15, 23, 42, 0.35);
+    }
+
+    body.crm-mobile-nav-open .crm-sidebar {
+        transform: translateX(0);
+    }
+
+    .crm-brand {
+        display: flex !important;
+    }
+
+    .crm-nav-label {
+        display: block !important;
+    }
+
+    .crm-sidebar-spacer {
+        display: block !important;
+        flex: 1 1 auto !important;
+    }
+
+    .crm-side-switch {
+        display: flex !important;
+    }
+
+    .crm-user {
+        display: flex !important;
     }
 
     .crm-nav {
         width: 100% !important;
         display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
+        flex-direction: column !important;
         justify-content: flex-start !important;
         gap: 4px !important;
-        overflow-x: auto !important;
-        -webkit-overflow-scrolling: touch;
-        scrollbar-width: none;
-        padding-bottom: 1px;
+        overflow: visible !important;
     }
 
-    .crm-nav::-webkit-scrollbar {
-        display: none;
-    }
-
+    /* НЕ ставим display: flex !important, чтобы скрытые пункты чужой роли оставались скрытыми */
     .crm-nav button {
+        width: 100% !important;
         flex: 0 0 auto !important;
-        min-width: 66px !important;
-        width: auto !important;
-        display: flex !important;
-        flex-direction: column !important;
-        align-items: center !important;
-        justify-content: center !important;
-        gap: 3px !important;
-        padding: 7px 9px !important;
-        font-size: 10.5px !important;
-        line-height: 1.15 !important;
-        white-space: nowrap !important;
+        flex-direction: row !important;
+        justify-content: flex-start !important;
+        gap: 10px !important;
+        padding: 11px 12px !important;
+        font-size: 14px !important;
+        line-height: 1.25 !important;
+        white-space: normal !important;
+        text-align: left !important;
         border-radius: 10px !important;
     }
 
-    .crm-nav button .crm-ico,
-    .crm-nav button svg {
-        width: 18px !important;
-        height: 18px !important;
+    .crm-mobile-switch {
+        display: none !important;
     }
 
     /* Заголовки и карточки */
@@ -1292,7 +1391,7 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 15px !important;
     }
 
-    /* Таблицы: плавная прокрутка пальцем и защита от сжатия */
+    /* Таблицы: плавная прокрутка пальцем */
     .table-wrap,
     .card > div[style*="overflow-x"],
     .card div[style*="overflow-x: auto"],
@@ -1307,7 +1406,6 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 12.5px !important;
     }
 
-    /* Фильтры и панели кнопок */
     .card input[type="search"],
     .card input[type="text"][placeholder*="Поиск"],
     .card input[type="text"][placeholder*="поиск"] {
@@ -1322,7 +1420,6 @@ tr.crm-kbd-row-active td:first-child {
         gap: 8px !important;
     }
 
-    /* Кнопки — удобнее нажимать пальцем */
     .btn {
         min-height: 36px;
     }
@@ -1333,7 +1430,6 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 11.5px !important;
     }
 
-    /* Защита от авто-зума iOS при фокусе на поле */
     input[type="text"],
     input[type="number"],
     input[type="password"],
@@ -1351,7 +1447,7 @@ tr.crm-kbd-row-active td:first-child {
         min-height: 34px !important;
     }
 
-    /* Все модальные окна на телефоне */
+    /* Модальные окна на телефоне */
     .modal {
         padding: 8px !important;
         align-items: flex-end !important;
@@ -1404,7 +1500,6 @@ tr.crm-kbd-row-active td:first-child {
         grid-template-columns: repeat(2, 1fr) !important;
     }
 
-    /* Пагинация */
     .crm-pager-bar {
         flex-direction: column !important;
         align-items: stretch !important;
