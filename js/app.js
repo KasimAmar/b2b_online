@@ -3085,9 +3085,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (!tbody) return;
         const tbl = tbody.closest('table');
         if (!tbl) return;
-        tbl.style.tableLayout = 'fixed';
+        const isMob = window.innerWidth <= 768;
+        tbl.style.tableLayout = isMob ? 'auto' : 'fixed';
         tbl.style.width = '100%';
-        tbl.style.minWidth = '1080px';
+        tbl.style.minWidth = isMob ? '0' : '1080px';
         const widths = ['74px', '96px', '148px', '', '152px', '265px', '240px'];
         const labels = ['Сост.', '№ Счета', 'Дата', 'Состав заказа', 'Сумма с НДС, BYN', 'Статус / Оплата', 'Документ'];
         let colgroup = tbl.querySelector('colgroup[data-buyer-sync="1"]');
@@ -10938,3 +10939,50 @@ let editingSupplyDraft = null;
     } else {
         ensurePackQtyAndSupplyExcelUI();
     }
+
+/* === Автоматическая разметка таблиц для мобильного карточного вида (без горизонтального скролла) === */
+(function initMobileTableLabels() {
+    const SKIP_HEADERS = /^(№|уп\.?|норма\s*упаковки|ед\.?|ндс,?\s*%|сумма\s*ндс)$/i;
+    function labelTable(tbl) {
+        if (!tbl || tbl.classList.contains('crm-no-mob-cards')) return;
+        const thead = tbl.querySelector('thead');
+        const tbody = tbl.querySelector('tbody');
+        if (!thead || !tbody) return;
+        const ths = Array.from(thead.querySelectorAll('th'));
+        if (ths.length < 3) return;
+        const labels = ths.map(th => (th.textContent || '').replace(/\s+/g, ' ').trim());
+        const skipFlags = labels.map(l => SKIP_HEADERS.test(l));
+        Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+            const tds = Array.from(tr.children);
+            if (tds.length === 1 && tds[0].hasAttribute('colspan')) {
+                tds[0].setAttribute('data-mob-empty', '1');
+                return;
+            }
+            tds.forEach((td, i) => {
+                if (labels[i] && td.getAttribute('data-label') !== labels[i]) {
+                    td.setAttribute('data-label', labels[i]);
+                }
+                if (skipFlags[i]) {
+                    td.setAttribute('data-mob-skip', '1');
+                }
+            });
+        });
+    }
+    let timer = null;
+    function labelAll() {
+        document.querySelectorAll('.card table, .modal-content table').forEach(labelTable);
+    }
+    function schedule() {
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(labelAll, 80);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            labelAll();
+            new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+        });
+    } else {
+        labelAll();
+        new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    }
+})();
