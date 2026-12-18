@@ -4910,6 +4910,7 @@ async function restoreSupplyToTransit(supplyId) {
                     '<h3 style="margin:0;">Журнал поставок и заказов поставщикам</h3>' +
                     '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="exportSuppliesExcel()">📊 Excel</button>' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 12px; font-size:13px; border-color:#c7d2fe; color:#3730a3; background:#eef2ff;" onclick="openReorderSuggestModal()" title="Авто-подсказка рекомендуемого заказа по остаткам, резервам и товарам в пути">🛒 Заказать дефицит</button>' +
                         '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminNewSupplyModal()">+ Новая поставка</button>' +
                     '</div>' +
                 '</div>' +
@@ -9160,6 +9161,7 @@ let editingSupplyDraft = null;
                 if (x.status === 'in_transit') {
                     actionsHtml += `<button type="button" class="btn crm-btn-xs" onclick="receiveSupplyToStock(${x.id})">Оприходовать</button>`;
                 }
+                actionsHtml += `<button type="button" class="btn btn-outline crm-btn-xs" onclick="copySupplyToNewModal(${x.id})" title="Скопировать эту поставку в новую (заказ в пути)">Копия</button>`;
             }
 
 
@@ -11344,4 +11346,273 @@ function exportSalesAnalyticsExcel() {
 
     const dateTag = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `Аналитика_продаж_и_неликвида_${dateTag}.xlsx`);
+}
+
+/* === КОПИРОВАНИЕ ПОСТАВКИ И РЕКОМЕНДУЕМЫЙ ЗАКАЗ ПОСТАВЩИКУ === */
+function copySupplyToNewModal(supplyId) {
+    const src = (supplies || []).find(s => s && s.id === supplyId);
+    if (!src) return;
+    let supIdx = (suppliers || []).findIndex(sp =>
+        (src.supplierName && String(sp.name || '').trim().toLowerCase() === String(src.supplierName || '').trim().toLowerCase())
+    );
+    if (supIdx < 0) supIdx = 0;
+
+    openAdminNewSupplyModal(supIdx);
+    const items = Array.isArray(src.items) ? src.items : [];
+    const orderSkus = [];
+    items.forEach(it => {
+        const sku = String(it.sku || '').trim();
+        if (!sku) return;
+        const prod = (products || []).find(p => String(p.sku || '').trim().toLowerCase() === sku.toLowerCase());
+        const targetSku = prod ? prod.sku : sku;
+        const qty = Number(it.qty) > 0 ? Number(it.qty) : (Number(it.reqQty) || 0);
+        if (qty <= 0) return;
+        const cost = Number(it.cost) > 0 ? Number(it.cost) : Number(prod?.lastCostPrice ?? 0);
+        if (adminSupplyCart[targetSku]) {
+            adminSupplyCart[targetSku].qty += qty;
+        } else {
+            adminSupplyCart[targetSku] = { qty, cost: cost.toFixed(2) };
+            orderSkus.push(targetSku);
+        }
+    });
+    window._lastSupplyImportOrder = orderSkus;
+    const noteEl = document.getElementById('supplyNoteInput');
+    if (noteEl) noteEl.value = `Копия поставки № ${src.docNum || src.id}`;
+    const stEl = document.getElementById('supplyStatusSelect');
+    if (stEl) stEl.value = 'in_transit';
+    if (typeof renderSupplyProductsList === 'function') renderSupplyProductsList();
+    showNotice(`Позиции из поставки № ${src.docNum || src.id} (${orderSkus.length} поз.) скопированы в новый заказ в пути.`, 'Копия создана', '📋');
+}
+
+var _reorderState = { minStock: 0, roundToPack: true, query: '', checks: {}, qtys: {} };
+
+function _getInTransitMapBySku() {
+    const map = {};
+    (supplies || []).forEach(s => {
+        if (!s || s.status !== 'in_transit') return;
+        (s.items || []).forEach(it => {
+            const key = String(it.sku || '').trim().toLowerCase();
+            if (!key) return;
+            const q = Number(it.qty) > 0 ? Number(it.qty) : (Number(it.reqQty) || 0);
+            if (q > 0) map[key] = (map[key] || 0) + q;
+        });
+    });
+    return map;
+}
+
+function _getReservedMapBySku() {
+    const map = {};
+    const now = Date.now();
+    (orders || []).forEach(o => {
+        if (!o || o.status !== 'reserved' || o.isShipped || !(o.expiresAt > now)) return;
+        (o.items || []).forEach(it => {
+            const key = String(it.sku || '').trim().toLowerCase();
+            if (!key) return;
+            const q = it.stockQty !== undefined ? Number(it.stockQty) : Number(it.qty);
+            if (q > 0) map[key] = (map[key] || 0) + q;
+        });
+    });
+    return map;
+}
+
+function computeReorderSuggestions(minStock, roundToPack) {
+    const resMap = _getReservedMapBySku();
+    const trMap = _getInTransitMapBySku();
+    const rows = [];
+    (products || []).forEach(p => {
+        const sku = String(p.sku || '').trim();
+        const key = sku.toLowerCase();
+        if (!key) return;
+        const stock = Math.max(0, Number(p.stock) || 0);
+        const reserved = resMap[key] || 0;
+        const inTransit = trMap[key] || 0;
+        const available = stock - reserved;
+        const needRaw = Math.max(0, reserved + minStock - stock - inTransit);
+        if (needRaw <= 0) return;
+        const packQty = Number(p.packQty) || 0;
+        const suggestedQty = (roundToPack && packQty > 1)
+            ? Math.ceil(needRaw / packQty) * packQty
+            : needRaw;
+        const cost = Number(p.lastCostPrice) > 0 ? Number(p.lastCostPrice) : 0;
+        rows.push({
+            sku,
+            name: p.name || '',
+            unit: p.unit || 'шт.',
+            packQty,
+            stock,
+            reserved,
+            inTransit,
+            available,
+            needRaw,
+            suggestedQty,
+            cost
+        });
+    });
+    rows.sort((a, b) => (b.needRaw - a.needRaw) || a.sku.localeCompare(b.sku, 'ru', { numeric: true, sensitivity: 'base' }));
+    return rows;
+}
+
+function ensureReorderSuggestModal() {
+    let modal = document.getElementById('reorderSuggestModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'reorderSuggestModal';
+    modal.className = 'modal';
+    modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2000; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+    modal.innerHTML =
+        '<div class="modal-content" style="background:#fff; border-radius:16px; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28); display:flex; flex-direction:column; overflow:hidden;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:12px; margin-bottom:12px; border-bottom:1px solid #e2e8f0;">' +
+                '<div>' +
+                    '<h3 style="margin:0; font-size:19px; color:#0f172a;">🛒 Рекомендуемый заказ поставщику</h3>' +
+                    '<div id="roSubtitle" style="font-size:12px; color:#64748b; margin-top:2px;">Расчёт дефицита: резервы + мин. запас − склад − в пути</div>' +
+                '</div>' +
+                '<div style="display:flex; gap:8px; align-items:center;">' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportReorderSuggestExcel()">📊 Excel</button>' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" onclick="closeReorderSuggestModal()" style="padding:5px 10px;">✕</button>' +
+                '</div>' +
+            '</div>' +
+            '<div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px; font-size:12.5px;">' +
+                '<div style="display:flex; gap:12px; flex-wrap:wrap; align-items:center;">' +
+                    '<label style="display:inline-flex; align-items:center; gap:6px; color:#334155; margin:0;">Мин. запас:' +
+                        '<select id="roMinStockSelect" onchange="onReorderFilterChange()" style="width:auto; min-height:30px; padding:3px 8px; font-size:12px;">' +
+                            '<option value="0">0 (только под резервы)</option>' +
+                            '<option value="5">5</option>' +
+                            '<option value="10">10</option>' +
+                            '<option value="20">20</option>' +
+                            '<option value="50">50</option>' +
+                        '</select>' +
+                    '</label>' +
+                    '<label style="display:inline-flex; align-items:center; gap:6px; color:#334155; margin:0; cursor:pointer;">' +
+                        '<input type="checkbox" id="roRoundPackChk" checked onchange="onReorderFilterChange()" style="width:16px; height:16px;">' +
+                        'Кратно норме упаковки' +
+                    '</label>' +
+                '</div>' +
+                '<input type="text" id="roSearchInput" placeholder="Поиск по артикулу или названию..." oninput="onReorderFilterChange()" style="min-width:220px; max-width:280px; min-height:32px; padding:4px 10px; font-size:12.5px;">' +
+            '</div>' +
+            '<div id="roTableWrap" style="flex:1; min-height:220px; overflow:auto; border:1px solid #e2e8f0; border-radius:10px;"></div>' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding-top:12px; margin-top:12px; border-top:1px solid #e2e8f0;">' +
+                '<div id="roFooterSummary" style="font-size:12.5px; color:#475569;">Выбрано позиций: 0</div>' +
+                '<div style="display:flex; gap:8px;">' +
+                    '<button type="button" class="btn btn-outline" onclick="closeReorderSuggestModal()">Закрыть</button>' +
+                    '<button type="button" class="btn btn-success" onclick="applyReorderToNewSupply()">Создать заказ в пути</button>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeReorderSuggestModal(); });
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function openReorderSuggestModal() {
+    const modal = ensureReorderSuggestModal();
+    document.getElementById('roMinStockSelect').value = String(_reorderState.minStock);
+    document.getElementById('roRoundPackChk').checked = !!_reorderState.roundToPack;
+    document.getElementById('roSearchInput').value = _reorderState.query || '';
+    _reorderState.checks = {};
+    _reorderState.qtys = {};
+    modal.style.display = 'flex';
+    renderReorderSuggestTable();
+}
+
+function closeReorderSuggestModal() {
+    const modal = document.getElementById('reorderSuggestModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function onReorderFilterChange() {
+    _reorderState.minStock = parseInt(document.getElementById('roMinStockSelect').value, 10) || 0;
+    _reorderState.roundToPack = !!document.getElementById('roRoundPackChk').checked;
+    _reorderState.query = (document.getElementById('roSearchInput').value || '').trim().toLowerCase();
+    renderReorderSuggestTable();
+}
+
+function renderReorderSuggestTable() {
+    const wrap = document.getElementById('roTableWrap');
+    if (!wrap) return;
+    const allRows = computeReorderSuggestions(_reorderState.minStock, _reorderState.roundToPack);
+    const q = _reorderState.query;
+    const rows = q
+        ? allRows.filter(r => r.sku.toLowerCase().includes(q) || r.name.toLowerCase().includes(q))
+        : allRows;
+
+    rows.forEach(r => {
+        if (_reorderState.checks[r.sku] === undefined) _reorderState.checks[r.sku] = true;
+        if (_reorderState.qtys[r.sku] === undefined) _reorderState.qtys[r.sku] = r.suggestedQty;
+    });
+
+    const sub = document.getElementById('roSubtitle');
+    if (sub) sub.textContent = `Найдено дефицитных позиций: ${rows.length} (всего по каталогу: ${allRows.length})`;
+
+    if (rows.length === 0) {
+        wrap.innerHTML = '<div style="text-align:center; padding:32px; color:#065f46; font-size:13px;">Дефицита нет — текущих остатков и товаров в пути хватает.</div>';
+        updateReorderFooter(rows);
+        return;
+    }
+
+    const bodyHtml = rows.map(r => {
+        const checked = !!_reorderState.checks[r.sku];
+        const qtyVal = _reorderState.qtys[r.sku] ?? r.suggestedQty;
+        const safeSku = escapeHtml(r.sku).replace(/'/g, "\\'");
+        return `<tr>` +
+            `<td style="text-align:center; width:36px;"><input type="checkbox" ${checked ? 'checked' : ''} onchange="_reorderState.checks['${safeSku}']=this.checked; renderReorderSuggestTable();" style="width:16px; height:16px;"></td>` +
+            `<td style="max-width:290px;"><strong>${escapeHtml(r.sku)}</strong><div style="font-size:11.5px; color:#64748b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</div></td>` +
+            `<td class="crm-text-center">${r.packQty > 0 ? r.packQty : '—'}</td>` +
+            `<td class="crm-text-center">${r.stock}</td>` +
+            `<td class="crm-text-center" style="color:${r.reserved > 0 ? '#b45309' : '#94a3b8'}; font-weight:${r.reserved > 0 ? '700' : '400'};">${r.reserved}</td>` +
+            `<td class="crm-text-center" style="color:${r.inTransit > 0 ? '#1d4ed8' : '#94a3b8'};">${r.inTransit}</td>` +
+            `<td class="crm-text-center" style="color:#b91c1c; font-weight:700;">${r.needRaw}</td>` +
+            `<td class="crm-text-center"><input type="number" min="1" step="1" value="${qtyVal}" oninput="_reorderState.qtys['${safeSku}']=Math.max(1,parseInt(this.value,10)||1);" style="width:82px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#0f172a;"></td>` +
+        `</tr>`;
+    }).join('');
+
+    wrap.innerHTML =
+        `<table class="crm-fs-12">` +
+            `<thead><tr><th style="width:36px;"></th><th>Артикул / Наименование</th><th class="crm-text-center">Уп.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">Резерв</th><th class="crm-text-center">В пути</th><th class="crm-text-center">Дефицит</th><th class="crm-text-center">Заказать</th></tr></thead>` +
+            `<tbody>${bodyHtml}</tbody>` +
+        `</table>`;
+    updateReorderFooter(rows);
+}
+
+function updateReorderFooter(rows) {
+    const el = document.getElementById('roFooterSummary');
+    if (!el) return;
+    let cnt = 0, units = 0;
+    (rows || []).forEach(r => {
+        if (_reorderState.checks[r.sku]) {
+            cnt++;
+            units += Number(_reorderState.qtys[r.sku] ?? r.suggestedQty) || 0;
+        }
+    });
+    el.innerHTML = `Выбрано позиций: <strong>${cnt}</strong> • Всего единиц к заказу: <strong>${units}</strong>`;
+}
+
+function applyReorderToNewSupply() {
+    const allRows = computeReorderSuggestions(_reorderState.minStock, _reorderState.roundToPack);
+    const chosen = allRows.filter(r => _reorderState.checks[r.sku]);
+    if (chosen.length === 0) {
+        showNotice('Отметьте хотя бы одну позицию для создания заказа поставщику.', 'Нечего добавлять', '⚠️');
+        return;
+    }
+    closeReorderSuggestModal();
+    openAdminNewSupplyModal();
+    const orderSkus = [];
+    chosen.forEach(r => {
+        const q = Math.max(1, parseInt(_reorderState.qtys[r.sku] ?? r.suggestedQty, 10) || r.suggestedQty);
+        adminSupplyCart[r.sku] = { qty: q, cost: (r.cost > 0 ? r.cost : 0).toFixed(2) };
+        orderSkus.push(r.sku);
+    });
+    window._lastSupplyImportOrder = orderSkus;
+    const noteEl = document.getElementById('supplyNoteInput');
+    if (noteEl) noteEl.value = `Автозаказ дефицита (мин. запас: ${_reorderState.minStock})`;
+    if (typeof renderSupplyProductsList === 'function') renderSupplyProductsList();
+}
+
+function exportReorderSuggestExcel() {
+    if (!requireXlsx()) return;
+    const allRows = computeReorderSuggestions(_reorderState.minStock, _reorderState.roundToPack);
+    const data = [['Артикул', 'Наименование', 'Ед.', 'Норма уп.', 'Склад', 'Резерв', 'В пути', 'Дефицит', 'Рекомендуемый заказ']];
+    allRows.forEach(r => data.push([r.sku, r.name, r.unit, r.packQty || '', r.stock, r.reserved, r.inTransit, r.needRaw, _reorderState.qtys[r.sku] ?? r.suggestedQty]));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Рекомендуемый заказ');
+    XLSX.writeFile(wb, `Рекомендуемый_заказ_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
