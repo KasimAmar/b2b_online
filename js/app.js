@@ -4506,6 +4506,13 @@ async function restoreSupplyToTransit(supplyId) {
     if (!sup || (sup.status !== 'deleted' && sup.status !== 'received')) return;
 
     const isFromReceived = sup.status === 'received';
+    if (isFromReceived) {
+        const lockInfo = getSupplyDeletionLockInfo(sup);
+        if (lockInfo.locked) {
+            showNotice(formatSupplyLockMessage(sup, lockInfo, 'вернуть в «Заказ в пути»'), 'Операция заблокирована', '🔒');
+            return;
+        }
+    }
     const promptMsg = isFromReceived
         ? `Вернуть приходную накладную № ${sup.docNum || sup.id} в состояние «Заказ в пути»? Оприходованные остатки будут списаны со склада.`
         : `Восстановить аннулированную поставку № ${sup.docNum || sup.id} в состояние «Заказ в пути»?`;
@@ -7742,9 +7749,110 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
 
+    function getSupplyDeletionLockInfo(sup) {
+        if (!sup || sup.status !== 'received') return { locked: false, shippedHits: [], reserveHits: [] };
+        const supIdStr = String(sup.id);
+        const shippedHits = [];
+        const reserveHits = [];
+
+        // 1. Проверяем отгруженные накладные с привязкой к этой поставке (batchAllocations)
+        (orders || []).forEach(o => {
+            if (!o || o.status === 'deleted' || !o.isShipped) return;
+            (o.items || []).forEach(it => {
+                if (!Array.isArray(it.batchAllocations)) return;
+                const matchedQty = it.batchAllocations
+                    .filter(a => a && String(a.supplyId) === supIdStr && (Number(a.qty) || 0) > 0)
+                    .reduce((sum, a) => sum + (Number(a.qty) || 0), 0);
+                if (matchedQty > 0) {
+                    shippedHits.push({
+                        orderId: o.id,
+                        sku: it.sku,
+                        qty: matchedQty,
+                        unit: it.unit || 'шт.'
+                    });
+                }
+            });
+        });
+
+        // 2. Проверяем активные резервы по позициям этого прихода
+        const now = Date.now();
+        const activeReserves = (orders || []).filter(o =>
+            o && o.status === 'reserved' && !o.isShipped && o.expiresAt > now
+        );
+        const seenSkus = new Set();
+        (sup.items || []).forEach(it => {
+            const sku = String(it.sku || '').trim();
+            const key = sku.toLowerCase();
+            if (!key || seenSkus.has(key)) return;
+            seenSkus.add(key);
+
+            const matchingOrders = [];
+            let reservedQty = 0;
+            activeReserves.forEach(o => {
+                const oItem = (o.items || []).find(i => String(i.sku || '').trim().toLowerCase() === key);
+                if (!oItem) return;
+                const lockedQty = oItem.stockQty !== undefined ? Number(oItem.stockQty) : Number(oItem.qty);
+                if (lockedQty > 0) {
+                    reservedQty += lockedQty;
+                    matchingOrders.push({ orderId: o.id, qty: lockedQty, unit: oItem.unit || it.unit || 'шт.' });
+                }
+            });
+
+            if (reservedQty > 0) {
+                const otherRemaining = (typeof getAvailableSupplyBatchesForSku === 'function'
+                    ? getAvailableSupplyBatchesForSku(sku)
+                    : []
+                )
+                    .filter(b => String(b.supplyId) !== supIdStr)
+                    .reduce((sum, b) => sum + (Number(b.remainingQty) || 0), 0);
+                if (otherRemaining < reservedQty) {
+                    reserveHits.push({
+                        sku,
+                        reservedQty,
+                        otherRemaining,
+                        orders: matchingOrders
+                    });
+                }
+            }
+        });
+
+        return {
+            locked: shippedHits.length > 0 || reserveHits.length > 0,
+            shippedHits,
+            reserveHits
+        };
+    }
+
+    function formatSupplyLockMessage(sup, lockInfo, actionLabel) {
+        const lines = [];
+        lines.push(`Нельзя ${actionLabel} приходную накладную № ${sup.docNum || sup.id}:`);
+        if (lockInfo.shippedHits.length > 0) {
+            const preview = lockInfo.shippedHits.slice(0, 6)
+                .map(h => `• Отгружено: накладная № ${h.orderId} — ${h.sku} (${h.qty} ${h.unit})`)
+                .join('\n');
+            lines.push(preview + (lockInfo.shippedHits.length > 6 ? `\n• ...и ещё ${lockInfo.shippedHits.length - 6} поз.` : ''));
+        }
+        if (lockInfo.reserveHits.length > 0) {
+            const preview = lockInfo.reserveHits.slice(0, 6)
+                .map(r => {
+                    const ordList = r.orders.map(o => `№ ${o.orderId} (${o.qty})`).join(', ');
+                    return `• В резерве: ${r.sku} — ${r.reservedQty} (счета: ${ordList})`;
+                })
+                .join('\n');
+            lines.push(preview + (lockInfo.reserveHits.length > 6 ? `\n• ...и ещё ${lockInfo.reserveHits.length - 6} поз.` : ''));
+        }
+        lines.push('Сначала отмените/измените связанные отгрузки или снимите резервы.');
+        return lines.join('\n');
+    }
+
     async function deleteSupplyWithAdminPass(supplyId) {
         const sup = supplies.find(x => x.id === supplyId);
         if (!sup) return;
+        const lockInfo = getSupplyDeletionLockInfo(sup);
+        if (lockInfo.locked) {
+            showNotice(formatSupplyLockMessage(sup, lockInfo, 'удалить'), 'Операция заблокирована', '🔒');
+            return;
+        }
         const pass = await showPrompt('Для аннулирования документа поставки введите пароль администратора:', 'Аннулирование поставки', 'password', 'Введите пароль администратора');
         if (pass === null) return;
         if (!(await isValidAdminPass(pass))) {
