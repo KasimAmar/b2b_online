@@ -1540,3 +1540,97 @@ tr.crm-kbd-row-active td:first-child {
         width: 100% !important;
     }
 }
+
+/* === Desktop defaults for responsive column visibility === */
+.mob-only {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .mob-hide {
+        display: none !important;
+    }
+
+    .mob-only {
+        display: block !important;
+    }
+
+    /* Гарантируем, что модалки ВСЕГДА выше мобильной шапки и меню */
+    body.crm-redesigned .crm-mobile-topbar {
+        z-index: 800 !important;
+    }
+
+    .crm-mobile-backdrop {
+        z-index: 850 !important;
+    }
+
+    .crm-sidebar {
+        z-index: 900 !important;
+    }
+
+    .modal {
+        z-index: 2000 !important;
+        padding: 10px 8px calc(10px + env(safe-area-inset-bottom, 0px)) !important;
+        align-items: center !important;
+    }
+
+    .crm-toast-stack {
+        z-index: 2200 !important;
+    }
+
+    #orderModal .modal-content,
+    #supplyDetailModal .modal-content,
+    #adminNewOrderModal .modal-content,
+    #adminNewSupplyModal .modal-content,
+    #supplyCostsModal .modal-content,
+    #shipOrderBatchModal .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 92dvh !important;
+        padding: 14px 12px !important;
+        border-radius: 16px !important;
+        overflow-y: auto !important;
+    }
+
+    /* Все многоколоночные сетки внутри модальных окон — в 1 колонку */
+    .modal-content div[style*="grid-template-columns"] {
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+
+    /* Кроме компактной сводки оплаты (2×2) */
+    #orderPayInfoStrip,
+    #editPayInfoStrip {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 8px !important;
+    }
+
+    /* Не разрываем суммы в строках итогов */
+    .crm-summary-row {
+        display: flex !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        gap: 10px !important;
+        white-space: nowrap !important;
+    }
+
+    .crm-summary-row strong {
+        white-space: nowrap !important;
+    }
+
+    /* Кнопки футера в карточке заказа: компактная сетка 2×2 вместо длинной стопки */
+    #orderModalFooter,
+    #supplyDetailFooter {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr !important;
+        gap: 8px !important;
+    }
+
+    #orderModalFooter button,
+    #supplyDetailFooter button {
+        width: 100% !important;
+        font-size: 12.5px !important;
+        padding: 9px 10px !important;
+    }
+}
