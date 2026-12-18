@@ -3144,7 +3144,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
                 `<td class="crm-text-center" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
                 `<td class="crm-text-center"><strong>${qty}</strong></td>` +
-                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${discEur.toFixed(2)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
                 `<td style="text-align:right; white-space:nowrap;">${priceByn.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
@@ -3632,6 +3632,21 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         syncDraftMetaFromInputs();
         const p = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
         editingOrderDraft.items[idx].priceByn = +p.toFixed(2);
+        const rate = Number(editingOrderDraft.rate) || 1;
+        const discFactor = 1 - (Number(editingOrderDraft.discount) || 0) / 100;
+        const eurWithVat = +((p * 1.2) / rate).toFixed(2);
+        editingOrderDraft.items[idx].baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+        renderAdminOrderEditor();
+    }
+
+    function updateDraftItemPriceEur(idx, val) {
+        if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
+        syncDraftMetaFromInputs();
+        const eurWithVat = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
+        const rate = Number(editingOrderDraft.rate) || 1;
+        const discFactor = 1 - (Number(editingOrderDraft.discount) || 0) / 100;
+        editingOrderDraft.items[idx].baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+        editingOrderDraft.items[idx].priceByn = +((eurWithVat / 1.2) * rate).toFixed(2);
         renderAdminOrderEditor();
     }
 
