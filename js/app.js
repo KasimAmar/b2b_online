@@ -7493,10 +7493,10 @@ async function restoreSupplyToTransit(supplyId) {
             let stateBadge = '';
             let noteText = x.note || '';
             if (x.status === 'deleted') {
-                stateBadge = '<span class="badge crm-badge-red">Удал</span>';
+                stateBadge = `<span class="badge crm-badge-red" role="button" tabindex="0" style="cursor:pointer;" onclick="viewSupplyDetails(${x.id})" title="Открыть аннулированную поставку">Удал</span>`;
                 noteText = x.deleteReason || 'Аннулирован';
             } else {
-                stateBadge = '<span class="badge badge-yellow">В пути</span>';
+                stateBadge = `<span class="badge badge-yellow" role="button" tabindex="0" style="cursor:pointer;" onclick="viewSupplyDetails(${x.id})" title="Открыть и редактировать поставку">В пути</span>`;
                 if (isFull) noteText = `Оплачен полностью${noteText ? ' • ' + noteText : ''}`;
                 else if (isPartial) noteText = `Предоплата ${paid.toFixed(2)} ${curr}${noteText ? ' • ' + noteText : ''}`;
                 else if (!noteText) noteText = 'Ожидает поступления на склад';
@@ -7540,6 +7540,8 @@ async function restoreSupplyToTransit(supplyId) {
                     sortId: item.sortId,
                     type: 'Приход',
                     badgeStyle: 'background:#dbeafe; color:#1e40af;',
+                    badgeClick: `viewSupplyDetails(${x.id})`,
+                    badgeTitle: 'Открыть и редактировать приходную накладную',
                     docTitle: `<a class="crm-doc-link" href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" title="Открыть и редактировать приходную накладную">№ ${escapeHtml(x.docNum || x.id)}</a>`,
                     docNum: x.docNum || '—',
                     date: x.receivedAt || x.date,
@@ -7557,6 +7559,8 @@ async function restoreSupplyToTransit(supplyId) {
                     sortId: item.sortId,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    badgeClick: `openEditSupplierPaymentModal(${x.id}, ${item.paymentIdx})`,
+                    badgeTitle: 'Редактировать платёж',
                     docTitle: `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="openEditSupplierPaymentModal(${x.id}, ${item.paymentIdx})" title="Редактировать платёж">№ ${escapeHtml(x.docNum || x.id)}</a>`,
                     docNum: p.docNum || 'п/п',
                     date: p.date,
@@ -7572,6 +7576,8 @@ async function restoreSupplyToTransit(supplyId) {
                     sortId: item.sortId,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    badgeClick: `viewSupplyDetails(${x.id})`,
+                    badgeTitle: 'Открыть поставку',
                     docTitle: `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})">№ ${escapeHtml(x.docNum || x.id)}</a>`,
                     docNum: 'п/п',
                     date: x.date,
@@ -7587,6 +7593,8 @@ async function restoreSupplyToTransit(supplyId) {
                     sortId: item.sortId,
                     type: 'Плат',
                     badgeStyle: 'background:#d1fae5; color:#065f46;',
+                    badgeClick: `openEditSupplierDirectPayModal(${item.directIdx})`,
+                    badgeTitle: 'Редактировать предоплату',
                     docTitle: `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="openEditSupplierDirectPayModal(${item.directIdx})" title="Редактировать предоплату">Предопл.</a>`,
                     docNum: dp.docNum || 'п/п',
                     date: dp.date,
@@ -7602,6 +7610,8 @@ async function restoreSupplyToTransit(supplyId) {
                 sortId: item.sortId,
                 type: 'Возвр',
                 badgeStyle: 'background:#fee2e2; color:#991b1b;',
+                badgeClick: `deleteSupplierRefund(${item.refundIdx})`,
+                badgeTitle: 'Удалить запись о возврате',
                 docTitle: `<a href="javascript:void(0)" onclick="deleteSupplierRefund(${item.refundIdx})" style="color:var(--danger); font-weight:700; text-decoration:none;" title="Удалить запись о возврате">Удалить</a>`,
                 docNum: 'Возвр.',
                 date: r.date,
@@ -7617,7 +7627,7 @@ async function restoreSupplyToTransit(supplyId) {
         const bottomRowsHtml = ops.map(op => {
             const payBtn = '';
             return '<tr>' +
-                `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
+                `<td><span class="badge" role="button" tabindex="0" style="${op.badgeStyle} cursor:pointer;" onclick="${op.badgeClick}" title="${op.badgeTitle}">${op.type}</span></td>` +
                 `<td>${op.docTitle}</td>` +
                 `<td class="crm-fs-12">${escapeHtml(op.docNum)}</td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date || '')}</td>` +
@@ -8933,15 +8943,15 @@ let editingSupplyDraft = null;
             let actionsHtml = '';
 
             if (x.status === 'deleted') {
-    kindBadge = '<span class="badge crm-badge-red">Удал</span>';
+    kindBadge = `<span class="badge crm-badge-red" role="button" tabindex="0" style="cursor:pointer;" onclick="viewSupplyDetails(${x.id})" title="Открыть аннулированную поставку">Удал</span>`;
     statusHtml = `<span class="badge crm-badge-red">Аннулирован</span><div style="font-size:11px; color:#b91c1c; margin-top:3px;">${escapeHtml(x.deleteReason || '')}</div>`;
     actionsHtml = `<span style="color:var(--text-muted); font-size:11px;">Удалён</span>` +
         `<button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreSupplyToTransit(${x.id})" title="Вернуть в заказ в пути">♻️ Восстановить</button>`;
 
             } else {
                 kindBadge = x.status === 'received'
-                    ? '<span class="badge crm-badge-blue">Приход</span>'
-                    : '<span class="badge badge-yellow">В пути</span>';
+                    ? `<span class="badge crm-badge-blue" role="button" tabindex="0" style="cursor:pointer;" onclick="viewSupplyDetails(${x.id})" title="Открыть приходную накладную">Приход</span>`
+                    : `<span class="badge badge-yellow" role="button" tabindex="0" style="cursor:pointer;" onclick="viewSupplyDetails(${x.id})" title="Открыть поставку в пути">В пути</span>`;
 
                 const stPill = x.status === 'received'
                     ? '<span class="badge crm-badge-blue">На складе</span>'
