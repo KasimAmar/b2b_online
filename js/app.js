@@ -10943,6 +10943,7 @@ let editingSupplyDraft = null;
 /* === Автоматическая разметка таблиц для мобильного карточного вида (без горизонтального скролла) === */
 (function initMobileTableLabels() {
     const SKIP_HEADERS = /^(№|уп\.?|норма\s*упаковки|ед\.?|ндс,?\s*%|сумма\s*ндс)$/i;
+    const HEADER_COLS = /^(артикул\s*\/\s*наименование|артикул)$/i;
     function labelTable(tbl) {
         if (!tbl || tbl.classList.contains('crm-no-mob-cards')) return;
         const thead = tbl.querySelector('thead');
@@ -10952,6 +10953,7 @@ let editingSupplyDraft = null;
         if (ths.length < 3) return;
         const labels = ths.map(th => (th.textContent || '').replace(/\s+/g, ' ').trim());
         const skipFlags = labels.map(l => SKIP_HEADERS.test(l));
+        const headerFlags = labels.map(l => HEADER_COLS.test(l));
         Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
             const tds = Array.from(tr.children);
             if (tds.length === 1 && tds[0].hasAttribute('colspan')) {
@@ -10964,6 +10966,9 @@ let editingSupplyDraft = null;
                 }
                 if (skipFlags[i]) {
                     td.setAttribute('data-mob-skip', '1');
+                }
+                if (headerFlags[i]) {
+                    td.setAttribute('data-mob-header', '1');
                 }
             });
         });
