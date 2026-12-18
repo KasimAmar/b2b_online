@@ -1206,7 +1206,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 
     /* Верхняя мобильная шапка с кнопкой бургера */
-    .crm-mobile-topbar {
+    body.crm-redesigned .crm-mobile-topbar {
         display: flex !important;
         position: fixed;
         top: 0;
