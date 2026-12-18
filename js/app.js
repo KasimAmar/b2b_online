@@ -4871,11 +4871,11 @@ async function restoreSupplyToTransit(supplyId) {
             if (revEl) revEl.innerHTML = `${totalRev.toFixed(2)}${BYN_ICON}`;
             if (revSubEl) revSubEl.textContent = `За текущий месяц (${curMonthPrefix}): ${monthRev.toFixed(2)} BYN`;
 
-            let stockUnits = 0, stockEur = 0, stockByn = 0, lowStockCount = 0;
+            let stockUnits = 0, stockEurNoVat = 0, stockByn = 0, lowStockCount = 0;
             (products || []).forEach(p => {
                 const st = Math.max(0, Number(p.stock) || 0);
                 stockUnits += st;
-                stockEur += st * (Number(p.price) || 0);
+                stockEurNoVat += st * ((Number(p.price) || 0) / 1.2);
                 stockByn += st * getBasePriceBynNoVat(p.price);
                 const avail = Number(getAvailableStock(p.sku)) || 0;
                 if (avail > 0 && avail <= 10) lowStockCount++;
@@ -4883,7 +4883,7 @@ async function restoreSupplyToTransit(supplyId) {
             const svEl = document.getElementById('crmAdminStockValByn');
             const svSubEl = document.getElementById('crmAdminStockValSub');
             if (svEl) svEl.innerHTML = `${stockByn.toFixed(2)}${BYN_ICON}`;
-            if (svSubEl) svSubEl.textContent = `${stockEur.toFixed(2)} € • ${stockUnits} ед. без НДС`;
+            if (svSubEl) svSubEl.textContent = `${stockEurNoVat.toFixed(2)} € • ${stockUnits} ед. (без НДС)`;
 
             const expiredResCount = orders.filter(o => {
                 if (o.status !== 'reserved' || o.isShipped) return false;
