@@ -5568,6 +5568,9 @@ async function restoreSupplyToTransit(supplyId) {
             if (o.status === 'deleted' || o.status === 'cancelled') {
                 rowBtns += `<button type="button" class="btn btn-outline" style="padding:3px 7px; font-size:11px;" onclick="restoreOrderToInvoice(${o.id})" title="Вернуть документ в состояние «Счёт»">♻️ Восстановить</button>`;
             } else {
+                if (!isFull) {
+                    rowBtns += `<button type="button" class="btn btn-success" style="padding:3px 7px; font-size:11px; margin-right:4px;" onclick="confirmOrderPaid(${o.id})">${isPartial ? 'Доплата' : 'Оплата'}</button>`;
+                }
                 rowBtns += `<button type="button" class="btn" style="padding:3px 7px; font-size:11px;" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
 
