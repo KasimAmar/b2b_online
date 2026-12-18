@@ -2947,7 +2947,6 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         '<input type="number" step="0.01" min="0.01" id="orderPayAmountInput" style="width:100%; padding:9px 12px; font-size:15px; font-weight:700; color:#0f172a; border:1.5px solid #cbd5e1; border-radius:9px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();submitOrderPayModal();}">' +
                         '<div style="display:flex; gap:6px; margin-top:6px;">' +
                             '<button type="button" class="btn btn-outline crm-btn-sm" id="orderPayQuickFullBtn" style="font-size:11px; padding:2px 8px;">Весь остаток</button>' +
-                            '<button type="button" class="btn btn-outline crm-btn-sm" id="orderPayQuickHalfBtn" style="font-size:11px; padding:2px 8px;">50%</button>' +
                         '</div>' +
                     '</div>' +
                     '<div>' +
@@ -2964,8 +2963,6 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Способ оплаты</label>' +
                         '<select id="orderPayMethodSelect" style="width:100%; padding:8px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px; background:#fff;">' +
                             '<option value="Безнал (р/с)">Безнал (р/с)</option>' +
-                            '<option value="Наличные">Наличные</option>' +
-                            '<option value="Карта / ЕРИП">Карта / ЕРИП</option>' +
                         '</select>' +
                     '</div>' +
                 '</div>' +
@@ -3073,7 +3070,6 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         document.getElementById('orderPayDocInput').value = 'п/п';
         document.getElementById('orderPayNoteInput').value = '';
         document.getElementById('orderPayQuickFullBtn').onclick = () => { amtInp.value = left.toFixed(2); amtInp.focus(); };
-        document.getElementById('orderPayQuickHalfBtn').onclick = () => { amtInp.value = (left / 2).toFixed(2); amtInp.focus(); };
 
         modal.style.display = 'flex';
         setTimeout(() => { amtInp.focus(); amtInp.select(); }, 60);
