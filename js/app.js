@@ -9091,7 +9091,7 @@ let editingSupplyDraft = null;
                     buildCostInputField('Доставка / фрахт', 'scFreight', 'scFreightCurr', 'scFreightConv', _supCostsTemp.freight, _supCostsTemp.currencies.freight, disAttr) +
                     buildCostInputField('Таможня / брокер / СВХ', 'scCustoms', 'scCustomsCurr', 'scCustomsConv', _supCostsTemp.customs, _supCostsTemp.currencies.customs, disAttr) +
                     buildCostInputField('Страхование груза', 'scInsurance', 'scInsuranceCurr', 'scInsuranceConv', _supCostsTemp.insurance, _supCostsTemp.currencies.insurance, disAttr) +
-                    buildCostInputField('Сертификация / маркировка', 'scCert', 'scCertCurr', 'scCertConv', _supCostsTemp.certification, _supCostsTemp.currencies.certification, disAttr) +
+                    buildCostInputField('НДС', 'scCert', 'scCertCurr', 'scCertConv', _supCostsTemp.certification, _supCostsTemp.currencies.certification, disAttr) +
                     buildCostInputField('Прочие (банк, погрузка)', 'scOther', 'scOtherCurr', 'scOtherConv', _supCostsTemp.other, _supCostsTemp.currencies.other, disAttr) +
                     `<div>` +
                         `<label style="font-size:11px; display:block; margin-bottom:2px;">Курс НБРБ на дату ГТД (BYN / 1 EUR)</label>` +
@@ -9387,7 +9387,7 @@ let editingSupplyDraft = null;
             ['Доставка / фрахт', Number(c.freight) || 0, curMap.freight || curr, calc.converted.freight, showByn ? +(calc.converted.freight * rate).toFixed(2) : ''],
             ['Таможня / брокер / СВХ', Number(c.customs) || 0, curMap.customs || curr, calc.converted.customs, showByn ? +(calc.converted.customs * rate).toFixed(2) : ''],
             ['Страхование груза', Number(c.insurance) || 0, curMap.insurance || curr, calc.converted.insurance, showByn ? +(calc.converted.insurance * rate).toFixed(2) : ''],
-            ['Сертификация / маркировка', Number(c.certification) || 0, curMap.certification || curr, calc.converted.certification, showByn ? +(calc.converted.certification * rate).toFixed(2) : ''],
+            ['НДС', Number(c.certification) || 0, curMap.certification || curr, calc.converted.certification, showByn ? +(calc.converted.certification * rate).toFixed(2) : ''],
             ['Прочие (банк, погрузка)', Number(c.other) || 0, curMap.other || curr, calc.converted.other, showByn ? +(calc.converted.other * rate).toFixed(2) : ''],
             ['ИТОГО ОБЩИЕ ЗАТРАТЫ', '', '', calc.commonCostsTotal, showByn ? +(calc.commonCostsTotal * rate).toFixed(2) : ''],
             ['']
