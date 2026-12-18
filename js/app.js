@@ -2898,7 +2898,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                         `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${metaLine}</div>`;
                 })()}</td>
                 <td class="price-cell"><strong>${Number(o.totalWithVat || 0).toFixed(2)}${BYN_ICON}</strong></td>
-                <td>${statusHtml}</td>
+                <td>${statusHtml}${buildPreorderReadyBadgeHtml(o)}</td>
                 <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">${actionsHtml}</div></td>
             </tr>`;
         }).join('');
@@ -3081,6 +3081,42 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         return Boolean(o.hasPreorder) && totalStock === 0;
     }
 
+    function getPreorderReadyInfo(o) {
+        if (!o || !Array.isArray(o.items) || o.isShipped || o.status === 'deleted' || o.status === 'cancelled') {
+            return { hasPreorder: false, allReady: false, readyCount: 0, totalPreorderCount: 0 };
+        }
+        const preItems = o.items.filter(it => Number(it.preorderQty) > 0);
+        if (preItems.length === 0 && !o.hasPreorder) {
+            return { hasPreorder: false, allReady: false, readyCount: 0, totalPreorderCount: 0 };
+        }
+        const targetItems = preItems.length > 0 ? preItems : o.items;
+        let readyCount = 0;
+        targetItems.forEach(it => {
+            const prod = (products || []).find(p => String(p.sku || '').trim().toLowerCase() === String(it.sku || '').trim().toLowerCase());
+            const needQty = Number(it.qty) || 0;
+            const stockQty = prod ? (Number(prod.stock) || 0) : 0;
+            if (stockQty >= needQty && needQty > 0) readyCount++;
+        });
+        return {
+            hasPreorder: true,
+            allReady: targetItems.length > 0 && readyCount === targetItems.length,
+            readyCount,
+            totalPreorderCount: targetItems.length
+        };
+    }
+
+    function buildPreorderReadyBadgeHtml(o) {
+        const info = getPreorderReadyInfo(o);
+        if (!info.hasPreorder) return '';
+        if (info.allReady) {
+            return ' <span class="badge badge-green" title="Все позиции из предзаказа уже на складе — можно отгружать">✓ Готов к отгрузке</span>';
+        }
+        if (info.readyCount > 0) {
+            return ` <span class="badge crm-badge-blue" title="Часть позиций из предзаказа уже поступила на склад">На складе ${info.readyCount}/${info.totalPreorderCount}</span>`;
+        }
+        return '';
+    }
+
     function syncBuyerSharedTableCols(tbody) {
         if (!tbody) return;
         const tbl = tbody.closest('table');
@@ -3187,7 +3223,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     return parts.join(' <span style="color:#94a3b8;">•</span> ');
                 })()}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
-                <td>${statusHtml}</td>
+                <td>${statusHtml}${buildPreorderReadyBadgeHtml(o)}</td>
                 <td><div style="display:flex; gap:5px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-outline" style="padding: 5px 9px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})" title="Скачать счёт в Excel">Excel</button>
                     <button type="button" class="btn btn-outline" style="padding: 5px 9px; font-size: 12px;" onclick="printOrderPdf(${o.id})" title="Печать / PDF счёта">PDF</button>
@@ -7822,7 +7858,26 @@ async function restoreSupplyToTransit(supplyId) {
                 renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
-        showNotice(`Поставка № ${sup.docNum || sup.id} оприходована, складские остатки обновлены!`, 'Товар на складе', '✅');
+        const supSkus = new Set((sup.items || []).map(it => String(it.sku || '').trim().toLowerCase()).filter(Boolean));
+        const affectedPreorders = (orders || []).filter(o => {
+            if (!o || o.isShipped || o.status === 'deleted' || o.status === 'cancelled') return false;
+            const info = getPreorderReadyInfo(o);
+            if (!info.hasPreorder || info.readyCount === 0) return false;
+            return (o.items || []).some(it => Number(it.preorderQty) > 0 && supSkus.has(String(it.sku || '').trim().toLowerCase()));
+        });
+        if (affectedPreorders.length > 0) {
+            const listTxt = affectedPreorders.slice(0, 8).map(o => {
+                const inf = getPreorderReadyInfo(o);
+                return `• № ${o.invoiceNum || o.id} (${o.clientName || 'Клиент'}) — ${inf.allReady ? 'готов к отгрузке' : `на складе ${inf.readyCount}/${inf.totalPreorderCount} поз.`}`;
+            }).join('\n');
+            showNotice(
+                `Поставка № ${sup.docNum || sup.id} оприходована!\n\nПоступили товары по предзаказам:\n${listTxt}`,
+                'Предзаказы готовы к отгрузке',
+                '📦'
+            );
+        } else {
+            showNotice(`Поставка № ${sup.docNum || sup.id} оприходована, складские остатки обновлены!`, 'Товар на складе', '✅');
+        }
     }
 
 
