@@ -1987,21 +1987,178 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         showToast(existingIdx >= 0 ? `Артикул ${sku} обновлён` : `Товар ${sku} добавлен`, 'success');
     }
 
+    var _selectedAdminSkus = window._selectedAdminSkus || (window._selectedAdminSkus = new Set());
+    var _lastAdminSkuCheckIdx = -1;
+    var _lastAdminVisibleSkus = [];
+
+    function getSkuMovementLockInfo(sku) {
+        const key = String(sku || '').trim().toLowerCase();
+        if (!key) return { locked: false, orderCount: 0, supplyCount: 0, shippedCount: 0, reason: '' };
+        let orderCount = 0, shippedCount = 0, supplyCount = 0;
+        (orders || []).forEach(o => {
+            if (!o || o.status === 'deleted') return;
+            const has = Array.isArray(o.items) && o.items.some(it => String(it.sku || '').trim().toLowerCase() === key);
+            if (has) {
+                orderCount++;
+                if (o.isShipped || o.status === 'paid') shippedCount++;
+            }
+        });
+        (supplies || []).forEach(s => {
+            if (!s || s.status === 'deleted') return;
+            const has = Array.isArray(s.items) && s.items.some(it => String(it.sku || '').trim().toLowerCase() === key);
+            if (has) supplyCount++;
+        });
+        const locked = orderCount > 0 || supplyCount > 0;
+        const parts = [];
+        if (orderCount > 0) parts.push(`заказов: ${orderCount}${shippedCount > 0 ? ` (отгруж.: ${shippedCount})` : ''}`);
+        if (supplyCount > 0) parts.push(`поставок: ${supplyCount}`);
+        const reason = locked ? `Нельзя удалить — есть движения (${parts.join(', ')})` : '';
+        return { locked, orderCount, supplyCount, shippedCount, reason };
+    }
+
+    function ensureAdminProdBulkBar() {
+        const tbody = document.getElementById('adminProductsTableBody');
+        if (!tbody) return null;
+        const tblWrap = tbody.closest('table')?.parentElement;
+        if (!tblWrap || !tblWrap.parentNode) return null;
+        let bar = document.getElementById('adminProdBulkBar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'adminProdBulkBar';
+            bar.style.cssText = 'display:none; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 12px; margin-bottom:8px; background:#fef2f2; border:1px solid #fecaca; border-radius:8px; font-size:13px;';
+            tblWrap.parentNode.insertBefore(bar, tblWrap);
+        }
+        return bar;
+    }
+
+    function updateAdminProdBulkBar() {
+        const bar = ensureAdminProdBulkBar();
+        if (!bar) return;
+        const count = _selectedAdminSkus.size;
+        if (count === 0) {
+            bar.style.display = 'none';
+            bar.innerHTML = '';
+        } else {
+            bar.style.display = 'flex';
+            bar.innerHTML =
+                `<span style="color:#991b1b; font-weight:600;">Выбрано позиций: ${count}</span>` +
+                `<button type="button" class="btn btn-danger crm-btn-sm" onclick="deleteSelectedProducts()">🗑 Удалить выбранные (${count})</button>` +
+                `<button type="button" class="btn btn-outline crm-btn-sm" onclick="clearAdminProductSelection()">Снять выделение</button>`;
+        }
+        const checkAll = document.getElementById('adminProdCheckAll');
+        if (checkAll) {
+            const deletable = _lastAdminVisibleSkus.filter(sk => !getSkuMovementLockInfo(sk).locked);
+            checkAll.disabled = deletable.length === 0;
+            checkAll.checked = deletable.length > 0 && deletable.every(sk => _selectedAdminSkus.has(sk));
+        }
+    }
+
+    function toggleAdminProductCheck(sku, idx, event) {
+        const lock = getSkuMovementLockInfo(sku);
+        if (lock.locked) return;
+        const checked = event && event.target ? Boolean(event.target.checked) : !_selectedAdminSkus.has(sku);
+        if (event && event.shiftKey && _lastAdminSkuCheckIdx >= 0 && _lastAdminSkuCheckIdx !== idx) {
+            const start = Math.min(_lastAdminSkuCheckIdx, idx);
+            const end = Math.max(_lastAdminSkuCheckIdx, idx);
+            for (let i = start; i <= end; i++) {
+                const s = _lastAdminVisibleSkus[i];
+                if (!s || getSkuMovementLockInfo(s).locked) continue;
+                if (checked) _selectedAdminSkus.add(s);
+                else _selectedAdminSkus.delete(s);
+            }
+            renderAdminProducts();
+        } else {
+            if (checked) _selectedAdminSkus.add(sku);
+            else _selectedAdminSkus.delete(sku);
+            updateAdminProdBulkBar();
+        }
+        _lastAdminSkuCheckIdx = idx;
+    }
+
+    function toggleAllAdminProducts(checked) {
+        _lastAdminVisibleSkus.forEach(sk => {
+            if (getSkuMovementLockInfo(sk).locked) return;
+            if (checked) _selectedAdminSkus.add(sk);
+            else _selectedAdminSkus.delete(sk);
+        });
+        renderAdminProducts();
+    }
+
+    function clearAdminProductSelection() {
+        _selectedAdminSkus.clear();
+        _lastAdminSkuCheckIdx = -1;
+        renderAdminProducts();
+    }
+
+    async function deleteSelectedProducts() {
+        const selected = Array.from(_selectedAdminSkus);
+        if (selected.length === 0) return;
+        const canDelete = [];
+        let protectedCount = 0;
+        selected.forEach(sk => {
+            if (getSkuMovementLockInfo(sk).locked) protectedCount++;
+            else canDelete.push(sk);
+        });
+        if (canDelete.length === 0) {
+            showNotice(`Все выбранные артикулы (${protectedCount}) защищены от удаления, так как по ним уже были движения в заказах или поставках.`, 'Удаление невозможно', '🔒');
+            _selectedAdminSkus.clear();
+            renderAdminProducts();
+            return;
+        }
+        const warnExtra = protectedCount > 0 ? ` Пропущено (есть движения): ${protectedCount}.` : '';
+        const ok = await showConfirm(`Удалить выбранные артикулы (${canDelete.length} шт.) из прайс-листа?${warnExtra}`, 'Массовое удаление', '🗑️', 'Удалить', true);
+        if (!ok) return;
+        const delSet = new Set(canDelete.map(s => String(s)));
+        products = products.filter(p => !delSet.has(String(p.sku)));
+        _selectedAdminSkus.clear();
+        _lastAdminSkuCheckIdx = -1;
+        safeStorageSet('b2b_products', products);
+        populateCategories();
+        renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (currentClient) renderCatalog(true);
+        showNotice(`Удалено артикулов: ${canDelete.length}.${protectedCount > 0 ? ` Защищено (есть движения): ${protectedCount}.` : ''}`, 'Готово', '✅');
+    }
+
     function renderAdminProducts() {
         const tbody = document.getElementById('adminProductsTableBody'); if (!tbody) return;
         const pTbl = tbody.closest('table');
         const pHeadRow = pTbl ? pTbl.querySelector('thead tr') : null;
-        if (pHeadRow && pHeadRow.children.length !== 6) {
-            pHeadRow.innerHTML = '<th>Артикул</th><th>Наименование</th><th style="text-align:center;">Уп. норма</th><th>Цена (EUR)</th><th>Остаток</th><th>Действие</th>';
+        if (pHeadRow && pHeadRow.children.length !== 7) {
+            pHeadRow.innerHTML =
+                '<th style="width:36px; text-align:center;"><input type="checkbox" id="adminProdCheckAll" title="Выбрать все доступные для удаления" onchange="toggleAllAdminProducts(this.checked)" style="cursor:pointer;"></th>' +
+                '<th>Артикул</th><th>Наименование</th><th style="text-align:center;">Уп. норма</th><th>Цена (EUR)</th><th>Остаток</th><th>Действие</th>';
         }
         const search = (document.getElementById('adminProductSearch')?.value || '').toLowerCase();
         const matches = products.filter(p => String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search));
         const filtered = matches.slice(0, 200);
-        tbody.innerHTML = filtered.map(p => `<tr><td><strong>${escapeHtml(p.sku)}</strong></td><td>${escapeHtml(p.name)}</td><td style="text-align:center;">${formatPackQtyBadge(p)}</td><td>${(parseFloat(p.price) || 0).toFixed(2)} €</td><td style="cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>
-            <td><div style="display: flex; gap: 6px; align-items: center;">
-                <button type="button" class="btn btn-outline crm-btn-sm" onclick="editSingleProduct('${escapeJsStr(p.sku)}')">Изменить</button>
-                <button type="button" class="btn btn-danger crm-btn-sm" onclick="deleteSingleProduct('${escapeJsStr(p.sku)}')">Удалить</button>
-            </div></td></tr>`).join('');
+        _lastAdminVisibleSkus = filtered.map(p => p.sku);
+
+        tbody.innerHTML = filtered.map((p, idx) => {
+            const safeSku = escapeJsStr(p.sku);
+            const lock = getSkuMovementLockInfo(p.sku);
+            if (lock.locked && _selectedAdminSkus.has(p.sku)) _selectedAdminSkus.delete(p.sku);
+            const isChecked = !lock.locked && _selectedAdminSkus.has(p.sku);
+            const checkHtml = lock.locked
+                ? `<input type="checkbox" disabled title="${escapeHtml(lock.reason)}" style="opacity:0.35; cursor:not-allowed;">`
+                : `<input type="checkbox" ${isChecked ? 'checked' : ''} onclick="toggleAdminProductCheck('${safeSku}', ${idx}, event)" style="cursor:pointer;">`;
+            const delBtn = lock.locked
+                ? `<button type="button" class="btn btn-outline crm-btn-sm" onclick="deleteSingleProduct('${safeSku}')" title="${escapeHtml(lock.reason)}" style="opacity:0.65;">🔒 В базе</button>`
+                : `<button type="button" class="btn btn-danger crm-btn-sm" onclick="deleteSingleProduct('${safeSku}')">Удалить</button>`;
+            return `<tr>` +
+                `<td style="text-align:center;">${checkHtml}</td>` +
+                `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
+                `<td>${escapeHtml(p.name)}</td>` +
+                `<td style="text-align:center;">${formatPackQtyBadge(p)}</td>` +
+                `<td>${(parseFloat(p.price) || 0).toFixed(2)} €</td>` +
+                `<td style="cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${safeSku}')">${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>` +
+                `<td><div style="display: flex; gap: 6px; align-items: center;">` +
+                    `<button type="button" class="btn btn-outline crm-btn-sm" onclick="editSingleProduct('${safeSku}')">Изменить</button>` +
+                    delBtn +
+                `</div></td>` +
+            `</tr>`;
+        }).join('');
+        updateAdminProdBulkBar();
         const priceHint = document.getElementById('priceListSummaryHint');
         if (priceHint) {
             priceHint.textContent = matches.length > 200
@@ -2023,8 +2180,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
 
     async function deleteSingleProduct(sku) {
+        const lock = getSkuMovementLockInfo(sku);
+        if (lock.locked) {
+            showNotice(`${lock.reason}. Чтобы не нарушить историю учёта, этот артикул нельзя удалить — можно обнулить остаток или изменить название.`, 'Защита от удаления', '🔒');
+            return;
+        }
         const ok = await showConfirm(`Удалить товар ${sku} из прайс-листа?`, 'Удаление товара', '🗑️', 'Удалить', true);
-        if (!ok) return; products = products.filter(p => p.sku !== sku); safeStorageSet('b2b_products', products); populateCategories(); renderAdminProducts(); if (currentClient) renderCatalog(true);
+        if (!ok) return; _selectedAdminSkus.delete(sku); products = products.filter(p => p.sku !== sku); safeStorageSet('b2b_products', products); populateCategories(); renderAdminProducts(); if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView(); if (currentClient) renderCatalog(true);
     }
 
     function populateOrderClients() {
