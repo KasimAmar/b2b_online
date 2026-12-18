@@ -8923,7 +8923,8 @@ let editingSupplyDraft = null;
         const convCert = toSupplyBaseCurrency(c.certification, curMap.certification || baseCurr, baseCurr, gtdRate);
         const convOther = toSupplyBaseCurrency(c.other, curMap.other || baseCurr, baseCurr, gtdRate);
 
-        const commonCostsTotal = +(convFreight + convCustoms + convInsurance + convCert + convOther).toFixed(2);
+        const vatTotal = +convCert.toFixed(2); // НДС 20% (начисляется на таможне и принимается к вычету — в себестоимость не включается)
+        const commonCostsTotal = +(convFreight + convCustoms + convInsurance + convOther).toFixed(2);
 
         let itemsTotal = 0;
         let totalQty = 0;
@@ -8983,6 +8984,7 @@ let editingSupplyDraft = null;
             allocMode,
             effectiveMode,
             gtdRate,
+            vatTotal,
             converted: {
                 freight: +convFreight.toFixed(2),
                 customs: +convCustoms.toFixed(2),
@@ -9246,14 +9248,16 @@ let editingSupplyDraft = null;
             const rate = calc.gtdRate || 0;
             const showByn = curr === 'EUR' && rate > 0;
             sumEl.innerHTML =
-                `<div style="display:grid; grid-template-columns: repeat(4, auto); column-gap:18px; row-gap:2px; align-items:baseline;">` +
+                `<div style="display:grid; grid-template-columns: repeat(5, auto); column-gap:18px; row-gap:2px; align-items:baseline;">` +
                     `<span>Инвойс: <strong>${calc.itemsTotal.toFixed(2)}</strong></span>` +
                     `<span>Пошлины: <strong style="color:#92400e;">+${calc.dutyTotal.toFixed(2)}</strong></span>` +
+                    `<span>НДС 20%: <strong style="color:#4338ca;">+${(calc.vatTotal || 0).toFixed(2)} / −${(calc.vatTotal || 0).toFixed(2)}</strong></span>` +
                     `<span>Общие затраты: <strong>+${calc.commonCostsTotal.toFixed(2)}</strong></span>` +
                     `<span>Итого себест.: <strong style="color:#065f46;">${calc.grandTotal.toFixed(2)} ${curr} (+${calc.markupPct.toFixed(1)}%)</strong></span>` +
                     (showByn
                         ? `<span style="font-size:10px; color:var(--text-muted);">Инвойс: ${(calc.itemsTotal * rate).toFixed(2)}</span>` +
                           `<span style="font-size:10px; color:var(--text-muted);">Пошлины: +${(calc.dutyTotal * rate).toFixed(2)}</span>` +
+                          `<span style="font-size:10px; color:var(--text-muted);">НДС 20%: +${((calc.vatTotal || 0) * rate).toFixed(2)} / −${((calc.vatTotal || 0) * rate).toFixed(2)}</span>` +
                           `<span style="font-size:10px; color:var(--text-muted);">Общие затраты: +${(calc.commonCostsTotal * rate).toFixed(2)}</span>` +
                           `<span style="font-size:10px; color:var(--text-muted);">Итого себест.: ${(calc.grandTotal * rate).toFixed(2)} BYN</span>`
                         : '') +
