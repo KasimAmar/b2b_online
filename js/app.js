@@ -5625,7 +5625,7 @@ async function restoreSupplyToTransit(supplyId) {
             const rowBg = o.status === 'deleted' ? 'background:#fff9f9; opacity:0.78;' : '';
 
             return `<tr style="${rowBg}">` +
-                `<td>${stateBadge}</td>` +
+                `<td><span onclick="viewOrderDetails(${o.id})" role="button" tabindex="0" title="Открыть документ № ${escapeHtml(o.invoiceNum)}" style="cursor:pointer; display:inline-block;">${stateBadge}</span></td>` +
                 `<td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})">№ ${escapeHtml(o.invoiceNum)}</a></td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(o.date)}</td>` +
                 `<td class="price-cell crm-text-right"><strong>${Number(o.totalWithVat).toFixed(2)}${BYN_ICON}</strong></td>` +
@@ -5743,7 +5743,26 @@ async function restoreSupplyToTransit(supplyId) {
             const payAction = '';
 
             return '<tr>' +
-                `<td><span class="badge" style="${op.badgeStyle}">${op.type}</span></td>` +
+                `<td>${(() => {
+                    let act = '';
+                    let tip = '';
+                    if (op.type === 'Плат' && op.orderId) {
+                        act = `openEditPaymentModal(${op.orderId}, ${op.paymentIdx})`;
+                        tip = 'Открыть и редактировать платёж';
+                    } else if (op.type === 'Плат' && op.directIdx !== undefined) {
+                        act = `openEditDirectPaymentModal(${op.directIdx})`;
+                        tip = 'Редактировать предоплату';
+                    } else if (op.isRefund && op.refundIdx !== undefined) {
+                        act = `deleteClientRefund(${op.refundIdx})`;
+                        tip = 'Удалить запись о возврате';
+                    } else if (op.orderId) {
+                        act = `viewOrderDetails(${op.orderId})`;
+                        tip = 'Открыть состав накладной';
+                    }
+                    return act
+                        ? `<span class="badge" onclick="${act}" role="button" tabindex="0" title="${tip}" style="${op.badgeStyle}; cursor:pointer;">${op.type}</span>`
+                        : `<span class="badge" style="${op.badgeStyle}">${op.type}</span>`;
+                })()}</td>` +
                 `<td>${invLink}</td>` +
                 `<td class="crm-fs-12">${escapeHtml(op.docNum)}</td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date)}</td>` +
