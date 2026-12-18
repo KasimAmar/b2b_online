@@ -5783,7 +5783,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (!tbody || !c) return;
         const tbl = tbody.closest('table');
         const theadRow = tbl ? tbl.querySelector('thead tr') : null;
-        if (theadRow && theadRow.children.length !== 9) {
+        if (theadRow && theadRow.children.length !== 10) {
             theadRow.innerHTML =
                 '<th style="width:42px; text-align:center;">№</th>' +
                 '<th>Артикул</th>' +
@@ -5792,6 +5792,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '<th style="width:68px; text-align:center;">Уп.</th>' +
                 '<th style="width:92px; text-align:center;">Заяв.</th>' +
                 '<th style="text-align:center;">Свободно</th>' +
+                '<th style="text-align:center;">В пути</th>' +
                 '<th style="text-align:right;">Цена, EUR (со скидкой)</th>' +
                 '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
         }
@@ -5801,8 +5802,8 @@ async function restoreSupplyToTransit(supplyId) {
         );
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
-            ? `<tr><td colspan="9" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="9" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            ? `<tr><td colspan="10" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="10" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         const disc = Number(c.discount) || 0;
         tbody.innerHTML = filtered.map((p, idx) => {
@@ -5815,6 +5816,16 @@ async function restoreSupplyToTransit(supplyId) {
             const badge = avail > 0
                 ? `<span class="badge badge-green">${avail} ${u}</span>`
                 : '<span class="badge crm-badge-indigo">Под заказ</span>';
+            const skuKey = String(p.sku || '').trim().toLowerCase();
+            const inTransitQty = (supplies || [])
+                .filter(s => s && s.status === 'in_transit')
+                .reduce((sum, s) => {
+                    const item = (s.items || []).find(it => String(it.sku || '').trim().toLowerCase() === skuKey);
+                    return sum + (item ? (Number(item.qty) || 0) : 0);
+                }, 0);
+            const inTransitHtml = inTransitQty > 0
+                ? `<span class="badge crm-badge-indigo" style="white-space:nowrap;">🚚 ${inTransitQty} ${u}</span>`
+                : '<span class="crm-muted">—</span>';
             return '<tr>' +
                 `<td style="text-align:center; color:var(--text-muted);">${idx + 1}</td>` +
                 `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
@@ -5823,6 +5834,7 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                 `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)" style="width:76px;"></td>` +
                 `<td class="crm-text-center">${badge}</td>` +
+                `<td class="crm-text-center">${inTransitHtml}</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><strong>${priceByn.toFixed(2)}${BYN_ICON}</strong></td>` +
             '</tr>';
