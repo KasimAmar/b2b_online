@@ -396,31 +396,332 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         return true;
     }
 
+    var _shipOrderModalState = window._shipOrderModalState || null;
+
+    function getAvailableSupplyBatchesForSku(sku, excludeOrderId) {
+        const key = String(sku || '').trim().toLowerCase();
+        if (!key) return [];
+        const usedMap = {};
+        (orders || []).forEach(o => {
+            if (!o || o.id === excludeOrderId || o.status === 'deleted' || !o.isShipped) return;
+            (o.items || []).forEach(it => {
+                if (String(it.sku || '').trim().toLowerCase() !== key) return;
+                if (!Array.isArray(it.batchAllocations)) return;
+                it.batchAllocations.forEach(a => {
+                    const sid = String(a.supplyId);
+                    usedMap[sid] = (usedMap[sid] || 0) + (Number(a.qty) || 0);
+                });
+            });
+        });
+        const recSupplies = (supplies || [])
+            .filter(s => s && s.status === 'received')
+            .slice()
+            .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0)); // FIFO: старые приходы первыми
+
+        const batches = [];
+        recSupplies.forEach(s => {
+            const matchItems = (s.items || []).filter(it => String(it.sku || '').trim().toLowerCase() === key);
+            if (matchItems.length === 0) return;
+            const receivedQty = matchItems.reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
+            if (receivedQty <= 0) return;
+            const shippedQty = usedMap[String(s.id)] || 0;
+            const remainingQty = Math.max(0, receivedQty - shippedQty);
+            batches.push({
+                supplyId: s.id,
+                docNum: s.docNum || String(s.id),
+                gtdNum: s.gtdNum || '',
+                date: s.receivedAt || s.date || '',
+                supplierName: s.supplierName || '',
+                cost: Number(matchItems[0].cost) || 0,
+                receivedQty,
+                shippedQty,
+                remainingQty
+            });
+        });
+        return batches;
+    }
+
+    function ensureShipOrderBatchModal() {
+        let modal = document.getElementById('shipOrderBatchModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'shipOrderBatchModal';
+        modal.className = 'modal-overlay';
+        modal.style.cssText = 'display:none; z-index:10050; align-items:center; justify-content:center; padding:16px;';
+        modal.innerHTML =
+            '<div class="modal-content" style="width:min(980px, 95vw); max-height:88vh; display:flex; flex-direction:column; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28);">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid #e2e8f0;">' +
+                    '<h3 id="shipOrderModalTitle" style="margin:0; font-size:17px; color:#0f172a;">🚚 Отгрузка заказа</h3>' +
+                    '<button type="button" class="btn btn-outline crm-btn-sm" onclick="closeShipOrderModal()" style="padding:4px 10px;">✕</button>' +
+                '</div>' +
+                '<div id="shipOrderModalBody" style="padding:16px 20px; overflow-y:auto; flex:1 1 auto;"></div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 20px; border-top:1px solid #e2e8f0; background:#f8fafc; flex-wrap:wrap;">' +
+                    '<span id="shipOrderModalHint" style="font-size:12.5px; color:#475569;"></span>' +
+                    '<div style="display:flex; gap:8px;">' +
+                        '<button type="button" class="btn btn-outline" onclick="closeShipOrderModal()">Отмена</button>' +
+                        '<button type="button" class="btn btn-primary" id="confirmShipOrderBtn" onclick="confirmShipOrderWithBatches()">Подтвердить отгрузку</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+        return modal;
+    }
+
+    function closeShipOrderModal() {
+        const modal = document.getElementById('shipOrderBatchModal');
+        if (modal) modal.style.display = 'none';
+        _shipOrderModalState = null;
+    }
+
+    function formatBatchOptionLabel(b) {
+        const gtd = b.gtdNum ? `ГТД: ${b.gtdNum}` : 'ГТД: —';
+        const dt = b.date ? String(b.date).split(',')[0] : '';
+        return `Приход №${b.docNum} • ${gtd} • ост: ${b.remainingQty}${dt ? ' • ' + dt : ''}${b.supplierName ? ' (' + b.supplierName + ')' : ''}`;
+    }
+
+    function renderShipOrderModalBody() {
+        const st = _shipOrderModalState;
+        if (!st) return;
+        const order = orders.find(o => o.id === st.orderId);
+        if (!order) return;
+        const body = document.getElementById('shipOrderModalBody');
+        if (!body) return;
+
+        const isPaid = order.status === 'paid';
+        const warnBanner = isPaid
+            ? `<div style="padding:10px 14px; border-radius:8px; background:#ecfdf5; border:1px solid #a7f3d0; color:#065f46; font-size:13px; margin-bottom:14px;">✓ Счёт № <strong>${escapeHtml(order.invoiceNum)}</strong> оплачен. Выберите, с какого прихода (и с каким номером ГТД) списать каждую позицию.</div>`
+            : `<div style="padding:10px 14px; border-radius:8px; background:#fffbeb; border:1px solid #fde68a; color:#92400e; font-size:13px; margin-bottom:14px;">⚠️ <strong>Внимание:</strong> счёт № <strong>${escapeHtml(order.invoiceNum)}</strong> ещё НЕ ОПЛАЧЕН! Товар будет отгружен с пометкой «Не оплачен», а остатки спишутся с выбранных приходов.</div>`;
+
+        const rowsHtml = st.rows.map((row, rIdx) => {
+            const availBatches = row.batches.filter(b => b.remainingQty > 0);
+            let allocHtml = '';
+            if (availBatches.length === 0) {
+                allocHtml = `<span style="font-size:12px; color:#64748b;">Нет доступных приходов с остатком (списание из общего остатка)</span>`;
+            } else {
+                const linesHtml = row.allocs.map((al, aIdx) => {
+                    const opts = availBatches.map(b =>
+                        `<option value="${escapeHtml(String(b.supplyId))}" ${String(al.supplyId) === String(b.supplyId) ? 'selected' : ''}>${escapeHtml(formatBatchOptionLabel(b))}</option>`
+                    ).join('');
+                    const rmBtn = row.allocs.length > 1
+                        ? `<button type="button" class="btn btn-outline crm-btn-sm" onclick="removeShipBatchLine(${rIdx}, ${aIdx})" title="Убрать строку" style="padding:2px 7px; color:#dc2626;">✕</button>`
+                        : '';
+                    return `<div style="display:flex; gap:6px; align-items:center; margin-bottom:${aIdx < row.allocs.length - 1 ? '6px' : '0'};">` +
+                        `<select onchange="updateShipBatchSelect(${rIdx}, ${aIdx}, this.value)" style="flex:1 1 auto; min-width:260px; font-size:12.5px; padding:5px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#fff;">${opts}</select>` +
+                        (row.allocs.length > 1
+                            ? `<input type="number" min="0" value="${al.qty}" onchange="updateShipBatchQty(${rIdx}, ${aIdx}, this.value)" style="width:74px; text-align:center; padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:12.5px;">`
+                            : '') +
+                        rmBtn +
+                    `</div>`;
+                }).join('');
+
+                const assigned = row.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0);
+                const selectedBatch = availBatches.find(b => String(b.supplyId) === String(row.allocs[0]?.supplyId));
+                const shortSingle = row.allocs.length === 1 && selectedBatch && selectedBatch.remainingQty < row.needQty;
+                const statusBadge = row.allocs.length > 1
+                    ? (assigned === row.needQty
+                        ? `<span style="font-size:11px; color:#059669; font-weight:600;">✓ Распределено: ${assigned}/${row.needQty}</span>`
+                        : `<span style="font-size:11px; color:#d97706; font-weight:600;">⚠ Распределено: ${assigned}/${row.needQty}</span>`)
+                    : (shortSingle
+                        ? `<span style="font-size:11px; color:#d97706; font-weight:600;">В выбранном приходе только ${selectedBatch.remainingQty} из ${row.needQty} — разбейте на несколько партий</span>`
+                        : '');
+                const splitBtn = availBatches.length > 1
+                    ? `<button type="button" class="btn btn-outline crm-btn-sm" onclick="addShipBatchLine(${rIdx})" style="font-size:11px; padding:2px 8px;">+ Разбить по партиям</button>`
+                    : '';
+                allocHtml = linesHtml +
+                    ((statusBadge || splitBtn)
+                        ? `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:5px; flex-wrap:wrap;">${statusBadge}<span></span>${splitBtn}</div>`
+                        : '');
+            }
+
+            return `<tr>` +
+                `<td style="vertical-align:top; white-space:nowrap;"><strong>${escapeHtml(row.sku)}</strong></td>` +
+                `<td style="vertical-align:top; max-width:240px;">${escapeHtml(row.name)}</td>` +
+                `<td style="vertical-align:top; text-align:center; white-space:nowrap; font-weight:600;">${row.needQty} ${escapeHtml(row.unit)}</td>` +
+                `<td style="vertical-align:top; min-width:340px;">${allocHtml}</td>` +
+            `</tr>`;
+        }).join('');
+
+        body.innerHTML = warnBanner +
+            `<div style="margin-bottom:14px;">` +
+                `<label style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:4px;">Номер ТТН / накладной (необязательно)</label>` +
+                `<input type="text" id="shipOrderTtnInput" value="${escapeHtml(st.ttn || '')}" oninput="if(_shipOrderModalState)_shipOrderModalState.ttn=this.value;" placeholder="Например: ТТН №123456" style="width:100%; max-width:360px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">` +
+            `</div>` +
+            `<div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">` +
+                `<table style="width:100%; border-collapse:collapse;">` +
+                    `<thead><tr>` +
+                        `<th style="text-align:left; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Артикул</th>` +
+                        `<th style="text-align:left; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Наименование</th>` +
+                        `<th style="text-align:center; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Отгрузить</th>` +
+                        `<th style="text-align:left; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">С какого прихода / № ГТД</th>` +
+                    `</tr></thead>` +
+                    `<tbody>${rowsHtml}</tbody>` +
+                `</table>` +
+            `</div>`;
+
+        const hintEl = document.getElementById('shipOrderModalHint');
+        if (hintEl) {
+            const withBatches = st.rows.filter(r => r.batches.some(b => b.remainingQty > 0)).length;
+            hintEl.textContent = withBatches > 0
+                ? `Автоматически подставлены самые ранние приходы (FIFO) для ${withBatches} из ${st.rows.length} поз.`
+                : 'По этим артикулам пока нет оприходованных партий — остатки спишутся общим количеством.';
+        }
+    }
+
+    function updateShipBatchSelect(rIdx, aIdx, supplyId) {
+        const st = _shipOrderModalState;
+        if (!st || !st.rows[rIdx] || !st.rows[rIdx].allocs[aIdx]) return;
+        st.rows[rIdx].allocs[aIdx].supplyId = supplyId;
+        renderShipOrderModalBody();
+    }
+
+    function updateShipBatchQty(rIdx, aIdx, val) {
+        const st = _shipOrderModalState;
+        if (!st || !st.rows[rIdx] || !st.rows[rIdx].allocs[aIdx]) return;
+        st.rows[rIdx].allocs[aIdx].qty = Math.max(0, parseInt(val, 10) || 0);
+        renderShipOrderModalBody();
+    }
+
+    function addShipBatchLine(rIdx) {
+        const st = _shipOrderModalState;
+        if (!st || !st.rows[rIdx]) return;
+        const row = st.rows[rIdx];
+        const availBatches = row.batches.filter(b => b.remainingQty > 0);
+        if (availBatches.length === 0) return;
+        const usedIds = new Set(row.allocs.map(a => String(a.supplyId)));
+        const nextBatch = availBatches.find(b => !usedIds.has(String(b.supplyId))) || availBatches[0];
+        const firstBatch = availBatches.find(b => String(b.supplyId) === String(row.allocs[0]?.supplyId));
+        if (row.allocs.length === 1 && firstBatch && firstBatch.remainingQty < row.needQty) {
+            const firstQty = firstBatch.remainingQty;
+            row.allocs[0].qty = firstQty;
+            const rem = Math.max(0, row.needQty - firstQty);
+            row.allocs.push({ supplyId: String(nextBatch.supplyId), qty: Math.min(rem, nextBatch.remainingQty) });
+        } else {
+            const assigned = row.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0);
+            const rem = Math.max(0, row.needQty - assigned);
+            row.allocs.push({ supplyId: String(nextBatch.supplyId), qty: rem });
+        }
+        renderShipOrderModalBody();
+    }
+
+    function removeShipBatchLine(rIdx, aIdx) {
+        const st = _shipOrderModalState;
+        if (!st || !st.rows[rIdx] || rowLengthCheck(st.rows[rIdx].allocs) <= 1) return;
+        st.rows[rIdx].allocs.splice(aIdx, 1);
+        if (st.rows[rIdx].allocs.length === 1) {
+            st.rows[rIdx].allocs[0].qty = st.rows[rIdx].needQty;
+        }
+        renderShipOrderModalBody();
+    }
+
+    function rowLengthCheck(arr) { return Array.isArray(arr) ? arr.length : 0; }
+
+    function confirmShipOrderWithBatches() {
+        const st = _shipOrderModalState;
+        if (!st) return;
+        const order = orders.find(o => o.id === st.orderId);
+        if (!order || order.isShipped) { closeShipOrderModal(); return; }
+
+        // Validate split allocations and batch remainders
+        const usedPerSupplySku = {};
+        for (const row of st.rows) {
+            const availBatches = row.batches.filter(b => b.remainingQty > 0);
+            if (availBatches.length === 0) continue;
+            const sumAlloc = row.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0);
+            if (sumAlloc !== row.needQty) {
+                showNotice(`По артикулу ${row.sku} распределено ${sumAlloc} из ${row.needQty} ${row.unit}. Сумма по партиям должна точно совпадать с количеством отгрузки.`, 'Проверьте распределение', '⚠️');
+                return;
+            }
+            for (const al of row.allocs) {
+                const q = Number(al.qty) || 0;
+                if (q <= 0) continue;
+                const b = availBatches.find(x => String(x.supplyId) === String(al.supplyId));
+                if (!b) continue;
+                const uKey = `${String(b.supplyId)}::${row.sku.toLowerCase()}`;
+                usedPerSupplySku[uKey] = (usedPerSupplySku[uKey] || 0) + q;
+                if (usedPerSupplySku[uKey] > b.remainingQty) {
+                    showNotice(`По артикулу ${row.sku} в приходе №${b.docNum}${b.gtdNum ? ' (ГТД: ' + b.gtdNum + ')' : ''} доступно только ${b.remainingQty} ${row.unit}, а указано ${usedPerSupplySku[uKey]}. Разбейте отгрузку по нескольким партиям.`, 'Недостаточно в партии', '⚠️');
+                    return;
+                }
+            }
+        }
+
+        // Persist batchAllocations on each order item
+        const gtdSet = new Set();
+        st.rows.forEach(row => {
+            const it = order.items[row.itemIdx];
+            if (!it) return;
+            const availBatches = row.batches.filter(b => b.remainingQty > 0);
+            if (availBatches.length === 0) return;
+            it.batchAllocations = row.allocs
+                .filter(al => (Number(al.qty) || 0) > 0)
+                .map(al => {
+                    const b = availBatches.find(x => String(x.supplyId) === String(al.supplyId));
+                    if (!b) return null;
+                    if (b.gtdNum) gtdSet.add(b.gtdNum);
+                    return {
+                        supplyId: b.supplyId,
+                        docNum: b.docNum,
+                        gtdNum: b.gtdNum || '',
+                        date: b.date || '',
+                        supplierName: b.supplierName || '',
+                        cost: b.cost || 0,
+                        qty: Number(al.qty) || 0
+                    };
+                })
+                .filter(Boolean);
+        });
+        order.gtdSummary = Array.from(gtdSet).join(', ');
+
+        const ttnVal = String(document.getElementById('shipOrderTtnInput')?.value ?? st.ttn ?? '').trim();
+        const deductedNow = deductOrderStockOnce(order);
+        order.isShipped = true;
+        order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        if (ttnVal) order.ttnNumber = ttnVal;
+
+        safeStorageSet('b2b_orders', orders);
+        closeShipOrderModal();
+        renderOrdersTable();
+        renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (window.crmUpdateStats) window.crmUpdateStats();
+
+        const gtdNote = order.gtdSummary ? ` Списано по ГТД: ${order.gtdSummary}.` : '';
+        const note = deductedNow ? ' Складские остатки списаны.' : '';
+        showNotice(`Заказ № ${order.invoiceNum} переведен в статус «Отгружен».${note}${gtdNote}`, 'Отгрузка оформлена', '🚚');
+    }
+
     async function shipOrder(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order || order.isShipped) return;
 
-        const isPaid = order.status === 'paid';
-        const infoText = isPaid
-            ? `Оформить отгрузку по оплаченному счету № ${order.invoiceNum}? Укажите номер ТТН / накладной (необязательно):`
-            : `ВНИМАНИЕ: Счет № ${order.invoiceNum} ещё НЕ ОПЛАЧЕН! Товар будет отгружен с пометкой «Не оплачен», а остатки со склада спишутся. Укажите номер ТТН / накладной (необязательно):`;
+        const rows = (order.items || []).map((it, itemIdx) => {
+            const needQty = Number(it.qty) || 0;
+            const batches = getAvailableSupplyBatchesForSku(it.sku, order.id);
+            const availBatches = batches.filter(b => b.remainingQty > 0);
+            let defaultBatch = availBatches.find(b => b.remainingQty >= needQty) || availBatches[0] || null;
+            return {
+                itemIdx,
+                sku: String(it.sku || ''),
+                name: String(it.name || ''),
+                unit: String(it.unit || 'шт.'),
+                needQty,
+                batches,
+                allocs: defaultBatch ? [{ supplyId: String(defaultBatch.supplyId), qty: needQty }] : []
+            };
+        });
 
-        const ttn = await showPrompt(infoText, 'Отгрузка заказа', 'text', 'Номер ТТН / накладной (можно оставить пустым)', '');
-        if (ttn === null) return;
+        _shipOrderModalState = {
+            orderId: order.id,
+            ttn: order.ttnNumber || '',
+            rows
+        };
 
-        const deductedNow = deductOrderStockOnce(order);
-        order.isShipped = true;
-        order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        if (ttn.trim()) order.ttnNumber = ttn.trim();
-
-        safeStorageSet('b2b_orders', orders);
-        renderOrdersTable();
-        renderAdminProducts();
-        if (typeof renderCatalog === 'function') renderCatalog(false);
-        if (window.crmUpdateStats) window.crmUpdateStats();
-
-        const note = deductedNow ? ' Складские остатки списаны.' : '';
-        showNotice(`Заказ № ${order.invoiceNum} переведен в статус «Отгружен».${note}`, 'Отгрузка оформлена', '🚚');
+        const modal = ensureShipOrderBatchModal();
+        const title = document.getElementById('shipOrderModalTitle');
+        if (title) title.textContent = `🚚 Отгрузка заказа № ${order.invoiceNum}`;
+        renderShipOrderModalBody();
+        modal.style.display = 'flex';
     }
 
 
@@ -2982,7 +3283,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             return `<tr>` +
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
                 `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
-                `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
+                `<td style="max-width:260px;">${escapeHtml(it.name)}${Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${it.batchAllocations.map(a => `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:10.5px; padding:1px 6px;">${a.gtdNum ? 'ГТД: ' + escapeHtml(a.gtdNum) : 'Без ГТД'} (Приход №${escapeHtml(a.docNum)} — ${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('')}</div>` : ''}</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
