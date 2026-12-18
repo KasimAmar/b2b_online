@@ -3344,8 +3344,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
             return `<tr>` +
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
-                `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
-                `<td style="max-width:260px;">${escapeHtml(it.name)}${Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${it.batchAllocations.map(a => `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:10.5px; padding:1px 6px;">${a.gtdNum ? 'ГТД: ' + escapeHtml(a.gtdNum) : 'Без ГТД'} (Приход №${escapeHtml(a.docNum)} — ${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('')}</div>` : ''}</td>` +
+                `<td style="max-width:250px;">` +
+                    `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
+                    `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
+                    `${Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${it.batchAllocations.map(a => `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:10.5px; padding:1px 6px;">${a.gtdNum ? 'ГТД: ' + escapeHtml(a.gtdNum) : 'Без ГТД'} (Приход №${escapeHtml(a.docNum)} — ${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('')}</div>` : ''}` +
+                `</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
@@ -3431,8 +3434,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             (!isReadOnly ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
-                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml || '<tr><td colspan="14" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
+                    `<tbody>${rowsHtml || '<tr><td colspan="13" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
                 `</table>` +
 
             `</div>` +
