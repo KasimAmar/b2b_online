@@ -723,7 +723,7 @@ textarea:focus {
 
 .crm-report-tiles {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
 }
 
@@ -1935,5 +1935,122 @@ tr.crm-kbd-row-active td:first-child {
         height: auto !important;
         max-height: 92dvh !important;
         padding: 14px 12px !important;
+    }
+}
+
+/* === Точечная полировка мобильной версии (Каталог, Заказы, Поставки, Прайс-лист, Главная) === */
+@media (max-width: 768px) {
+    .crm-report-tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+
+    .crm-report-tile {
+        min-height: 70px !important;
+        padding: 9px 6px !important;
+        font-size: 11px !important;
+    }
+
+    /* Каталог покупателя и корзина */
+    body.crm-redesigned #buyerView .buyer-layout {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+    }
+
+    .cart-panel {
+        position: static !important;
+        top: auto !important;
+        max-height: none !important;
+        width: 100% !important;
+    }
+
+    /* Баннер и KPI-карточки главной */
+    .crm-dashboard-banner {
+        flex-wrap: wrap !important;
+        padding: 14px 14px !important;
+        gap: 10px !important;
+    }
+
+    .crm-banner-avatar {
+        width: 44px !important;
+        height: 44px !important;
+        font-size: 20px !important;
+        margin-right: 0 !important;
+    }
+
+    .crm-banner-chip {
+        margin-left: 0 !important;
+        font-size: 11px !important;
+        padding: 5px 10px !important;
+    }
+
+    .crm-admin-stats-grid,
+    .crm-home-stats-2x2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 8px !important;
+    }
+
+    .crm-admin-stats-grid .crm-stat,
+    .crm-home-stats-2x2 .crm-stat {
+        min-height: 74px !important;
+        padding: 11px 12px !important;
+    }
+
+    .crm-admin-stats-grid .crm-stat strong,
+    .crm-home-stats-2x2 .crm-stat strong {
+        font-size: 20px !important;
+    }
+
+    .crm-stat-icon {
+        width: 34px !important;
+        height: 34px !important;
+    }
+
+    /* Панели фильтров и кнопок в Заказах / Поставках / Прайс-листе */
+    .card > div[style*="justify-content:space-between"],
+    .card > div[style*="justify-content: space-between"] {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+    }
+
+    .card input[type="date"] {
+        min-width: 0 !important;
+        flex: 1 1 130px !important;
+        max-width: 100% !important;
+    }
+
+    .card select {
+        max-width: 100% !important;
+    }
+
+    /* Панель массового удаления в Прайс-листе */
+    #adminProdBulkBar {
+        flex-wrap: wrap !important;
+        gap: 8px !important;
+        padding: 10px !important;
+    }
+
+    #adminProdBulkBar .btn {
+        flex: 1 1 auto !important;
+    }
+
+    /* Компактные бейджи и защита от клика с подсветкой */
+    .badge {
+        font-size: 10.5px !important;
+        padding: 2px 7px !important;
+    }
+
+    button,
+    a,
+    .crm-stat-clickable,
+    .crm-report-tile {
+        -webkit-tap-highlight-color: transparent;
+    }
+}
+
+@media (max-width: 390px) {
+    .crm-admin-stats-grid,
+    .crm-home-stats-2x2 {
+        grid-template-columns: 1fr !important;
     }
 }
