@@ -7476,60 +7476,108 @@ async function restoreSupplyToTransit(supplyId) {
     function renderSupplyProductsList() {
         const tbody = document.getElementById('supplyProductsBody');
         if (!tbody) return;
+        const idx = parseInt(document.getElementById('supplySupplierSelect')?.value, 10);
+        const curr = suppliers[idx]?.currency || 'EUR';
         const sTbl = tbody.closest('table');
         const sHeadRow = sTbl ? sTbl.querySelector('thead tr') : null;
-        if (sHeadRow && sHeadRow.children.length !== 6) {
+        if (sHeadRow) {
             sHeadRow.innerHTML =
-                '<th>Артикул</th>' +
-                '<th>Наименование</th>' +
-                '<th style="text-align:center;">Уп. норма</th>' +
-                '<th style="text-align:center;">Текущий остаток</th>' +
-                '<th style="text-align:right;">Цена закупки</th>' +
-                '<th style="text-align:center; width:110px;">Кол-во прихода</th>';
+                '<th style="width:140px;">Артикул</th>' +
+                '<th style="width:30%; max-width:320px;">Наименование</th>' +
+                '<th style="text-align:center; width:78px;">Уп. норма</th>' +
+                '<th style="text-align:center; width:115px;">Текущий остаток</th>' +
+                '<th style="text-align:right; width:108px;">Цена закупки</th>' +
+                '<th style="text-align:center; width:104px;">Кол-во прихода</th>' +
+                '<th style="text-align:right; width:124px;">Итого</th>';
+        }
+        if (sTbl && !sTbl.querySelector('#supplyTableFooterRow')) {
+            let tfoot = sTbl.querySelector('tfoot');
+            if (!tfoot) {
+                tfoot = document.createElement('tfoot');
+                sTbl.appendChild(tfoot);
+            }
+            tfoot.innerHTML =
+                '<tr id="supplyTableFooterRow" style="position:sticky; bottom:0; background:#f8fafd; border-top:2px solid #cbd5e1; z-index:2;">' +
+                    '<td colspan="5" style="text-align:right; font-weight:700; font-size:13px; color:#334155; padding:10px 12px;">Итого по инвойсу:</td>' +
+                    '<td id="supplyTableTotalUnits" style="text-align:center; font-weight:700; font-size:13px; color:#0f172a; padding:10px 8px; font-variant-numeric:tabular-nums;">0</td>' +
+                    '<td id="supplyTableTotalSum" style="text-align:right; font-weight:700; font-size:13.5px; color:#2563eb; padding:10px 12px; white-space:nowrap; font-variant-numeric:tabular-nums;">0.00 EUR</td>' +
+                '</tr>';
         }
         const search = (document.getElementById('supplyProdSearch')?.value || '').trim().toLowerCase();
-        const allMatches = (products || []).filter(p =>
+        let allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
+        if (Array.isArray(window._lastSupplyImportOrder) && window._lastSupplyImportOrder.length > 0) {
+            const ordMap = {};
+            window._lastSupplyImportOrder.forEach((sk, i) => { ordMap[String(sk).toLowerCase()] = i; });
+            allMatches = allMatches.slice().sort((a, b) => {
+                const ia = Object.prototype.hasOwnProperty.call(ordMap, String(a.sku).toLowerCase()) ? ordMap[String(a.sku).toLowerCase()] : 999999;
+                const ib = Object.prototype.hasOwnProperty.call(ordMap, String(b.sku).toLowerCase()) ? ordMap[String(b.sku).toLowerCase()] : 999999;
+                return ia - ib;
+            });
+        }
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
-            ? `<tr><td colspan="6" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="6" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            ? `<tr><td colspan="7" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
+            : (allMatches.length === 0 ? '<tr><td colspan="7" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
 
         tbody.innerHTML = filtered.map(p => {
             const safeSku = escapeJsStr(p.sku);
             const entry = adminSupplyCart[p.sku] || { qty: '', cost: Number(p.lastCostPrice ?? p.price ?? 0).toFixed(2) };
+            const qtyNum = parseInt(entry.qty, 10) || 0;
+            const costNum = parseFloat(entry.cost) || 0;
+            const rowSum = qtyNum > 0 ? qtyNum * costNum : 0;
             return '<tr>' +
                 `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
-                `<td>${escapeHtml(p.name)}</td>` +
+                `<td style="max-width:320px; word-break:break-word;">${escapeHtml(p.name)}</td>` +
                 `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                 `<td class="crm-text-center"><span class="badge badge-green">${p.stock || 0} ${escapeHtml(p.unit || 'шт.')}</span></td>` +
-                `<td class="crm-text-right"><input type="number" step="0.01" min="0" value="${entry.cost}" onchange="setSupplyItemCost('${safeSku}', this.value)" style="width:96px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
-                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" onchange="setSupplyItemQty('${safeSku}', this.value, this)" onkeydown="handleNewSupplyQtyKey(event, '${safeSku}', this)"></td>` +
+                `<td class="crm-text-right"><input type="number" step="0.01" min="0" value="${entry.cost}" oninput="setSupplyItemCost('${safeSku}', this.value, this, false)" onchange="setSupplyItemCost('${safeSku}', this.value, this, true)" style="width:94px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
+                `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" oninput="setSupplyItemQty('${safeSku}', this.value, this, false)" onchange="setSupplyItemQty('${safeSku}', this.value, this, true)" onkeydown="handleNewSupplyQtyKey(event, '${safeSku}', this)"></td>` +
+                `<td class="crm-text-right supply-row-total" style="font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; color:${rowSum > 0 ? '#0f172a' : 'var(--text-muted)'};">${rowSum > 0 ? `${rowSum.toFixed(2)} ${escapeHtml(curr)}` : '—'}</td>` +
             '</tr>';
         }).join('') + moreRow;
-    }
-
-    function setSupplyItemCost(sku, val) {
-        const cost = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
-        if (!adminSupplyCart[sku]) {
-            adminSupplyCart[sku] = { qty: 0, cost: cost.toFixed(2) };
-        } else {
-            adminSupplyCart[sku].cost = cost.toFixed(2);
-        }
         updateSupplyTotals();
     }
 
-    function setSupplyItemQty(sku, val, inputEl) {
+    function updateSupplyRowTotalCell(sku, inputEl) {
+        const row = inputEl ? inputEl.closest('tr') : null;
+        const cell = row ? row.querySelector('.supply-row-total') : null;
+        if (!cell) return;
+        const idx = parseInt(document.getElementById('supplySupplierSelect')?.value, 10);
+        const curr = suppliers[idx]?.currency || 'EUR';
+        const entry = adminSupplyCart[sku];
+        const qty = entry ? (parseInt(entry.qty, 10) || 0) : 0;
+        const cost = entry ? (parseFloat(entry.cost) || 0) : 0;
+        const rowSum = qty > 0 ? qty * cost : 0;
+        cell.textContent = rowSum > 0 ? `${rowSum.toFixed(2)} ${curr}` : '—';
+        cell.style.color = rowSum > 0 ? '#0f172a' : 'var(--text-muted)';
+    }
+
+    function setSupplyItemCost(sku, val, inputEl, finalize = true) {
+        const raw = String(val ?? '').replace(',', '.');
+        const cost = Math.max(0, parseFloat(raw) || 0);
+        const storedCost = finalize ? cost.toFixed(2) : raw;
+        if (!adminSupplyCart[sku]) {
+            adminSupplyCart[sku] = { qty: 0, cost: storedCost };
+        } else {
+            adminSupplyCart[sku].cost = storedCost;
+        }
+        updateSupplyRowTotalCell(sku, inputEl);
+        updateSupplyTotals();
+    }
+
+    function setSupplyItemQty(sku, val, inputEl, finalize = true) {
         const qty = Math.max(0, parseInt(val, 10) || 0);
         if (qty <= 0) {
             delete adminSupplyCart[sku];
-            if (inputEl) inputEl.value = '';
+            if (finalize && inputEl) inputEl.value = '';
         } else {
             const p = products.find(x => x.sku === sku);
             const prevCost = adminSupplyCart[sku]?.cost ?? Number(p?.lastCostPrice ?? p?.price ?? 0).toFixed(2);
             adminSupplyCart[sku] = { qty, cost: prevCost };
         }
+        updateSupplyRowTotalCell(sku, inputEl);
         updateSupplyTotals();
     }
 
@@ -7543,10 +7591,15 @@ async function restoreSupplyToTransit(supplyId) {
             units += entry.qty;
             sum += entry.qty * (parseFloat(entry.cost) || 0);
         }
+        const sumText = `${sum.toFixed(2)} ${curr}`;
         document.getElementById('supplyItemsCount').textContent = count;
         document.getElementById('supplyTotalUnits').textContent = units;
-        document.getElementById('supplyTotalSum').textContent = `${sum.toFixed(2)} ${curr}`;
+        document.getElementById('supplyTotalSum').textContent = sumText;
         document.getElementById('saveSupplyBtn').disabled = count === 0;
+        const tUnits = document.getElementById('supplyTableTotalUnits');
+        const tSum = document.getElementById('supplyTableTotalSum');
+        if (tUnits) tUnits.textContent = units;
+        if (tSum) tSum.textContent = sumText;
     }
 
     function submitAdminNewSupply() {
