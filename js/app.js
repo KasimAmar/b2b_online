@@ -446,16 +446,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (modal) return modal;
         modal = document.createElement('div');
         modal.id = 'shipOrderBatchModal';
-        modal.className = 'modal-overlay';
-        modal.style.cssText = 'display:none; z-index:10050; align-items:center; justify-content:center; padding:16px;';
+        modal.className = 'modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:10050; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
         modal.innerHTML =
-            '<div class="modal-content" style="width:min(980px, 95vw); max-height:88vh; display:flex; flex-direction:column; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28);">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid #e2e8f0;">' +
-                    '<h3 id="shipOrderModalTitle" style="margin:0; font-size:17px; color:#0f172a;">🚚 Отгрузка заказа</h3>' +
+            '<div class="modal-content" style="display:flex; flex-direction:column; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28);">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; padding:0 0 12px 0; border-bottom:1px solid #e2e8f0; margin-bottom:14px;">' +
+                    '<h3 id="shipOrderModalTitle" style="margin:0; font-size:18px; color:#0f172a;">🚚 Отгрузка заказа</h3>' +
                     '<button type="button" class="btn btn-outline crm-btn-sm" onclick="closeShipOrderModal()" style="padding:4px 10px;">✕</button>' +
                 '</div>' +
-                '<div id="shipOrderModalBody" style="padding:16px 20px; overflow-y:auto; flex:1 1 auto;"></div>' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 20px; border-top:1px solid #e2e8f0; background:#f8fafc; flex-wrap:wrap;">' +
+                '<div id="shipOrderModalBody" style="overflow:hidden; flex:1 1 auto; min-height:0; display:flex; flex-direction:column;"></div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px 0 0 0; margin-top:12px; border-top:1px solid #e2e8f0; flex-wrap:wrap;">' +
                     '<span id="shipOrderModalHint" style="font-size:12.5px; color:#475569;"></span>' +
                     '<div style="display:flex; gap:8px;">' +
                         '<button type="button" class="btn btn-outline" onclick="closeShipOrderModal()">Отмена</button>' +
@@ -534,10 +534,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             }
 
             return `<tr>` +
-                `<td style="vertical-align:top; white-space:nowrap;"><strong>${escapeHtml(row.sku)}</strong></td>` +
-                `<td style="vertical-align:top; max-width:240px;">${escapeHtml(row.name)}</td>` +
-                `<td style="vertical-align:top; text-align:center; white-space:nowrap; font-weight:600;">${row.needQty} ${escapeHtml(row.unit)}</td>` +
-                `<td style="vertical-align:top; min-width:340px;">${allocHtml}</td>` +
+                `<td style="vertical-align:top; max-width:320px; padding:10px 12px;">` +
+                    `<strong style="display:block; color:#0f172a; font-size:13px;">${escapeHtml(row.sku)}</strong>` +
+                    `<div title="${escapeHtml(row.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:310px; margin-top:2px; cursor:help;">${escapeHtml(row.name)}</div>` +
+                `</td>` +
+                `<td style="vertical-align:top; text-align:center; white-space:nowrap; font-weight:600; padding:10px 12px;">${row.needQty} ${escapeHtml(row.unit)}</td>` +
+                `<td style="vertical-align:top; width:55%; padding:10px 12px;">${allocHtml}</td>` +
             `</tr>`;
         }).join('');
 
@@ -546,13 +548,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<label style="display:block; font-size:12px; font-weight:600; color:#334155; margin-bottom:4px;">Номер ТТН / накладной (необязательно)</label>` +
                 `<input type="text" id="shipOrderTtnInput" value="${escapeHtml(st.ttn || '')}" oninput="if(_shipOrderModalState)_shipOrderModalState.ttn=this.value;" placeholder="Например: ТТН №123456" style="width:100%; max-width:360px; padding:7px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">` +
             `</div>` +
-            `<div style="overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">` +
+            `<div style="flex:1 1 auto; min-height:220px; overflow-y:auto; overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">` +
                 `<table style="width:100%; border-collapse:collapse;">` +
                     `<thead><tr>` +
-                        `<th style="text-align:left; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Артикул</th>` +
-                        `<th style="text-align:left; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Наименование</th>` +
-                        `<th style="text-align:center; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Отгрузить</th>` +
-                        `<th style="text-align:left; padding:9px 10px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">С какого прихода / № ГТД</th>` +
+                        `<th style="text-align:left; padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Артикул / Наименование</th>` +
+                        `<th style="text-align:center; padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0; width:130px;">Отгрузить</th>` +
+                        `<th style="text-align:left; padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">С какого прихода / № ГТД</th>` +
                     `</tr></thead>` +
                     `<tbody>${rowsHtml}</tbody>` +
                 `</table>` +
