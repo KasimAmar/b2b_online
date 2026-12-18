@@ -2148,7 +2148,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         }
         const search = (document.getElementById('adminProductSearch')?.value || '').toLowerCase();
         const matches = products.filter(p => String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search));
-        const filtered = matches.slice(0, 200);
+        const filtered = matches;
         _lastAdminVisibleSkus = filtered.map(p => p.sku);
 
         tbody.innerHTML = filtered.map((p, idx) => {
@@ -2175,12 +2175,18 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `</div></td>` +
             `</tr>`;
         }).join('');
+        if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:24px; color:var(--text-muted);">Товары не найдены</td></tr>';
+        }
         updateAdminProdBulkBar();
         const priceHint = document.getElementById('priceListSummaryHint');
         if (priceHint) {
-            priceHint.textContent = matches.length > 200
-                ? `(Показано 200 из ${matches.length} найденных • всего в прайсе: ${products.length} поз.)`
+            priceHint.textContent = search
+                ? `(Найдено: ${matches.length} из ${products.length} поз.)`
                 : `(В каталоге: ${products.length} поз.)`;
+        }
+        if (typeof applyTablePagination === 'function') {
+            applyTablePagination('adminProductsTableBody', 'adminProducts');
         }
     }
 
@@ -9718,6 +9724,7 @@ let editingSupplyDraft = null;
         buyerOrders: { tbodyId: 'buyerOrdersTableBody' },
         buyerReserves: { tbodyId: 'buyerReservesTableBody' },
         adminCatalog: { tbodyId: 'adminCatalogTableBody' },
+        adminProducts: { tbodyId: 'adminProductsTableBody' },
         clients: { tbodyId: 'clientsTableBody' },
         orders: { tbodyId: 'ordersTableBody' },
         payments: { tbodyId: 'paymentsTableBody' },
