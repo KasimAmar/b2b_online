@@ -625,6 +625,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const usedPerSupplySku = {};
         for (const row of st.rows) {
             const availBatches = row.batches.filter(b => b.remainingQty > 0);
+            const receivedAvail = availBatches.reduce((s, b) => s + (Number(b.remainingQty) || 0), 0);
+            if (row.needQty > 0 && receivedAvail < row.needQty) {
+                showNotice(`По артикулу ${row.sku} оприходовано только ${receivedAvail} из ${row.needQty} ${row.unit}. Сначала поставьте товар на приход в разделе «Поставки».`, 'Товар ещё не на приходе', '⛔');
+                return;
+            }
             if (availBatches.length === 0) continue;
             const sumAlloc = row.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0);
             if (sumAlloc !== row.needQty) {
@@ -694,6 +699,34 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     async function shipOrder(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order || order.isShipped) return;
+
+        // Запрещаем отгрузку, пока товар не поставлен на приход (status === 'received')
+        const missingLines = [];
+        (order.items || []).forEach(it => {
+            const needQty = Number(it.qty) || 0;
+            if (needQty <= 0) return;
+            const skuKey = String(it.sku || '').trim().toLowerCase();
+            const batches = getAvailableSupplyBatchesForSku(it.sku, order.id);
+            const receivedAvail = batches.reduce((s, b) => s + (Number(b.remainingQty) || 0), 0);
+            if (receivedAvail < needQty) {
+                const inTransitQty = (supplies || [])
+                    .filter(s => s && s.status === 'in_transit')
+                    .reduce((sum, s) => {
+                        const m = (s.items || []).find(x => String(x.sku || '').trim().toLowerCase() === skuKey);
+                        return sum + (m ? (Number(m.qty) || 0) : 0);
+                    }, 0);
+                const u = it.unit || 'шт.';
+                missingLines.push(`• ${it.sku}: нужно ${needQty} ${u}, оприходовано свободно: ${receivedAvail} ${u}${inTransitQty > 0 ? ` (в пути: ${inTransitQty} ${u})` : ''}`);
+            }
+        });
+        if (missingLines.length > 0) {
+            showNotice(
+                `Нельзя отгрузить накладную № ${order.invoiceNum}, пока товар не поставлен на приход:\n\n${missingLines.join('\n')}\n\nСначала оприходуйте поставку в разделе «Поставки».`,
+                'Товар ещё не на приходе',
+                '⛔'
+            );
+            return;
+        }
 
         const rows = (order.items || []).map((it, itemIdx) => {
             const needQty = Number(it.qty) || 0;
