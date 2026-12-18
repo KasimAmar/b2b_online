@@ -3081,9 +3081,39 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         return Boolean(o.hasPreorder) && totalStock === 0;
     }
 
+    function syncBuyerSharedTableCols(tbody) {
+        if (!tbody) return;
+        const tbl = tbody.closest('table');
+        if (!tbl) return;
+        tbl.style.tableLayout = 'fixed';
+        tbl.style.width = '100%';
+        tbl.style.minWidth = '1080px';
+        const widths = ['74px', '96px', '148px', '', '152px', '265px', '240px'];
+        const labels = ['Сост.', '№ Счета', 'Дата', 'Состав заказа', 'Сумма с НДС, BYN', 'Статус / Оплата', 'Документ'];
+        let colgroup = tbl.querySelector('colgroup[data-buyer-sync="1"]');
+        if (!colgroup) {
+            colgroup = document.createElement('colgroup');
+            colgroup.setAttribute('data-buyer-sync', '1');
+            widths.forEach(w => {
+                const col = document.createElement('col');
+                if (w) col.style.width = w;
+                colgroup.appendChild(col);
+            });
+            tbl.insertBefore(colgroup, tbl.firstChild);
+        }
+        const ths = tbl.querySelectorAll('thead th');
+        if (ths.length === labels.length) {
+            ths.forEach((th, i) => {
+                th.textContent = labels[i];
+                th.style.width = widths[i] || 'auto';
+            });
+        }
+    }
+
              function renderBuyerOrders() {
         const tbody = document.getElementById('buyerOrdersTableBody');
         if (!tbody || !currentClient) return;
+        syncBuyerSharedTableCols(tbody);
         const now = Date.now();
         const clientOrders = orders.filter(
             o => isOrderForClient(o, currentClient) && o.status !== 'deleted'
@@ -3169,6 +3199,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     function renderBuyerReserves() {
         const tbody = document.getElementById('buyerReservesTableBody');
         if (!tbody || !currentClient) return;
+        syncBuyerSharedTableCols(tbody);
         const now = Date.now();
         const activeReserves = orders.filter(
             o => isOrderForClient(o, currentClient) &&
@@ -3177,7 +3208,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                  !isPurePreorderOrder(o)
         );
         if (activeReserves.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас сейчас нет активных резервов</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас сейчас нет активных резервов</td></tr>';
             return;
         }
         tbody.innerHTML = activeReserves.map(o => {
@@ -3190,6 +3221,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 : `<button type="button" class="btn" style="padding: 5px 10px; font-size: 12px;" onclick="extendBuyerReserve(${o.id})">↻ Продлить (+1 дн.)</button>`;
 
             return `<tr>
+                <td><span class="badge badge-yellow" role="button" tabindex="0" style="cursor:pointer;" onclick="viewOrderDetails(${o.id})" title="Открыть счёт">Счет</span></td>
                 <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть состав заказа">№ ${escapeHtml(o.invoiceNum)}</a></td>
                 <td style="font-size: 13px;">${escapeHtml(o.date)}</td>
                 <td style="font-size: 13px; max-width: 320px;">${(() => {
@@ -4706,7 +4738,7 @@ async function restoreSupplyToTransit(supplyId) {
         bReserves.insertAdjacentHTML('beforeend',
             '<div class="card"><h3>Действующие резервы по счетам</h3>' +
             '<div style="overflow-x: auto;"><table><thead><tr>' +
-            '<th>№ Счета</th><th>Дата</th><th>Состав заказа</th><th>Сумма с НДС, BYN</th><th>Статус / Срок резерва</th><th>Документ</th>' +
+            '<th style="width:74px;">Сост.</th><th style="width:96px;">№ Счета</th><th style="width:148px;">Дата</th><th>Состав заказа</th><th style="width:152px;">Сумма с НДС, BYN</th><th style="width:265px;">Статус / Оплата</th><th style="width:240px;">Документ</th>' +
             '</tr></thead><tbody id="buyerReservesTableBody"></tbody></table></div></div>'
         );
                 const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
