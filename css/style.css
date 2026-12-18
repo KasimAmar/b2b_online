@@ -2054,3 +2054,25 @@ tr.crm-kbd-row-active td:first-child {
         grid-template-columns: 1fr !important;
     }
 }
+
+/* === Окно плана-графика оплат и просрочек === */
+#paymentScheduleModal .modal-content {
+    width: min(1220px, 96vw) !important;
+    max-width: min(1220px, 96vw) !important;
+    height: min(84vh, 760px) !important;
+    padding: 20px 24px !important;
+}
+
+@media (max-width: 768px) {
+    #paymentScheduleModal .modal-content {
+        width: 100% !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 92dvh !important;
+        padding: 14px 12px !important;
+    }
+
+    #psKpiGrid {
+        grid-template-columns: repeat(2, 1fr) !important;
+    }
+}
