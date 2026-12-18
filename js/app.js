@@ -5699,6 +5699,19 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date)}</td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? '+' + op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
+                `<td class="price-cell" style="text-align:right; white-space:nowrap;">${(() => {
+                    if (op.type !== 'Плат' && !op.isRefund && op.orderId) {
+                        const _ord = orders.find(x => x.id === op.orderId);
+                        if (_ord) {
+                            const _pi = getOrderPaidInfo(_ord);
+                            if (_pi.left > 0.009) {
+                                return `<strong style="color:#dc2626;" title="Остаток к оплате по счёту №${escapeHtml(_ord.invoiceNum)}">${_pi.left.toFixed(2)}${BYN_ICON}</strong>`;
+                            }
+                            return '<span class="badge badge-green" style="font-size:11px;">Оплачен</span>';
+                        }
+                    }
+                    return '';
+                })()}</td>` +
                 `<td class="crm-muted-sm">${escapeHtml(op.note)}</td>` +
                 `<td class="crm-text-right">${payAction}</td>` +
             '</tr>';
@@ -5766,8 +5779,8 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th class="crm-text-right">Приход (оплаты), BYN</th><th class="crm-text-right">Расход (отгрузки), BYN</th><th>Примечание</th><th></th></tr></thead>' +
-                        `<tbody>${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="8">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
+                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th class="crm-text-right">Приход (оплаты), BYN</th><th class="crm-text-right">Расход (отгрузки), BYN</th><th class="crm-text-right">Долг по счёту, BYN</th><th>Примечание</th><th></th></tr></thead>' +
+                        `<tbody>${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="9">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
                 '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">' +
