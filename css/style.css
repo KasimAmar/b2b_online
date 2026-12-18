@@ -1783,3 +1783,117 @@ tr.crm-kbd-row-active td:first-child {
         padding: 2px 0 !important;
     }
 }
+
+/* === Мобильные карточки: шапка товара без подписи, значение слева / подпись справа, компактные шрифты === */
+@media (max-width: 768px) {
+    /* Компактные заголовки модальных окон и страниц */
+    .modal-content h3,
+    #orderModal h3,
+    #supplyDetailModal h3,
+    #adminNewOrderModal h3,
+    #adminNewSupplyModal h3,
+    #supplyCostsModal h3,
+    #shipOrderBatchModal h3,
+    #orderPayModal h3,
+    #editPaymentModal h3 {
+        font-size: 15px !important;
+        line-height: 1.25 !important;
+    }
+
+    /* Шапка карточки: SKU + название на всю ширину, БЕЗ надписи "Артикул / Наименование" */
+    .card table tbody tr td[data-mob-header="1"],
+    .modal-content table tbody tr td[data-mob-header="1"] {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        text-align: left !important;
+        padding: 0 0 6px 0 !important;
+        margin-bottom: 5px !important;
+        border-bottom: 1px solid #eef2f6 !important;
+        white-space: normal !important;
+    }
+
+    .card table tbody tr td[data-mob-header="1"]::before,
+    .modal-content table tbody tr td[data-mob-header="1"]::before {
+        display: none !important;
+        content: none !important;
+    }
+
+    .card table tbody tr td[data-mob-header="1"] strong,
+    .modal-content table tbody tr td[data-mob-header="1"] strong {
+        white-space: nowrap !important;
+        font-size: 13px !important;
+    }
+
+    .card table tbody tr td[data-mob-header="1"] > div,
+    .modal-content table tbody tr td[data-mob-header="1"] > div {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        white-space: normal !important;
+        text-overflow: clip !important;
+        overflow: visible !important;
+        line-height: 1.25 !important;
+        font-size: 11.5px !important;
+    }
+
+    /* Меняем местами: значение / поле СЛЕВА, мелкая подпись СПРАВА */
+    .card table tbody tr td,
+    .modal-content table tbody tr td {
+        flex-direction: row-reverse !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        text-align: left !important;
+        font-size: 12px !important;
+        padding: 3px 0 !important;
+    }
+
+    .card table tbody tr td::before,
+    .modal-content table tbody tr td::before {
+        text-align: right !important;
+        font-size: 11px !important;
+        max-width: 48% !important;
+    }
+
+    /* Компактные поля ввода и цены внутри карточек (подписи не трогаем) */
+    .card table tbody tr td input,
+    .card table tbody tr td select,
+    .modal-content table tbody tr td input,
+    .modal-content table tbody tr td select {
+        font-size: 12.5px !important;
+        min-height: 28px !important;
+        height: 28px !important;
+        padding: 2px 6px !important;
+        max-width: 112px !important;
+        text-align: left !important;
+    }
+
+    .card table tbody tr td .price-cell,
+    .modal-content table tbody tr td .price-cell,
+    .crm-summary-row,
+    .crm-summary-row strong {
+        font-size: 12.5px !important;
+    }
+
+    /* Компактные подписи и значения полей в шапке модалки */
+    .modal-content label {
+        font-size: 11.5px !important;
+        margin-bottom: 3px !important;
+    }
+
+    .modal-content > div input,
+    .modal-content > div select {
+        font-size: 13px !important;
+        min-height: 34px !important;
+        padding: 5px 9px !important;
+    }
+
+    /* Кнопки футера и строки итогов компактнее */
+    .modal-content #orderModalFooter button,
+    .modal-content #supplyDetailFooter button,
+    .modal-content button.btn {
+        font-size: 12px !important;
+        min-height: 32px !important;
+        padding: 6px 10px !important;
+    }
+}
