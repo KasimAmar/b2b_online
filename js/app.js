@@ -5212,7 +5212,8 @@ async function restoreSupplyToTransit(supplyId) {
                         if (repSumEl && typeof getOrderMarginInfo === 'function') {
                             let totRev = 0, totCost = 0, totOrders = 0;
                             (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled').forEach(o => {
-                                const m = getOrderMarginInfo(o);
+                                const sumNoVat = +(Number(o.totalWithoutVat) || (Number(o.totalWithVat || 0) / 1.2)).toFixed(2);
+                                const m = getOrderMarginInfo(o, sumNoVat);
                                 if (m.matchedCount > 0) {
                                     totRev += m.netRev;
                                     totCost += m.costBynTotal;
@@ -9972,11 +9973,12 @@ let editingSupplyDraft = null;
             if (unitCostEur <= 0) return;
             matchedCount++;
             costBynTotal += unitCostEur * rate * qty;
-            if (Number(it.priceByn) > 0) {
-                matchedRevByn += Number(it.priceByn) * qty;
-            } else if (Number(it.price) > 0) {
-                const disc = Number(orderOrDraft && orderOrDraft.discount) || 0;
-                matchedRevByn += Number(it.price) * rate * (1 - disc / 100) * qty;
+            // В черновике цена хранится в it.priceByn, а в сохранённом заказе — уже в it.price (BYN без НДС и со скидкой)
+            const unitPriceByn = Number(it.priceByn) > 0
+                ? Number(it.priceByn)
+                : (Number(it.price) > 0 ? Number(it.price) : 0);
+            if (unitPriceByn > 0) {
+                matchedRevByn += unitPriceByn * qty;
             }
         });
 
