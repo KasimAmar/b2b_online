@@ -950,7 +950,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 const safeSkuJs = escapeJsStr(p.sku), baseByn = getBasePriceBynNoVat(basePrice).toFixed(2);
                 return `<tr>` +
                     `<td style="text-align:center; color:var(--text-muted);">${startIdx + idx + 1}</td>` +
-                    `<td><strong>${escapeHtml(p.sku)}</strong>${p._isDraftNew ? ' <span class="badge" style="background:#eef2ff;color:#4338ca;font-size:10px;padding:1px 5px;vertical-align:middle;" title="Попадёт в прайс-лист только после нажатия «Провести документ»">Новый</span>' : ''}</td>` +
+                    `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
                     `<td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>` +
                     `<td class="crm-text-center" style="color:var(--text-muted);">${u}</td>` +
                     `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
@@ -5427,20 +5427,9 @@ async function restoreSupplyToTransit(supplyId) {
                 '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
         }
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
-        const _pendingList = Object.values(window._pendingSupplyNewProducts || {});
-        const _combinedSupplyProducts = (products || []).concat(_pendingList);
-        let allMatches = _combinedSupplyProducts.filter(p =>
+        const allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
-        if (Array.isArray(window._lastSupplyImportOrder) && window._lastSupplyImportOrder.length > 0) {
-            const ordMap = {};
-            window._lastSupplyImportOrder.forEach((sk, idx) => { ordMap[String(sk).toLowerCase()] = idx; });
-            allMatches = allMatches.slice().sort((a, b) => {
-                const ia = Object.prototype.hasOwnProperty.call(ordMap, String(a.sku).toLowerCase()) ? ordMap[String(a.sku).toLowerCase()] : 999999;
-                const ib = Object.prototype.hasOwnProperty.call(ordMap, String(b.sku).toLowerCase()) ? ordMap[String(b.sku).toLowerCase()] : 999999;
-                return ia - ib;
-            });
-        }
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
             ? `<tr><td colspan="9" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
@@ -7472,7 +7461,7 @@ async function restoreSupplyToTransit(supplyId) {
         window._lastSupplyImportOrder = null;
         window._pendingSupplyNewProducts = {};
         window._pendingSupplyProductUpdates = {};
-        document.getElementById('supplyStatusSelect').value = 'received';
+        document.getElementById('supplyStatusSelect').value = 'in_transit';
         document.getElementById('supplyDocNumInput').value = '';
         document.getElementById('supplyDateInput').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         document.getElementById('supplyNoteInput').value = '';
@@ -7529,7 +7518,9 @@ async function restoreSupplyToTransit(supplyId) {
                 '</tr>';
         }
         const search = (document.getElementById('supplyProdSearch')?.value || '').trim().toLowerCase();
-        let allMatches = (products || []).filter(p =>
+        const _pendingList = Object.values(window._pendingSupplyNewProducts || {});
+        const _combinedSupplyProducts = (products || []).concat(_pendingList);
+        let allMatches = _combinedSupplyProducts.filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
         if (Array.isArray(window._lastSupplyImportOrder) && window._lastSupplyImportOrder.length > 0) {
@@ -7553,7 +7544,7 @@ async function restoreSupplyToTransit(supplyId) {
             const costNum = parseFloat(entry.cost) || 0;
             const rowSum = qtyNum > 0 ? qtyNum * costNum : 0;
             return '<tr>' +
-                `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
+                `<td><strong>${escapeHtml(p.sku)}</strong>${p._isDraftNew ? ' <span class="badge" style="background:#eef2ff;color:#4338ca;font-size:10px;padding:1px 5px;vertical-align:middle;" title="Попадёт в прайс-лист только после нажатия «Провести документ»">Новый</span>' : ''}</td>` +
                 `<td style="max-width:320px; word-break:break-word;">${escapeHtml(p.name)}</td>` +
                 `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                 `<td class="crm-text-center"><span class="badge badge-green">${p.stock || 0} ${escapeHtml(p.unit || 'шт.')}</span></td>` +
@@ -7631,7 +7622,7 @@ async function restoreSupplyToTransit(supplyId) {
         const idx = parseInt(document.getElementById('supplySupplierSelect')?.value, 10);
         const s = suppliers[idx];
         if (!s) return;
-        const status = document.getElementById('supplyStatusSelect').value || 'received';
+        const status = document.getElementById('supplyStatusSelect').value || 'in_transit';
         const docNum = (document.getElementById('supplyDocNumInput').value || '').trim() || String((supplies.length || 0) + 1);
         const dateStr = (document.getElementById('supplyDateInput').value || '').trim() || new Date().toLocaleString('ru-RU');
         const note = (document.getElementById('supplyNoteInput').value || '').trim();
