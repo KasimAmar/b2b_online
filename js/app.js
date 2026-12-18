@@ -5247,9 +5247,18 @@ async function restoreSupplyToTransit(supplyId) {
                 '<th style="text-align:right;">Цена, BYN (без НДС)</th>';
         }
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
-        const allMatches = (products || []).filter(p =>
+        let allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
         );
+        if (Array.isArray(window._lastSupplyImportOrder) && window._lastSupplyImportOrder.length > 0) {
+            const ordMap = {};
+            window._lastSupplyImportOrder.forEach((sk, idx) => { ordMap[String(sk).toLowerCase()] = idx; });
+            allMatches = allMatches.slice().sort((a, b) => {
+                const ia = Object.prototype.hasOwnProperty.call(ordMap, String(a.sku).toLowerCase()) ? ordMap[String(a.sku).toLowerCase()] : 999999;
+                const ib = Object.prototype.hasOwnProperty.call(ordMap, String(b.sku).toLowerCase()) ? ordMap[String(b.sku).toLowerCase()] : 999999;
+                return ia - ib;
+            });
+        }
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
             ? `<tr><td colspan="9" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
@@ -7278,6 +7287,7 @@ async function restoreSupplyToTransit(supplyId) {
         else sel.value = '0';
 
         adminSupplyCart = {};
+        window._lastSupplyImportOrder = null;
         document.getElementById('supplyStatusSelect').value = 'received';
         document.getElementById('supplyDocNumInput').value = '';
         document.getElementById('supplyDateInput').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -7389,7 +7399,17 @@ async function restoreSupplyToTransit(supplyId) {
 
         const items = [];
         let totalAmount = 0;
-        for (const [sku, entry] of Object.entries(adminSupplyCart)) {
+        let _supCartEntries = Object.entries(adminSupplyCart);
+        if (Array.isArray(window._lastSupplyImportOrder) && window._lastSupplyImportOrder.length > 0) {
+            const _ordMap = {};
+            window._lastSupplyImportOrder.forEach((sk, idx) => { _ordMap[String(sk).toLowerCase()] = idx; });
+            _supCartEntries.sort((a, b) => {
+                const ia = Object.prototype.hasOwnProperty.call(_ordMap, String(a[0]).toLowerCase()) ? _ordMap[String(a[0]).toLowerCase()] : 999999;
+                const ib = Object.prototype.hasOwnProperty.call(_ordMap, String(b[0]).toLowerCase()) ? _ordMap[String(b[0]).toLowerCase()] : 999999;
+                return ia - ib;
+            });
+        }
+        for (const [sku, entry] of _supCartEntries) {
             if ((entry.qty || 0) <= 0) continue;
             const prod = products.find(p => p.sku === sku);
             if (!prod) continue;
@@ -9569,7 +9589,19 @@ let editingSupplyDraft = null;
         reader.onload = function(evt) {
             try {
                 const data = new Uint8Array(evt.target.result);
-                const wb = XLSX.read(data, { type: 'array' });
+                let wb;
+                const isCsv = /\.csv$/i.test(file.name || '');
+                if (isCsv && typeof TextDecoder !== 'undefined') {
+                    let text;
+                    try {
+                        text = new TextDecoder('utf-8', { fatal: true }).decode(data);
+                    } catch (_) {
+                        text = new TextDecoder('windows-1251').decode(data);
+                    }
+                    wb = XLSX.read(text, { type: 'string' });
+                } else {
+                    wb = XLSX.read(data, { type: 'array', codepage: 1251 });
+                }
                 const ws = wb.Sheets[wb.SheetNames[0]];
                 const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
                 if (!rows || rows.length === 0) {
@@ -9602,6 +9634,9 @@ let editingSupplyDraft = null;
                 let loadedCount = 0;
                 let createdCount = 0;
                 let productsChanged = false;
+                const importOrder = [];
+                const seenImportSkus = new Set();
+                const newlyCreated = [];
                 const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
 
                 for (let i = startRow; i < rows.length; i++) {
@@ -9632,7 +9667,7 @@ let editingSupplyDraft = null;
                             category: 'Общий каталог',
                             weight: 0
                         };
-                        products.unshift(prod);
+                        newlyCreated.push(prod);
                         createdCount++;
                         productsChanged = true;
                     } else {
@@ -9654,7 +9689,19 @@ let editingSupplyDraft = null;
                     } else {
                         adminSupplyCart[realSku] = { qty, cost: finalCost.toFixed(2) };
                     }
+                    const realSkuKey = String(realSku).toLowerCase();
+                    if (!seenImportSkus.has(realSkuKey)) {
+                        seenImportSkus.add(realSkuKey);
+                        importOrder.push(realSku);
+                    }
                     loadedCount++;
+                }
+
+                if (newlyCreated.length > 0) {
+                    products.push(...newlyCreated);
+                }
+                if (importOrder.length > 0) {
+                    window._lastSupplyImportOrder = importOrder;
                 }
 
                 if (productsChanged) {
