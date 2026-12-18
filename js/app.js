@@ -4854,6 +4854,7 @@ async function restoreSupplyToTransit(supplyId) {
                         '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                     '</div>' +
                     '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 12px; font-size:13px; border-color:#c7d2fe; color:#3730a3; background:#eef2ff;" onclick="openPaymentScheduleModal()">📅 План оплат и просрочки</button>' +
                         '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="exportPaymentsExcel()">📊 Excel</button>' +
                         '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
                     '</div>' +
@@ -4989,6 +4990,21 @@ async function restoreSupplyToTransit(supplyId) {
         );
 
         const aCompany = makePage(adminPages, 'admin-company', 'Компания и настройки', 'Реквизиты, брендирование и параметры системы');
+        aCompany.insertAdjacentHTML('beforeend',
+            '<div class="card" id="crmJsonBackupCard" style="margin-bottom:14px; border:1px solid #cbd5e1; background:#f8fafd;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
+                    '<div>' +
+                        '<h3 style="margin:0; font-size:15px;">💾 Резервное копирование базы (JSON)</h3>' +
+                        '<div id="crmLastBackupHint" style="font-size:12px; color:#64748b; margin-top:4px;">Сохраняйте копию базы на компьютер или телефон — защита от очистки браузера.</div>' +
+                    '</div>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="exportFullJsonBackup()">💾 Скачать копию (JSON)</button>' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="triggerJsonBackupRestore()">📥 Восстановить из файла</button>' +
+                        '<input type="file" id="crmJsonBackupFileInput" accept=".json,application/json" style="display:none;" onchange="handleJsonBackupFileSelect(event)">' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
 
         const directBuyerCards = [...catalogRoot.querySelectorAll(':scope > .card')];
         if (dash) bHome.appendChild(dash);
@@ -11671,3 +11687,314 @@ function exportReorderSuggestExcel() {
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(data), 'Рекомендуемый заказ');
     XLSX.writeFile(wb, `Рекомендуемый_заказ_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
+
+/* === ПЛАН-ГРАФИК ОПЛАТ И ПРОСРОЧЕК (ДЕБИТОРКА / КРЕДИТОРКА) === */
+var _psState = { tab: 'receivable' };
+
+function computePaymentScheduleData() {
+    const now = Date.now();
+    const todayStart = new Date();
+    todayStart.setHours(0, 0, 0, 0);
+    const todayTs = todayStart.getTime();
+
+    const receivable = [];
+    let recTotal = 0, recOverdueTotal = 0, recOverdueCnt = 0;
+
+    (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled').forEach(o => {
+        const { left, isFull } = getOrderPaidInfo(o);
+        if (isFull || left <= 0.009) return;
+        const client = typeof findClientForOrder === 'function' ? findClientForOrder(o) : null;
+        const delayDays = client ? (Number(client.delayDays) || 0) : 0;
+        const baseTs = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : now);
+        const dueTs = baseTs + delayDays * 86400000;
+        const dueDateObj = new Date(dueTs);
+        dueDateObj.setHours(0, 0, 0, 0);
+        const diffDays = Math.round((dueDateObj.getTime() - todayTs) / 86400000);
+        const isOverdue = diffDays < 0;
+        recTotal += left;
+        if (isOverdue) { recOverdueTotal += left; recOverdueCnt++; }
+        receivable.push({
+            id: o.id,
+            docNum: o.invoiceNum || o.id,
+            partner: o.clientName || 'Клиент',
+            docDate: o.shippedAt || o.date || '',
+            delayDays,
+            dueDate: dueDateObj.toLocaleDateString('ru-RU'),
+            diffDays,
+            isOverdue,
+            left: +left.toFixed(2),
+            curr: 'BYN'
+        });
+    });
+    receivable.sort((a, b) => a.diffDays - b.diffDays);
+
+    const payable = [];
+    let payOverdueCnt = 0;
+    const payTotalsByCurr = {};
+
+    (supplies || []).filter(s => s && s.status === 'received').forEach(s => {
+        const { left, isFull } = getSupplierPaidInfo(s);
+        if (isFull || left <= 0.009) return;
+        const supObj = (suppliers || []).find(sp => String(sp.name || '').trim().toLowerCase() === String(s.supplierName || '').trim().toLowerCase());
+        const delayDays = supObj ? (Number(supObj.delayDays) || 0) : 0;
+        const baseTs = _saParseRuDateTs(s.receivedAt || s.date, s.id > 1000000000000 ? s.id : now);
+        const dueTs = baseTs + delayDays * 86400000;
+        const dueDateObj = new Date(dueTs);
+        dueDateObj.setHours(0, 0, 0, 0);
+        const diffDays = Math.round((dueDateObj.getTime() - todayTs) / 86400000);
+        const isOverdue = diffDays < 0;
+        const curr = s.currency || 'EUR';
+        payTotalsByCurr[curr] = (payTotalsByCurr[curr] || 0) + left;
+        if (isOverdue) payOverdueCnt++;
+        payable.push({
+            id: s.id,
+            docNum: s.docNum || s.id,
+            partner: s.supplierName || 'Поставщик',
+            docDate: s.receivedAt || s.date || '',
+            delayDays,
+            dueDate: dueDateObj.toLocaleDateString('ru-RU'),
+            diffDays,
+            isOverdue,
+            left: +left.toFixed(2),
+            curr
+        });
+    });
+    payable.sort((a, b) => a.diffDays - b.diffDays);
+
+    return {
+        receivable,
+        recTotal: +recTotal.toFixed(2),
+        recOverdueTotal: +recOverdueTotal.toFixed(2),
+        recOverdueCnt,
+        payable,
+        payTotalsByCurr,
+        payOverdueCnt
+    };
+}
+
+function ensurePaymentScheduleModal() {
+    let modal = document.getElementById('paymentScheduleModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'paymentScheduleModal';
+    modal.className = 'modal';
+    modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2000; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+    modal.innerHTML =
+        '<div class="modal-content" style="background:#fff; border-radius:16px; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28); display:flex; flex-direction:column; overflow:hidden;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:12px; margin-bottom:12px; border-bottom:1px solid #e2e8f0;">' +
+                '<div>' +
+                    '<h3 style="margin:0; font-size:19px; color:#0f172a;">📅 План-график оплат и просрочек</h3>' +
+                    '<div style="font-size:12px; color:#64748b; margin-top:2px;">Контроль сроков по отгруженным счетам и оприходованным поставкам</div>' +
+                '</div>' +
+                '<div style="display:flex; gap:8px; align-items:center;">' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportPaymentScheduleExcel()">📊 Excel</button>' +
+                    '<button type="button" class="btn btn-outline crm-btn-xs" onclick="closePaymentScheduleModal()" style="padding:5px 10px;">✕</button>' +
+                '</div>' +
+            '</div>' +
+            '<div id="psKpiGrid" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:12px;"></div>' +
+            '<div style="display:flex; gap:6px; margin-bottom:12px;" id="psTabBtns">' +
+                '<button type="button" class="btn crm-btn-xs" data-ps-tab="receivable" onclick="setPaymentScheduleTab(\'receivable\')">Нам должны (Клиенты)</button>' +
+                '<button type="button" class="btn btn-outline crm-btn-xs" data-ps-tab="payable" onclick="setPaymentScheduleTab(\'payable\')">Мы должны (Поставщики)</button>' +
+            '</div>' +
+            '<div id="psTableWrap" style="flex:1; min-height:220px; overflow:auto; border:1px solid #e2e8f0; border-radius:10px;"></div>' +
+        '</div>';
+    modal.addEventListener('click', (e) => { if (e.target === modal) closePaymentScheduleModal(); });
+    document.body.appendChild(modal);
+    return modal;
+}
+
+function openPaymentScheduleModal() {
+    const modal = ensurePaymentScheduleModal();
+    modal.style.display = 'flex';
+    renderPaymentSchedule();
+}
+
+function closePaymentScheduleModal() {
+    const modal = document.getElementById('paymentScheduleModal');
+    if (modal) modal.style.display = 'none';
+}
+
+function setPaymentScheduleTab(tab) {
+    _psState.tab = tab;
+    renderPaymentSchedule();
+}
+
+function renderPaymentSchedule() {
+    const d = computePaymentScheduleData();
+    document.querySelectorAll('#psTabBtns button[data-ps-tab]').forEach(btn => {
+        const active = btn.getAttribute('data-ps-tab') === _psState.tab;
+        btn.className = active ? 'btn crm-btn-xs' : 'btn btn-outline crm-btn-xs';
+    });
+
+    const payTotalsTxt = Object.entries(d.payTotalsByCurr).map(([c, v]) => `${v.toFixed(2)} ${c}`).join(' / ') || '0.00 EUR';
+    const kpi = document.getElementById('psKpiGrid');
+    if (kpi) {
+        kpi.innerHTML =
+            `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#1e40af; font-weight:600;">Нам должны (дебиторка)</div>` +
+                `<div style="font-size:17px; font-weight:800; color:#1e3a8a; margin-top:2px;">${d.recTotal.toFixed(2)}${BYN_ICON}</div>` +
+            `</div>` +
+            `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#991b1b; font-weight:600;">Просрочено нам (${d.recOverdueCnt})</div>` +
+                `<div style="font-size:17px; font-weight:800; color:#991b1b; margin-top:2px;">${d.recOverdueTotal.toFixed(2)}${BYN_ICON}</div>` +
+            `</div>` +
+            `<div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#92400e; font-weight:600;">Мы должны (кредиторка)</div>` +
+                `<div style="font-size:16px; font-weight:800; color:#92400e; margin-top:2px;">${escapeHtml(payTotalsTxt)}</div>` +
+            `</div>` +
+            `<div style="background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px;">` +
+                `<div style="font-size:11px; color:#475569; font-weight:600;">Просрочено нами</div>` +
+                `<div style="font-size:17px; font-weight:800; color:${d.payOverdueCnt > 0 ? '#991b1b' : '#065f46'}; margin-top:2px;">${d.payOverdueCnt} <span style="font-size:12px; font-weight:600;">док.</span></div>` +
+            `</div>`;
+    }
+
+    const wrap = document.getElementById('psTableWrap');
+    if (!wrap) return;
+    const isRec = _psState.tab === 'receivable';
+    const list = isRec ? d.receivable : d.payable;
+    if (list.length === 0) {
+        wrap.innerHTML = `<div style="text-align:center; padding:32px; color:#065f46; font-size:13px;">${isRec ? 'Все отгруженные счета оплачены!' : 'Все приходные поставки оплачены!'}</div>`;
+        return;
+    }
+
+    const rowsHtml = list.map(r => {
+        let statusBadge = '';
+        if (r.diffDays < 0) statusBadge = `<span class="badge crm-badge-red">Просрочка ${Math.abs(r.diffDays)} дн.</span>`;
+        else if (r.diffDays === 0) statusBadge = '<span class="badge badge-yellow">Оплата сегодня</span>';
+        else statusBadge = `<span class="badge badge-green">Через ${r.diffDays} дн.</span>`;
+
+        const payAction = isRec
+            ? `<button type="button" class="btn btn-success crm-btn-xs" onclick="closePaymentScheduleModal(); confirmOrderPaid(${r.id});">Оплата</button>`
+            : `<button type="button" class="btn btn-success crm-btn-xs" onclick="closePaymentScheduleModal(); confirmSupplyPaid(${r.id});">Оплата</button>`;
+        const docLink = isRec
+            ? `<a class="crm-doc-link" href="javascript:void(0)" onclick="closePaymentScheduleModal(); viewOrderDetails(${r.id});">№ ${escapeHtml(r.docNum)}</a>`
+            : `<a class="crm-doc-link" href="javascript:void(0)" onclick="closePaymentScheduleModal(); viewSupplyDetails(${r.id});">№ ${escapeHtml(r.docNum)}</a>`;
+
+        return `<tr>` +
+            `<td>${docLink}</td>` +
+            `<td><strong>${escapeHtml(r.partner)}</strong></td>` +
+            `<td class="crm-nowrap-sm">${escapeHtml(r.docDate)}</td>` +
+            `<td class="crm-text-center">${r.delayDays} дн.</td>` +
+            `<td class="crm-text-center">${escapeHtml(r.dueDate)}</td>` +
+            `<td class="crm-text-center">${statusBadge}</td>` +
+            `<td class="price-cell crm-text-right" style="color:${r.isOverdue ? '#991b1b' : '#0f172a'}; font-weight:700;">${r.left.toFixed(2)} ${r.curr}</td>` +
+            `<td class="crm-text-right">${payAction}</td>` +
+        `</tr>`;
+    }).join('');
+
+    wrap.innerHTML =
+        `<table class="crm-fs-12">` +
+            `<thead><tr><th>№ Док.</th><th>${isRec ? 'Покупатель' : 'Поставщик'}</th><th>${isRec ? 'Дата отгрузки' : 'Дата прихода'}</th><th class="crm-text-center">Отсрочка</th><th class="crm-text-center">Срок оплаты</th><th class="crm-text-center">Статус</th><th class="crm-text-right">Остаток</th><th class="crm-text-right">Действие</th></tr></thead>` +
+            `<tbody>${rowsHtml}</tbody>` +
+        `</table>`;
+}
+
+function exportPaymentScheduleExcel() {
+    if (!requireXlsx()) return;
+    const d = computePaymentScheduleData();
+    const wb = XLSX.utils.book_new();
+    const rRows = [['№ Счёта', 'Покупатель', 'Дата отгрузки', 'Отсрочка, дн.', 'Срок оплаты', 'Дней до/после срока', 'Остаток, BYN']];
+    d.receivable.forEach(r => rRows.push([r.docNum, r.partner, r.docDate, r.delayDays, r.dueDate, r.diffDays, r.left]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rRows), 'Нам должны');
+
+    const pRows = [['№ Поставки', 'Поставщик', 'Дата прихода', 'Отсрочка, дн.', 'Срок оплаты', 'Дней до/после срока', 'Остаток', 'Валюта']];
+    d.payable.forEach(r => pRows.push([r.docNum, r.partner, r.docDate, r.delayDays, r.dueDate, r.diffDays, r.left, r.curr]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pRows), 'Мы должны');
+    XLSX.writeFile(wb, `План_оплат_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+/* === РЕЗЕРВНОЕ КОПИРОВАНИЕ И ВОССТАНОВЛЕНИЕ БАЗЫ (JSON) === */
+function updateLastBackupHint() {
+    const el = document.getElementById('crmLastBackupHint');
+    if (!el) return;
+    const raw = localStorage.getItem('b2b_last_backup_at');
+    if (!raw) {
+        el.innerHTML = '<span style="color:#b45309; font-weight:600;">⚠ Копия ещё не создавалась</span> — рекомендуем скачать резервный JSON-файл.';
+        return;
+    }
+    const ts = Number(raw) || Date.parse(raw) || 0;
+    const days = ts > 0 ? Math.floor((Date.now() - ts) / 86400000) : 0;
+    const dateStr = ts > 0 ? new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : raw;
+    if (days >= 7) {
+        el.innerHTML = `<span style="color:#b45309; font-weight:600;">⚠ Последний бэкап был ${days} дн. назад (${escapeHtml(dateStr)})</span> — пора обновить копию.`;
+    } else {
+        el.innerHTML = `Последняя копия: <strong style="color:#065f46;">${escapeHtml(dateStr)}</strong>.`;
+    }
+}
+
+function exportFullJsonBackup() {
+    const data = {};
+    let keysCount = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('b2b_')) {
+            data[k] = localStorage.getItem(k);
+            keysCount++;
+        }
+    }
+    const payload = {
+        app: 'B2B_Portal_CRM',
+        exportedAt: new Date().toISOString(),
+        keysCount,
+        data
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `B2B_CRM_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    localStorage.setItem('b2b_last_backup_at', String(Date.now()));
+    updateLastBackupHint();
+    showNotice(`Резервная копия сохранена (${keysCount} разделов базы).`, 'Бэкап готов', '💾');
+}
+
+function triggerJsonBackupRestore() {
+    const inp = document.getElementById('crmJsonBackupFileInput');
+    if (inp) {
+        inp.value = '';
+        inp.click();
+    }
+}
+
+async function handleJsonBackupFileSelect(e) {
+    const file = e && e.target && e.target.files ? e.target.files[0] : null;
+    if (!file) return;
+    try {
+        const txt = await file.text();
+        const parsed = JSON.parse(txt);
+        const dataObj = (parsed && parsed.data && typeof parsed.data === 'object') ? parsed.data : null;
+        if (!dataObj) {
+            showNotice('Файл не похож на резервную копию B2B CRM.', 'Ошибка файла', '⚠️');
+            return;
+        }
+        const b2bKeys = Object.keys(dataObj).filter(k => k.startsWith('b2b_'));
+        if (b2bKeys.length === 0) {
+            showNotice('В файле нет данных базы (b2b_*).', 'Пустой бэкап', '⚠️');
+            return;
+        }
+        const dateInfo = parsed.exportedAt ? new Date(parsed.exportedAt).toLocaleString('ru-RU') : 'не указана';
+        const ok = await showConfirm(
+            `Восстановить базу из файла «${file.name}» (дата копии: ${dateInfo}, разделов: ${b2bKeys.length})? Текущие данные в браузере будут перезаписаны.`,
+            'Восстановление базы',
+            '📥',
+            'Восстановить'
+        );
+        if (!ok) return;
+        b2bKeys.forEach(k => localStorage.setItem(k, String(dataObj[k])));
+        showNotice('База успешно восстановлена! Страница будет перезагружена.', 'Готово', '✅');
+        setTimeout(() => location.reload(), 900);
+    } catch (err) {
+        showNotice('Не удалось прочитать JSON-файл: ' + (err && err.message ? err.message : err), 'Ошибка чтения', '❌');
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(updateLastBackupHint, 300));
+} else {
+    setTimeout(updateLastBackupHint, 300);
+}
+                
