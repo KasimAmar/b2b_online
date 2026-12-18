@@ -1044,8 +1044,8 @@ tr.crm-kbd-row-active td:first-child {
 #adminNewOrderModal .modal-content,
 #adminNewSupplyModal .modal-content,
 #supplyCostsModal .modal-content {
-    width: min(1240px, 95vw) !important;
-    max-width: min(1240px, 95vw) !important;
+    width: min(1488px, 96vw) !important;
+    max-width: min(1488px, 96vw) !important;
     height: min(86vh, 780px) !important;
     max-height: 88vh !important;
     display: flex !important;
