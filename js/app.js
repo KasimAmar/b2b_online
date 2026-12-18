@@ -9921,7 +9921,7 @@ let editingSupplyDraft = null;
                             prod = {
                                 sku,
                                 name,
-                                price: cost > 0 ? cost : 0,
+                                price: 0, // Цена продажи в прайс-листе задаётся отдельно (не закупочная из прихода)
                                 lastCostPrice: cost > 0 ? cost : 0,
                                 stock: 0,
                                 unit,
