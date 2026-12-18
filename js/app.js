@@ -2925,25 +2925,74 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
     }
 
 
-       async function confirmOrderPaid(orderId) {
-        const order = orders.find(o => o.id === orderId);
-        if (!order) return;
+       var _orderPayModalOrderId = null;
 
-                let { total, paid, left } = getOrderPaidInfo(order);
-        if (left <= 0) {
-            showNotice(`Счет № ${order.invoiceNum} уже полностью оплачен.`, 'Оплата не требуется', 'ℹ️');
-            return;
-        }
+    function ensureOrderPayModal() {
+        let modal = document.getElementById('orderPayModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'orderPayModal';
+        modal.className = 'modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:10040; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+        modal.innerHTML =
+            '<div class="modal-content" style="background:#fff; border-radius:16px; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28);">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid #e2e8f0;">' +
+                    '<h3 id="orderPayModalTitle" style="margin:0; font-size:18px; color:#0f172a;">💳 Внесение оплаты</h3>' +
+                    '<button type="button" class="btn btn-outline crm-btn-sm" onclick="closeOrderPayModal()" style="padding:4px 10px;">✕</button>' +
+                '</div>' +
+                '<div id="orderPayInfoStrip" style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:12.5px;"></div>' +
+                '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">' +
+                    '<div>' +
+                        '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Сумма оплаты (BYN) *</label>' +
+                        '<input type="number" step="0.01" min="0.01" id="orderPayAmountInput" style="width:100%; padding:9px 12px; font-size:15px; font-weight:700; color:#0f172a; border:1.5px solid #cbd5e1; border-radius:9px;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();submitOrderPayModal();}">' +
+                        '<div style="display:flex; gap:6px; margin-top:6px;">' +
+                            '<button type="button" class="btn btn-outline crm-btn-sm" id="orderPayQuickFullBtn" style="font-size:11px; padding:2px 8px;">Весь остаток</button>' +
+                            '<button type="button" class="btn btn-outline crm-btn-sm" id="orderPayQuickHalfBtn" style="font-size:11px; padding:2px 8px;">50%</button>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div>' +
+                        '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Дата и время платежа *</label>' +
+                        '<input type="text" id="orderPayDateInput" style="width:100%; padding:9px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px;">' +
+                    '</div>' +
+                '</div>' +
+                '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">' +
+                    '<div>' +
+                        '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">№ платёжного поручения / чека</label>' +
+                        '<input type="text" id="orderPayDocInput" value="п/п" style="width:100%; padding:8px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px;">' +
+                    '</div>' +
+                    '<div>' +
+                        '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Способ оплаты</label>' +
+                        '<select id="orderPayMethodSelect" style="width:100%; padding:8px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px; background:#fff;">' +
+                            '<option value="Безнал (р/с)">Безнал (р/с)</option>' +
+                            '<option value="Наличные">Наличные</option>' +
+                            '<option value="Карта / ЕРИП">Карта / ЕРИП</option>' +
+                        '</select>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="margin-bottom:18px;">' +
+                    '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Примечание</label>' +
+                    '<input type="text" id="orderPayNoteInput" placeholder="Оплата по счёту" style="width:100%; padding:8px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px;">' +
+                '</div>' +
+                '<div style="display:flex; justify-content:flex-end; gap:10px; padding-top:14px; border-top:1px solid #e2e8f0;">' +
+                    '<button type="button" class="btn btn-outline" onclick="closeOrderPayModal()">Отмена</button>' +
+                    '<button type="button" class="btn btn-success" onclick="submitOrderPayModal()" style="padding:8px 18px; font-weight:600;">✓ Подтвердить оплату</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+        return modal;
+    }
 
+    function closeOrderPayModal() {
+        const modal = document.getElementById('orderPayModal');
+        if (modal) modal.style.display = 'none';
+        _orderPayModalOrderId = null;
+    }
 
-
-        const promptText = paid > 0
-            ? `Счет № ${order.invoiceNum} на сумму ${total.toFixed(2)} BYN. Уже оплачено: ${paid.toFixed(2)} BYN. Укажите сумму доплаты (остаток: ${left.toFixed(2)} BYN):`
-            : `Счет № ${order.invoiceNum} на сумму ${total.toFixed(2)} BYN. Укажите сумму поступившей оплаты (для полной оплаты оставьте ${left.toFixed(2)}):`;
-
-        const rawVal = await showPrompt(promptText, 'Внесение оплаты', 'number', 'Сумма оплаты в BYN', left.toFixed(2));
-        if (rawVal === null) return;
-
+    function submitOrderPayModal() {
+        const order = orders.find(o => o.id === _orderPayModalOrderId);
+        if (!order) { closeOrderPayModal(); return; }
+        let { total, paid, left } = getOrderPaidInfo(order);
+        const rawVal = document.getElementById('orderPayAmountInput')?.value || '';
         const addSum = parseFloat(String(rawVal).replace(',', '.'));
         if (isNaN(addSum) || addSum <= 0) {
             showNotice('Укажите корректную сумму оплаты больше 0.', 'Ошибка суммы', '⚠️');
@@ -2954,6 +3003,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             return;
         }
 
+        const dateVal = (document.getElementById('orderPayDateInput')?.value || '').trim() ||
+            new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        const docVal = (document.getElementById('orderPayDocInput')?.value || '').trim() || 'п/п';
+        const methodVal = document.getElementById('orderPayMethodSelect')?.value || 'Безнал (р/с)';
+        const noteRaw = (document.getElementById('orderPayNoteInput')?.value || '').trim();
+        const noteVal = noteRaw ? `${methodVal}: ${noteRaw}` : `${methodVal}: Оплата`;
+
         const newPaid = Math.min(total, +(paid + addSum).toFixed(2));
         const newLeft = Math.max(0, +(total - newPaid).toFixed(2));
         const isNowFull = newLeft <= 0.009;
@@ -2961,8 +3017,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         order.paidAmount = newPaid;
         if (!Array.isArray(order.payments)) order.payments = [];
         order.payments.push({
-            date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
-            amount: +addSum.toFixed(2)
+            date: dateVal,
+            amount: +addSum.toFixed(2),
+            docNum: docVal,
+            note: noteVal
         });
 
         let deductedNow = false;
@@ -2974,6 +3032,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         safeStorageSet('b2b_orders', orders);
         const payClient = findClientForOrder(order);
         if (payClient) { syncClientBalance(payClient); safeStorageSet('b2b_clients', clients); }
+        closeOrderPayModal();
         renderOrdersTable();
         renderAdminProducts();
         if (typeof renderClientsTable === 'function') renderClientsTable();
@@ -2983,10 +3042,41 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (window.crmUpdateStats) window.crmUpdateStats();
 
         if (isNowFull) {
-            showNotice(`Счет № ${order.invoiceNum} полностью оплачен (${newPaid.toFixed(2)} BYN)${deductedNow ? ', остатки списаны со склада' : ''}.`, 'Оплата завершена', '✅');
+            showNotice(`Счёт № ${order.invoiceNum} полностью оплачен (${newPaid.toFixed(2)} BYN)${deductedNow ? ', остатки списаны со склада' : ''}.`, 'Оплата завершена', '✅');
         } else {
-            showNotice(`Внесен платеж ${addSum.toFixed(2)} BYN по счету № ${order.invoiceNum}. Оплачено: ${newPaid.toFixed(2)} из ${total.toFixed(2)} BYN (остаток: ${newLeft.toFixed(2)} BYN).`, 'Частичная оплата учтена', '💳');
+            showNotice(`Внесён платёж ${addSum.toFixed(2)} BYN по счёту № ${order.invoiceNum}. Оплачено: ${newPaid.toFixed(2)} из ${total.toFixed(2)} BYN (остаток: ${newLeft.toFixed(2)} BYN).`, 'Частичная оплата учтена', '💳');
         }
+    }
+
+    async function confirmOrderPaid(orderId) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+
+        let { total, paid, left } = getOrderPaidInfo(order);
+        if (left <= 0) {
+            showNotice(`Счёт № ${order.invoiceNum} уже полностью оплачен.`, 'Оплата не требуется', 'ℹ️');
+            return;
+        }
+
+        _orderPayModalOrderId = order.id;
+        const modal = ensureOrderPayModal();
+        document.getElementById('orderPayModalTitle').innerHTML = `💳 ${paid > 0 ? 'Доплата' : 'Внесение оплаты'} — <span style="color:#2563eb;">счёт № ${escapeHtml(order.invoiceNum)}</span>`;
+        document.getElementById('orderPayInfoStrip').innerHTML =
+            `<div><div style="color:#64748b; font-size:11px;">Покупатель</div><strong style="color:#0f172a;">${escapeHtml(order.clientName || '—')}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Всего по счёту</div><strong>${total.toFixed(2)}${BYN_ICON}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Уже оплачено</div><strong style="color:#059669;">${paid.toFixed(2)}${BYN_ICON}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Остаток долга</div><strong style="color:#dc2626;">${left.toFixed(2)}${BYN_ICON}</strong></div>`;
+
+        const amtInp = document.getElementById('orderPayAmountInput');
+        amtInp.value = left.toFixed(2);
+        document.getElementById('orderPayDateInput').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        document.getElementById('orderPayDocInput').value = 'п/п';
+        document.getElementById('orderPayNoteInput').value = '';
+        document.getElementById('orderPayQuickFullBtn').onclick = () => { amtInp.value = left.toFixed(2); amtInp.focus(); };
+        document.getElementById('orderPayQuickHalfBtn').onclick = () => { amtInp.value = (left / 2).toFixed(2); amtInp.focus(); };
+
+        modal.style.display = 'flex';
+        setTimeout(() => { amtInp.focus(); amtInp.select(); }, 60);
     }
 
     function isPurePreorderOrder(o) {
@@ -6664,7 +6754,25 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('editPayDate').value = p.date || '';
         document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
         document.getElementById('editPayNote').value = p.note || '';
-        document.getElementById('editPaymentModal').style.display = 'flex';
+        const _epModal = document.getElementById('editPaymentModal');
+        const _epContent = _epModal ? _epModal.querySelector('.modal-content') : null;
+        if (_epContent) {
+            let _epStrip = document.getElementById('editPayInfoStrip');
+            if (!_epStrip) {
+                _epStrip = document.createElement('div');
+                _epStrip.id = 'editPayInfoStrip';
+                _epStrip.style.cssText = 'display:grid; grid-template-columns:repeat(4,1fr); gap:10px; background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:12.5px;';
+                const _hdr = _epContent.querySelector('h3')?.parentElement;
+                if (_hdr && _hdr.parentNode) _hdr.parentNode.insertBefore(_epStrip, _hdr.nextSibling);
+            }
+            const _pi = getOrderPaidInfo(order);
+            _epStrip.innerHTML =
+                `<div><div style="color:#64748b; font-size:11px;">Покупатель</div><strong style="color:#0f172a;">${escapeHtml(order.clientName || '—')}</strong></div>` +
+                `<div><div style="color:#64748b; font-size:11px;">Всего по счёту</div><strong>${_pi.total.toFixed(2)}${BYN_ICON}</strong></div>` +
+                `<div><div style="color:#64748b; font-size:11px;">Всего оплачено</div><strong style="color:#059669;">${_pi.paid.toFixed(2)}${BYN_ICON}</strong></div>` +
+                `<div><div style="color:#64748b; font-size:11px;">Остаток долга</div><strong style="color:${_pi.left > 0.009 ? '#dc2626' : '#059669'};">${_pi.left.toFixed(2)}${BYN_ICON}</strong></div>`;
+        }
+        _epModal.style.display = 'flex';
     }
 
     function openEditDirectPaymentModal(directIdx) {
