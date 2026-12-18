@@ -3368,16 +3368,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             }
 
             return `<tr>` +
-                `<td style="text-align:center; color:var(--text-muted);">${idx + 1}</td>` +
-                `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
-                `<td style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
-                `<td class="crm-text-center" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
+                `<td class="mob-hide" style="text-align:center; color:var(--text-muted);">${idx + 1}</td>` +
+                `<td><strong>${escapeHtml(it.sku)}</strong><div class="mob-only" style="font-size:11.5px; color:#475569; margin-top:2px; line-height:1.25;">${escapeHtml(it.name)}${noteBadge}</div><div class="mob-only" style="font-size:11px; color:#64748b; margin-top:2px;">${priceByn.toFixed(2)}${BYN_ICON} × ${qty} ${escapeHtml(it.unit || 'шт.')}</div></td>` +
+                `<td class="mob-hide" style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
+                `<td class="crm-text-center mob-hide" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
                 `<td class="crm-text-center"><strong>${qty}</strong></td>` +
-                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
-                `<td style="text-align:right; white-space:nowrap;">${priceByn.toFixed(2)}${BYN_ICON}</td>` +
-                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
-                `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
-                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
+                `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
+                `<td class="mob-hide" style="text-align:right; white-space:nowrap;">${priceByn.toFixed(2)}${BYN_ICON}</td>` +
+                `<td class="mob-hide" style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
+                `<td class="mob-hide" style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
+                `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${BYN_ICON}</td>` +
             `</tr>`;
         }).join('');
@@ -3429,7 +3429,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             `</div>` +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 4px;">` +
                 `<table class="crm-fs-12">` +
-                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Кол-во</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th></tr></thead>` +
+                    `<thead><tr><th class="mob-hide" style="width:36px; text-align:center;">№</th><th>Артикул</th><th class="mob-hide">Наименование</th><th class="crm-text-center mob-hide">Ед.</th><th class="crm-text-center">Кол-во</th><th class="crm-text-right mob-hide">Цена EUR</th><th class="crm-text-right mob-hide">Цена BYN</th><th class="crm-text-right mob-hide">Сумма BYN</th><th class="crm-text-center mob-hide">НДС, %</th><th class="crm-text-right mob-hide">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th></tr></thead>` +
                     `<tbody>${rowsHtml || '<tr><td colspan="11" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций</td></tr>'}</tbody>` +
                 `</table>` +
             `</div>`;
