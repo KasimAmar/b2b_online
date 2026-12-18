@@ -164,32 +164,32 @@ body.crm-redesigned .container { max-width: none; width: auto; margin: 0; paddin
 .crm-admin-stats-grid .crm-stat strong { font-size: 32px; font-weight: 800; line-height: 1.1; }
 .crm-admin-stats-grid .crm-stat span { font-size: 14px; font-weight: 600; margin-top: 6px; opacity: 0.9; }
 
-/* 1. РћРїР»Р°С‡РµРЅРЅС‹Рµ Р·Р°РєР°Р·С‹ вЂ” РіРѕР»СѓР±РѕР№ */
+/* 1. Оплаченные заказы — голубой */
 .crm-admin-stats-grid .crm-stat:nth-child(1) { background: #eaf2ff; border-color: #cfe0ff; }
 .crm-admin-stats-grid .crm-stat:nth-child(1) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(1) span { color: #1769e8; }
 
-/* 2. РђРєС‚РёРІРЅС‹Рµ СЂРµР·РµСЂРІС‹ вЂ” РјСЏС‚РЅРѕ-Р·РµР»С‘РЅС‹Р№ */
+/* 2. Активные резервы — мятно-зелёный */
 .crm-admin-stats-grid .crm-stat:nth-child(2) { background: #e5f8f0; border-color: #c2eedb; }
 .crm-admin-stats-grid .crm-stat:nth-child(2) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(2) span { color: #0b9863; }
 
-/* 3. РџРѕР·РёС†РёР№ РІ РїСЂР°Р№СЃРµ вЂ” Р»Р°РІР°РЅРґРѕРІС‹Р№ */
+/* 3. Позиций в прайсе — лавандовый */
 .crm-admin-stats-grid .crm-stat:nth-child(3) { background: #f0eaff; border-color: #ddd0ff; }
 .crm-admin-stats-grid .crm-stat:nth-child(3) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(3) span { color: #8053db; }
 
-/* 4. РћРїС‚РѕРІС‹С… РєР»РёРµРЅС‚РѕРІ вЂ” С‚С‘РїР»С‹Р№ СЏРЅС‚Р°СЂРЅС‹Р№ */
+/* 4. Оптовых клиентов — тёплый янтарный */
 .crm-admin-stats-grid .crm-stat:nth-child(4) { background: #fff4df; border-color: #fce2b3; }
 .crm-admin-stats-grid .crm-stat:nth-child(4) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(4) span { color: #d58b09; }
 
-/* 5. РџРѕСЃС‚Р°РІС‰РёРєРѕРІ вЂ” РЅРµР±РµСЃРЅРѕ-СЃРёРЅРёР№ */
+/* 5. Поставщиков — небесно-синий */
 .crm-admin-stats-grid .crm-stat:nth-child(5) { background: #e0f2fe; border-color: #bae6fd; }
 .crm-admin-stats-grid .crm-stat:nth-child(5) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(5) span { color: #0284c7; }
 
-/* 6. РџРѕСЃС‚Р°РІРѕРє (РІ РїСѓС‚Рё / РІСЃРµРіРѕ) вЂ” РЅРµР¶РЅРѕ-СЂРѕР·РѕРІС‹Р№ */
+/* 6. Поставок (в пути / всего) — нежно-розовый */
 .crm-admin-stats-grid .crm-stat:nth-child(6) { background: #fce7f3; border-color: #fbcfe8; }
 .crm-admin-stats-grid .crm-stat:nth-child(6) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(6) span { color: #db2777; }
@@ -330,7 +330,7 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
     }
 }
 
-/* === РЈС‚РёР»РёС‚Р°СЂРЅС‹Рµ РєР»Р°СЃСЃС‹ (РІС‹РЅРµСЃРµРЅС‹ РёР· inline-СЃС‚РёР»РµР№ app.js) === */
+/* === Утилитарные классы (вынесены из inline-стилей app.js) === */
 .crm-text-center { text-align: center; }
 .crm-text-right { text-align: right; }
 .crm-muted { color: var(--text-muted); }
@@ -354,7 +354,7 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
 .crm-success { color: var(--success); }
 .crm-primary { color: var(--primary); }
 
-/* === Р”РµР»РѕРІРѕР№ B2B-СЂРµРґРёР·Р°Р№РЅ (Stripe / Linear СЃС‚РёР»СЊ) === */
+/* === Деловой B2B-редизайн (Stripe / Linear стиль) === */
 :root {
     --b2b-border: #e2e8f0;
     --b2b-border-strong: #cbd5e1;
@@ -373,7 +373,7 @@ body.crm-redesigned {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* РљР°СЂС‚РѕС‡РєРё Рё Р°РЅР°Р»РёС‚РёС‡РµСЃРєР°СЏ РїРѕР»РѕСЃР° */
+/* Карточки и аналитическая полоса */
 .card,
 .crm-mini-metric {
     background: var(--b2b-surface);
@@ -400,7 +400,7 @@ body.crm-redesigned {
     font-variant-numeric: tabular-nums;
 }
 
-/* Р¤РёРєСЃ РІС‹СЃРѕС‚С‹ РїСЂР°РІРѕР№ РєРѕР»РѕРЅРєРё РіР»Р°РІРЅРѕР№: РїРѕСЃР»РµРґРЅРёРµ Р·Р°РєР°Р·С‹ РїРѕ СЃРѕРґРµСЂР¶РёРјРѕРјСѓ, РѕС‚С‡С‘С‚С‹ СЃРЅРёР·Сѓ */
+/* Фикс высоты правой колонки главной: последние заказы по содержимому, отчёты снизу */
 .crm-home-col:last-child > .card:first-child {
     flex: 0 0 auto;
 }
@@ -408,7 +408,7 @@ body.crm-redesigned {
     flex: 1 1 auto;
 }
 
-/* РЎС‚СЂРѕРіРёРµ Р±РµР»С‹Рµ KPI-РїР»РёС‚РєРё СЃ С‚РѕРЅРєРѕР№ Р»РµРІРѕР№ Р°РєС†РµРЅС‚РЅРѕР№ РїРѕР»РѕСЃРєРѕР№ РІРјРµСЃС‚Рѕ РїР°СЃС‚РµР»СЊРЅС‹С… С„РѕРЅРѕРІ */
+/* Строгие белые KPI-плитки с тонкой левой акцентной полоской вместо пастельных фонов */
 .crm-admin-stats-grid .crm-stat {
     background: #ffffff !important;
     border: 1px solid var(--b2b-border) !important;
@@ -443,7 +443,7 @@ body.crm-redesigned {
     transform: translateY(-1px);
 }
 
-/* РўР°Р±Р»РёС†С‹: СЃРїРѕРєРѕР№РЅР°СЏ С€Р°РїРєР°, РІРѕР·РґСѓС…, С‚Р°Р±Р»РёС‡РЅС‹Рµ С†РёС„СЂС‹ */
+/* Таблицы: спокойная шапка, воздух, табличные цифры */
 table {
     font-variant-numeric: tabular-nums;
 }
@@ -477,7 +477,7 @@ tbody tr:last-child td {
     border-bottom: none;
 }
 
-/* РљРЅРѕРїРєРё: Р°РєРєСѓСЂР°С‚РЅРѕРµ СЃРєСЂСѓРіР»РµРЅРёРµ 8px Рё РјСЏРіРєРёР№ РѕС‚РєР»РёРє */
+/* Кнопки: аккуратное скругление 8px и мягкий отклик */
 .btn {
     border-radius: 8px;
     font-weight: 600;
@@ -501,7 +501,7 @@ tbody tr:last-child td {
     border-color: #94a3b8;
 }
 
-/* РџРѕР»СЏ РІРІРѕРґР° Рё РІС‹РїР°РґР°СЋС‰РёРµ СЃРїРёСЃРєРё */
+/* Поля ввода и выпадающие списки */
 input[type="text"],
 input[type="number"],
 input[type="password"],
@@ -526,7 +526,7 @@ textarea:focus {
     box-shadow: 0 0 0 3px rgba(23, 105, 232, 0.12);
 }
 
-/* РЎРґРµСЂР¶Р°РЅРЅС‹Рµ СЃС‚Р°С‚СѓСЃРЅС‹Рµ Р±РµР№РґР¶Рё СЃ С‚РѕРЅРєРѕР№ РѕР±РІРѕРґРєРѕР№ */
+/* Сдержанные статусные бейджи с тонкой обводкой */
 .badge {
     border-radius: 6px;
     padding: 3px 9px;
@@ -572,12 +572,12 @@ textarea:focus {
     box-shadow: inset 0 0 0 1px rgba(71, 85, 105, 0.15);
 }
 
-/* РљРѕРЅС‚СѓСЂРЅС‹Рµ SVG-РёРєРѕРЅРєРё РІ РєРЅРѕРїРєР°С… Рё Р·Р°РіРѕР»РѕРІРєР°С… */
+/* Контурные SVG-иконки в кнопках и заголовках */
 .crm-inline-icon {
     opacity: 0.88;
 }
 
-/* === РљРѕРјРїР°РєС‚РЅС‹Рµ РґРµР»РѕРІС‹Рµ KPI-РєР°СЂС‚РѕС‡РєРё СЃ РёРєРѕРЅРєРѕР№ СЃРїСЂР°РІР° === */
+/* === Компактные деловые KPI-карточки с иконкой справа === */
 .crm-admin-stats-grid .crm-stat {
     display: flex !important;
     flex-direction: row !important;
@@ -645,7 +645,7 @@ textarea:focus {
 .crm-admin-stats-grid .crm-stat:nth-child(5) .crm-stat-icon { background: #f0f9ff !important; color: #0284c7 !important; }
 .crm-admin-stats-grid .crm-stat:nth-child(6) .crm-stat-icon { background: #fff1f2 !important; color: #e11d48 !important; }
 
-/* === Р•РґРёРЅС‹Р№ РґРµР»РѕРІРѕР№ РґРёР·Р°Р№РЅ РґР»СЏ РєР°Р±РёРЅРµС‚Р° РїРѕРєСѓРїР°С‚РµР»СЏ === */
+/* === Единый деловой дизайн для кабинета покупателя === */
 .crm-home-stats-2x2 .crm-stat {
     display: flex !important;
     flex-direction: row !important;
@@ -709,7 +709,7 @@ textarea:focus {
     box-shadow: var(--b2b-shadow);
 }
 
-/* === РџР»РёС‚РѕС‡РЅС‹Рµ РєРЅРѕРїРєРё РѕС‚С‡С‘С‚РѕРІ РІ 1 СЂСЏРґ + РІС‹СЂР°РІРЅРёРІР°РЅРёРµ РїСЂР°РІРѕР№ РєРѕР»РѕРЅРєРё === */
+/* === Плиточные кнопки отчётов в 1 ряд + выравнивание правой колонки === */
 .crm-home-col:last-child > .card:first-child {
     flex: 1 1 auto !important;
     display: flex;
@@ -803,7 +803,7 @@ textarea:focus {
     }
 }
 
-/* === 1px С„РёРѕР»РµС‚РѕРІР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ РѕР±РІРѕРґРєР°, СЃР»РµРґСѓСЋС‰Р°СЏ Р·Р° РєСѓСЂСЃРѕСЂРѕРј РЅР° РІСЃРµС… РєР»РёРєР°Р±РµР»СЊРЅС‹С… Р±Р»РѕРєР°С… === */
+/* === 1px фиолетовая градиентная обводка, следующая за курсором на всех кликабельных блоках === */
 .crm-stat-clickable,
 .crm-admin-stats-grid .crm-stat,
 .crm-home-stats-2x2 .crm-stat,
@@ -825,7 +825,7 @@ textarea:focus {
     --spot-size: 180px;
 }
 
-/* РўРѕРЅРєР°СЏ 1px С„РёРѕР»РµС‚РѕРІР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ СЂР°РјРєР° РІРѕРєСЂСѓРі РїРѕР·РёС†РёРё РєСѓСЂСЃРѕСЂР° */
+/* Тонкая 1px фиолетовая градиентная рамка вокруг позиции курсора */
 .crm-stat-clickable::before,
 .crm-admin-stats-grid .crm-stat::before,
 .crm-home-stats-2x2 .crm-stat::before,
@@ -878,7 +878,7 @@ textarea:focus {
     opacity: 1;
 }
 
-/* РђРєРєСѓСЂР°С‚РЅР°СЏ СЃРІРµС‚Р»Р°СЏ СЂР°РјРєР° Сѓ РёРєРѕРЅРѕРє РєР°Рє РЅР° СЂРµС„РµСЂРµРЅСЃРµ */
+/* Аккуратная светлая рамка у иконок как на референсе */
 .crm-admin-stats-grid .crm-stat .crm-stat-icon,
 .crm-home-stats-2x2 .crm-stat .crm-stat-icon,
 .crm-report-tile .crm-rt-icon {
@@ -897,7 +897,7 @@ textarea:focus {
     border-color: #bfdbfe !important;
 }
 
-/* === РљРѕРјР±РѕР±РѕРєСЃ РїРѕРґР±РѕСЂР° С‚РѕРІР°СЂР° (РІ СЃС‚РёР»Рµ MS Access: РІРІРѕРґ + в†‘/в†“ РёР»Рё Alt+в†“ + Enter) === */
+/* === Комбобокс подбора товара (в стиле MS Access: ввод + ↑/↓ или Alt+↓ + Enter) === */
 .crm-combo-wrap {
     position: relative;
     margin-bottom: 10px;
@@ -1030,7 +1030,7 @@ textarea:focus {
     .crm-combo-input { padding-right: 12px !important; }
 }
 
-/* РџРѕРґСЃРІРµС‚РєР° Р°РєС‚РёРІРЅРѕР№ СЃС‚СЂРѕРєРё РїСЂРё РЅР°РІРёРіР°С†РёРё СЃ РєР»Р°РІРёР°С‚СѓСЂС‹ РІ С‚Р°Р±Р»РёС†Р°С… РїРѕРґР±РѕСЂР° */
+/* Подсветка активной строки при навигации с клавиатуры в таблицах подбора */
 tr.crm-kbd-row-active td {
     background: #eef2ff !important;
 }
@@ -1038,11 +1038,12 @@ tr.crm-kbd-row-active td:first-child {
     box-shadow: inset 3px 0 0 #635bff;
 }
 
-/* === Р•РґРёРЅС‹Р№ С„РёРєСЃРёСЂРѕРІР°РЅРЅС‹Р№ СЂР°Р·РјРµСЂ Рё РІРЅСѓС‚СЂРµРЅРЅСЏСЏ РїСЂРѕРєСЂСѓС‚РєР° РґР»СЏ РІСЃРµС… РѕРєРѕРЅ СЃ С‚Р°Р±Р»РёС†Р°РјРё === */
+/* === Единый фиксированный размер и внутренняя прокрутка для всех окон с таблицами === */
 #orderModal .modal-content,
 #supplyDetailModal .modal-content,
 #adminNewOrderModal .modal-content,
-#adminNewSupplyModal .modal-content {
+#adminNewSupplyModal .modal-content,
+#supplyCostsModal .modal-content {
     width: min(1240px, 95vw) !important;
     max-width: min(1240px, 95vw) !important;
     height: min(86vh, 780px) !important;
@@ -1054,7 +1055,8 @@ tr.crm-kbd-row-active td:first-child {
 }
 
 #orderSummaryText,
-#supplyDetailBody {
+#supplyDetailBody,
+#supCostsBody {
     flex: 1 1 auto !important;
     min-height: 0 !important;
     display: flex !important;
@@ -1066,7 +1068,8 @@ tr.crm-kbd-row-active td:first-child {
 #orderModal div[style*="overflow-y: auto"],
 #supplyDetailModal div[style*="overflow-y: auto"],
 #adminNewOrderModal div[style*="overflow-y: auto"],
-#adminNewSupplyModal div[style*="overflow-y: auto"] {
+#adminNewSupplyModal div[style*="overflow-y: auto"],
+#supplyCostsModal .sc-table-scroll {
     flex: 1 1 auto !important;
     min-height: 220px !important;
     max-height: none !important;
@@ -1076,6 +1079,7 @@ tr.crm-kbd-row-active td:first-child {
 
 #orderModal div[style*="overflow-y: auto"] table thead th,
 #supplyDetailModal div[style*="overflow-y: auto"] table thead th,
+#supplyCostsModal .sc-table-scroll table thead th,
 #adminNewOrderModal div[style*="overflow-y: auto"] table thead th,
 #adminNewSupplyModal div[style*="overflow-y: auto"] table thead th {
     position: sticky;
@@ -1102,7 +1106,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === Р•РґРёРЅР°СЏ РїР°РЅРµР»СЊ РїР°РіРёРЅР°С†РёРё Рё РІС‹Р±РѕСЂР° СЂР°Р·РјРµСЂР° СЃС‚СЂР°РЅРёС†С‹ (25 / 50 / 100 / Р’СЃРµ) === */
+/* === Единая панель пагинации и выбора размера страницы (25 / 50 / 100 / Все) === */
 .crm-pager-bar {
     display: flex;
     align-items: center;
