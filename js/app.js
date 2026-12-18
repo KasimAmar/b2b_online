@@ -9682,6 +9682,13 @@ let editingSupplyDraft = null;
     var _crmTablePages = window._crmTablePages || (window._crmTablePages = {});
     var _crmTableSizes = null;
 
+    function ensureCrmTablePages() {
+        if (!_crmTablePages || typeof _crmTablePages !== 'object') {
+            _crmTablePages = window._crmTablePages || (window._crmTablePages = {});
+        }
+        return _crmTablePages;
+    }
+
     function ensureCrmTableSizes() {
         if (_crmTableSizes && typeof _crmTableSizes === 'object') return _crmTableSizes;
         try {
@@ -9709,13 +9716,13 @@ let editingSupplyDraft = null;
             if (typeof renderCatalog === 'function') renderCatalog(true);
             return;
         }
-        _crmTablePages[key] = 1;
+        ensureCrmTablePages()[key] = 1;
         const map = (window.CRM_TABLE_PAGER_MAP || {})[key];
         if (map) applyTablePagination(map.tbodyId, key);
     }
 
     function setCrmTablePage(key, nextPage) {
-        _crmTablePages[key] = Math.max(1, Number(nextPage) || 1);
+        ensureCrmTablePages()[key] = Math.max(1, Number(nextPage) || 1);
         const map = (window.CRM_TABLE_PAGER_MAP || {})[key];
         if (map) applyTablePagination(map.tbodyId, key);
     }
@@ -9744,10 +9751,11 @@ let editingSupplyDraft = null;
         const size = getCrmPageSize(key);
         const effSize = size > 0 ? size : Math.max(1, total);
         const totalPages = size > 0 ? (Math.ceil(total / effSize) || 1) : 1;
-        let page = _crmTablePages[key] || 1;
+        const pages = ensureCrmTablePages();
+        let page = pages[key] || 1;
         if (page > totalPages) page = totalPages;
         if (page < 1) page = 1;
-        _crmTablePages[key] = page;
+        pages[key] = page;
 
         const start = (page - 1) * effSize;
         const end = size > 0 ? Math.min(start + effSize, total) : total;
