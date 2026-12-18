@@ -5799,7 +5799,7 @@ async function restoreSupplyToTransit(supplyId) {
         const search = (document.getElementById('adminOrderProdSearch')?.value || '').trim().toLowerCase();
         const allMatches = (products || []).filter(p =>
             String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search)
-        );
+        ).sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
             ? `<tr><td colspan="10" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
