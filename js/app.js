@@ -5461,6 +5461,7 @@ async function restoreSupplyToTransit(supplyId) {
 
                     function navigate(page) {
             const isAdmin = page.startsWith('admin-');
+            document.body.classList.toggle('furnova-buyer', !isAdmin);
             const targetDomPage = page === 'admin-reserves' ? 'admin-journal' : page;
             const host = isAdmin ? adminPages : buyerPages;
                         host.querySelectorAll('.crm-page').forEach(p => {
@@ -5506,6 +5507,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         function setMode(mode, targetPage = null) {
             const isBuyer = mode !== 'admin';
+            document.body.classList.toggle('furnova-buyer', isBuyer);
             sidebar.querySelectorAll('[data-buyer-only]').forEach(x => {
                 if (x.id === 'crmBuyerLogoutBtn') x.style.display = (isBuyer && currentClient) ? 'flex' : 'none';
                 else x.style.display = isBuyer ? 'flex' : 'none';
