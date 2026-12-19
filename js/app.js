@@ -218,6 +218,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const reader = new FileReader();
         reader.onload = function(evt) {
             const dataUrl = evt.target.result;
+            if (file && (file.type === 'image/svg+xml' || /\.svg$/i.test(file.name || ''))) {
+                callback(dataUrl);
+                return;
+            }
             const img = new Image();
             img.onload = function() {
                 let w = img.width, h = img.height;
@@ -231,7 +235,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 canvas.height = h;
                 const ctx = canvas.getContext('2d');
                 ctx.drawImage(img, 0, 0, w, h);
-                const mime = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+                const mime = (file.type === 'image/png' || file.type === 'image/webp') ? 'image/png' : 'image/jpeg';
                 let out = mime === 'image/png' ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.82);
                 if (out.length > 350000) {
                     out = canvas.toDataURL('image/jpeg', 0.75);
