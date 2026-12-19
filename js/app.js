@@ -5106,16 +5106,16 @@ async function restoreSupplyToTransit(supplyId) {
                     '</div>' +
                     '<div class="card" id="crmAdminReportsCard" style="margin-bottom:0; flex:1 1 auto;">' +
                         '<div style="margin-bottom:12px;">' +
-                            '<h3 style="margin:0;">📊 Отчёты и выгрузки Excel</h3>' +
+                            '<h3 style="margin:0;">📈 Финансы, контроль и отчёты</h3>' +
                             '<div id="crmAdminReportsMarginSummary" style="font-size:12px; color:var(--text-muted); margin-top:4px; line-height:1.45;">Расчёт маржи появится после внесения цен закупки в поставках</div>' +
+                            '<div id="crmAdminAccountsStrip" data-page="admin-finance" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; cursor:pointer;" title="Открыть раздел «Финансы»"></div>' +
                         '</div>' +
                         '<div class="crm-report-tiles">' +
                             '<button type="button" class="crm-report-tile tile-green" onclick="exportAllSuppliesCostsExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span>Себестоимость<br>поставок</span></button>' +
-                            '<button type="button" class="crm-report-tile tile-blue" onclick="exportOrdersMarginExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span><span>Маржа по<br>заказам</span></button>' +
                             '<button type="button" class="crm-report-tile" style="border-color:#c7d2fe; background:#eef2ff; color:#3730a3;" onclick="openSalesAnalyticsModal()"><span class="crm-rt-icon" style="background:#e0e7ff; color:#4338ca;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span>Аналитика и<br>неликвид</span></button>' +
-                            '<button type="button" class="crm-report-tile" onclick="exportOrdersExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M9 12h6"/><path d="M9 16h6"/></svg></span><span>Заказы</span></button>' +
-                            '<button type="button" class="crm-report-tile" onclick="exportPaymentsExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span>Платежи</span></button>' +
-                            '<button type="button" class="crm-report-tile" onclick="exportSuppliesExcel()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18h2"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg></span><span>Поставки</span></button>' +
+                            '<button type="button" class="crm-report-tile tile-blue" onclick="openPaymentScheduleModal()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span>План оплат<br>и просрочки</span></button>' +
+                            '<button type="button" class="crm-report-tile" style="border-color:#fde68a; background:#fffbeb; color:#92400e;" onclick="openReorderSuggestModal()"><span class="crm-rt-icon" style="background:#fef3c7; color:#b45309;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></span><span>Заказать<br>дефицит</span></button>' +
+                            '<button type="button" class="crm-report-tile" onclick="openAddExpenseModal()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Новый<br>расход</span></button>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
@@ -5377,6 +5377,19 @@ async function restoreSupplyToTransit(supplyId) {
                             } else {
                                 repSumEl.textContent = 'Отгруженных заказов с рассчитанной себестоимостью пока нет';
                             }
+                        }
+                        const accStripEl = document.getElementById('crmAdminAccountsStrip');
+                        if (accStripEl && typeof computeFinanceAccountBalances === 'function') {
+                            const bals = computeFinanceAccountBalances();
+                            accStripEl.innerHTML = bals.map(b => {
+                                const neg = b.current < 0;
+                                const bg = neg ? '#fef2f2' : '#f8fafd';
+                                const bd = neg ? '#fecaca' : '#e2e8f0';
+                                const col = neg ? '#991b1b' : '#0f172a';
+                                return `<span style="display:inline-flex; align-items:center; gap:5px; padding:4px 10px; border-radius:999px; background:${bg}; border:1px solid ${bd}; font-size:12px; color:#475569;">` +
+                                    `<span>${escapeHtml(b.currency)}:</span> <strong style="color:${col};">${b.current.toFixed(2)}</strong>` +
+                                `</span>`;
+                            }).join('');
                         }
                         const adminRecentBody = document.getElementById('crmAdminRecentOrdersBody');
             if (adminRecentBody) {
