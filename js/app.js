@@ -12263,6 +12263,112 @@ function computeFinanceAccountBalances() {
     });
 }
 
+
+var _finSelectedMonth = 'all';
+var _finMonthNamesRu = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+
+function _finTsToMonthKey(ts) {
+    if (!ts || isNaN(ts)) return '';
+    const d = new Date(ts);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function _finFormatMonthKey(key) {
+    const m = String(key || '').match(/^(\d{4})-(\d{2})$/);
+    if (!m) return key || '—';
+    const moIdx = parseInt(m[2], 10) - 1;
+    return `${_finMonthNamesRu[moIdx] || m[2]} ${m[1]}`;
+}
+
+function computeMonthlyPnlData() {
+    const { expenses } = ensureFinanceState();
+    const eurRate = Number(settings && settings.eurRate) || 3.5;
+    const months = {};
+
+    const ensureM = (k) => {
+        if (!months[k]) {
+            months[k] = { key: k, ordersCount: 0, rev: 0, cost: 0, opex: 0, catTotals: {} };
+        }
+        return months[k];
+    };
+
+    const shipped = (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled');
+    shipped.forEach(o => {
+        const ts = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : 0);
+        const mk = _finTsToMonthKey(ts || Date.now());
+        const m = ensureM(mk);
+        m.ordersCount++;
+        const ordRate = Number(o.rate) || eurRate;
+        (o.items || []).forEach(it => {
+            const qty = Number(it.qty) > 0 ? Number(it.qty) : 0;
+            if (qty <= 0) return;
+            const unitPriceByn = Number(it.priceByn) > 0 ? Number(it.priceByn) : (Number(it.price) > 0 ? Number(it.price) : 0);
+            m.rev += unitPriceByn * qty;
+            const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(it.sku) : 0;
+            if (unitCostEur > 0) m.cost += unitCostEur * ordRate * qty;
+        });
+    });
+
+    expenses.forEach(e => {
+        if (!e) return;
+        const ts = _saParseRuDateTs(e.date, e.id > 1000000000000 ? e.id : 0);
+        const mk = _finTsToMonthKey(ts || Date.now());
+        const m = ensureM(mk);
+        const byn = _finToByn(e.amount, e.currency);
+        m.opex += byn;
+        const cat = e.category || 'Прочее';
+        m.catTotals[cat] = (m.catTotals[cat] || 0) + byn;
+    });
+
+    // Ensure current month always appears
+    ensureM(_finTsToMonthKey(Date.now()));
+
+    const list = Object.values(months)
+        .map(m => {
+            const rev = +m.rev.toFixed(2);
+            const cost = +m.cost.toFixed(2);
+            const gross = +(rev - cost).toFixed(2);
+            const grossPct = rev > 0 ? ((gross / rev) * 100) : 0;
+            const opex = +m.opex.toFixed(2);
+            const net = +(gross - opex).toFixed(2);
+            const netPct = rev > 0 ? ((net / rev) * 100) : 0;
+            return { ...m, label: _finFormatMonthKey(m.key), rev, cost, gross, grossPct, opex, net, netPct };
+        })
+        .sort((a, b) => b.key.localeCompare(a.key));
+
+    return list;
+}
+
+function setFinanceSelectedMonth(mk) {
+    _finSelectedMonth = mk || 'all';
+    renderAdminFinancePage();
+}
+
+function exportMonthlyPnlExcel() {
+    if (!requireXlsx()) return;
+    const months = computeMonthlyPnlData();
+    const wb = XLSX.utils.book_new();
+    const rows = [['Месяц', 'Отгрузок', 'Выручка без НДС, BYN', 'Себестоимость, BYN', 'Валовая маржа, BYN', 'Маржа, %', 'Ежедн. расходы, BYN', 'Чистая прибыль, BYN', 'Чистая рентабельность, %']];
+    let tOrd = 0, tRev = 0, tCost = 0, tGross = 0, tOpex = 0, tNet = 0;
+    months.forEach(m => {
+        tOrd += m.ordersCount; tRev += m.rev; tCost += m.cost; tGross += m.gross; tOpex += m.opex; tNet += m.net;
+        rows.push([m.label, m.ordersCount, m.rev, m.cost, m.gross, +m.grossPct.toFixed(1), m.opex, m.net, +m.netPct.toFixed(1)]);
+    });
+    rows.push(['ИТОГО ЗА ВЕСЬ ПЕРИОД', tOrd, +tRev.toFixed(2), +tCost.toFixed(2), +tGross.toFixed(2), tRev > 0 ? +((tGross / tRev) * 100).toFixed(1) : 0, +tOpex.toFixed(2), +tNet.toFixed(2), tRev > 0 ? +((tNet / tRev) * 100).toFixed(1) : 0]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Помесячно (P&L)');
+
+    const catAgg = {};
+    months.forEach(m => {
+        if (_finSelectedMonth !== 'all' && m.key !== _finSelectedMonth) return;
+        Object.entries(m.catTotals).forEach(([c, v]) => { catAgg[c] = (catAgg[c] || 0) + v; });
+    });
+    const cRows = [['Категория расходов', 'Сумма (~BYN)']];
+    Object.entries(catAgg).sort((a, b) => b[1] - a[1]).forEach(([c, v]) => cRows.push([c, +v.toFixed(2)]));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cRows), 'Расходы по категориям');
+
+    XLSX.writeFile(wb, `Отчет_PnL_помесячно_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
 function setFinanceTab(tab) {
     _finTab = tab;
     renderAdminFinancePage();
@@ -12403,57 +12509,100 @@ function renderAdminFinancePage() {
         return;
     }
 
-    // Вкладка P&L (Прибыль и отчёты)
-    const sa = typeof computeSalesAnalyticsData === 'function'
-        ? computeSalesAnalyticsData(_finFilters.periodDays, 90)
-        : { totalRev: 0, totalCost: 0, totalProfit: 0, totalMarginPct: 0, shippedOrdersCount: 0 };
+    // Вкладка P&L (Прибыль и отчёты — весь период + помесячно)
+    const monthlyList = computeMonthlyPnlData();
+    const monthOpts = monthlyList.map(m => `<option value="${escapeHtml(m.key)}" ${_finSelectedMonth === m.key ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('');
+
     const now = Date.now();
-    const minTs = _finFilters.periodDays > 0 ? (now - _finFilters.periodDays * 86400000) : 0;
+    const minTs = (_finSelectedMonth === 'all' && _finFilters.periodDays > 0) ? (now - _finFilters.periodDays * 86400000) : 0;
+    const minKey = minTs > 0 ? _finTsToMonthKey(minTs) : '';
+
+    let fOrders = 0, fRev = 0, fCost = 0, fOpex = 0;
     const catTotals = {};
-    let totalOpexByn = 0;
-    expenses.forEach(e => {
-        if (minTs > 0) {
-            const ts = _saParseRuDateTs(e.date, e.id > 1000000000000 ? e.id : 0);
-            if (ts > 0 && ts < minTs) return;
-        }
-        const byn = _finToByn(e.amount, e.currency);
-        totalOpexByn += byn;
-        const cat = e.category || 'Прочее';
-        catTotals[cat] = (catTotals[cat] || 0) + byn;
+    monthlyList.forEach(m => {
+        if (_finSelectedMonth !== 'all' && m.key !== _finSelectedMonth) return;
+        if (minKey && m.key < minKey) return;
+        fOrders += m.ordersCount;
+        fRev += m.rev;
+        fCost += m.cost;
+        fOpex += m.opex;
+        Object.entries(m.catTotals).forEach(([cat, val]) => {
+            catTotals[cat] = (catTotals[cat] || 0) + val;
+        });
     });
-    const netProfit = +(sa.totalProfit - totalOpexByn).toFixed(2);
-    const netMarginPct = sa.totalRev > 0 ? ((netProfit / sa.totalRev) * 100) : 0;
+    const fGross = +(fRev - fCost).toFixed(2);
+    const fGrossPct = fRev > 0 ? ((fGross / fRev) * 100) : 0;
+    const netProfit = +(fGross - fOpex).toFixed(2);
+    const netMarginPct = fRev > 0 ? ((netProfit / fRev) * 100) : 0;
+
+    let tOrd = 0, tRev = 0, tCost = 0, tGross = 0, tOpex = 0, tNet = 0;
+    const monthlyRowsHtml = monthlyList.map(m => {
+        tOrd += m.ordersCount; tRev += m.rev; tCost += m.cost; tGross += m.gross; tOpex += m.opex; tNet += m.net;
+        const isSel = _finSelectedMonth === m.key;
+        const netCol = m.net > 0.009 ? '#065f46' : (m.net < -0.009 ? '#991b1b' : '#475569');
+        const netBg = isSel ? 'background:#eff6ff;' : '';
+        return `<tr style="cursor:pointer; ${netBg}" onclick="setFinanceSelectedMonth('${escapeHtml(m.key)}')" title="Нажмите, чтобы показать детали за ${escapeHtml(m.label)}">` +
+            `<td><strong>${escapeHtml(m.label)}</strong>${isSel ? ' <span class="badge crm-badge-blue" style="font-size:10px;">выбран</span>' : ''}</td>` +
+            `<td class="crm-text-center">${m.ordersCount}</td>` +
+            `<td class="price-cell crm-text-right">${m.rev.toFixed(2)}${BYN_ICON}</td>` +
+            `<td class="price-cell crm-text-right">${m.cost.toFixed(2)}${BYN_ICON}</td>` +
+            `<td class="price-cell crm-text-right" style="color:${m.gross >= 0 ? '#1e40af' : '#991b1b'}; font-weight:600;">${m.gross >= 0 ? '+' : ''}${m.gross.toFixed(2)}${BYN_ICON} <span style="font-size:11px; color:#64748b;">(${m.grossPct.toFixed(1)}%)</span></td>` +
+            `<td class="price-cell crm-text-right" style="color:#991b1b;">${m.opex > 0 ? '−' + m.opex.toFixed(2) + BYN_ICON : '0.00'}</td>` +
+            `<td class="price-cell crm-text-right" style="color:${netCol}; font-weight:800;">${m.net > 0 ? '+' : ''}${m.net.toFixed(2)}${BYN_ICON} <span style="font-size:11px;">(${m.netPct.toFixed(1)}%)</span></td>` +
+        `</tr>`;
+    }).join('');
+    const totalGrossPct = tRev > 0 ? ((tGross / tRev) * 100) : 0;
+    const totalNetPct = tRev > 0 ? ((tNet / tRev) * 100) : 0;
+    const totalNetCol = tNet >= 0 ? '#065f46' : '#991b1b';
+
     const catRows = Object.entries(catTotals).sort((a, b) => b[1] - a[1]).map(([cat, sum]) => {
-        const pct = totalOpexByn > 0 ? (sum / totalOpexByn) * 100 : 0;
+        const pct = fOpex > 0 ? (sum / fOpex) * 100 : 0;
         return `<div style="margin-bottom:8px;">` +
             `<div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;"><span>${escapeHtml(cat)}</span><strong>−${sum.toFixed(2)}${BYN_ICON} (${pct.toFixed(1)}%)</strong></div>` +
             `<div style="height:6px; background:#f1f5f9; border-radius:99px; overflow:hidden;"><div style="height:100%; width:${Math.min(100, pct).toFixed(1)}%; background:#ef4444;"></div></div>` +
         `</div>`;
     }).join('');
 
+    const periodTitle = _finSelectedMonth !== 'all' ? _finFormatMonthKey(_finSelectedMonth) : 'Выбранный период';
     root.innerHTML = tabsHtml +
         `<div class="card" style="margin-bottom:14px;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">` +
-                `<h3 style="margin:0;">Отчёт о прибылях и убытках (P&L)</h3>` +
+                `<h3 style="margin:0;">Отчёт о прибылях и убытках (P&L) — ${escapeHtml(periodTitle)}</h3>` +
                 `<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
-                    `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
-                        `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
-                        `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
-                        `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
-                        `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
-                        `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
+                    `<select id="finMonthSelect" onchange="setFinanceSelectedMonth(this.value)" style="width:auto; min-height:32px; font-size:12.5px;">` +
+                        `<option value="all" ${_finSelectedMonth === 'all' ? 'selected' : ''}>Все месяцы</option>${monthOpts}` +
                     `</select>` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openSalesAnalyticsModal()">📊 Аналитика и неликвид</button>` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openPaymentScheduleModal()">📅 План оплат</button>` +
+                    (_finSelectedMonth === 'all'
+                        ? `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
+                            `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
+                            `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
+                            `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
+                            `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
+                            `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
+                          `</select>`
+                        : `<button type="button" class="btn btn-outline crm-btn-xs" onclick="setFinanceSelectedMonth('all')">↺ Все месяцы</button>`
+                    ) +
+                    `<button type="button" class="btn btn-success crm-btn-xs" onclick="exportMonthlyPnlExcel()">📊 Excel P&L</button>` +
                 `</div>` +
             `</div>` +
             `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px;" class="crm-fin-pnl-grid">` +
-                `<div style="background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#64748b; font-weight:600;">Выручка без НДС (${sa.shippedOrdersCount} отгр.)</div><div style="font-size:18px; font-weight:800; margin-top:3px;">${sa.totalRev.toFixed(2)}${BYN_ICON}</div></div>` +
-                `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#1e40af; font-weight:600;">Валовая маржа</div><div style="font-size:18px; font-weight:800; color:#1e3a8a; margin-top:3px;">${sa.totalProfit >= 0 ? '+' : ''}${sa.totalProfit.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${sa.totalMarginPct.toFixed(1)}%)</span></div></div>` +
-                `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#991b1b; font-weight:600;">Операционные расходы (~BYN)</div><div style="font-size:18px; font-weight:800; color:#991b1b; margin-top:3px;">−${totalOpexByn.toFixed(2)}${BYN_ICON}</div></div>` +
+                `<div style="background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#64748b; font-weight:600;">Выручка без НДС (${fOrders} отгр.)</div><div style="font-size:18px; font-weight:800; margin-top:3px;">${fRev.toFixed(2)}${BYN_ICON}</div></div>` +
+                `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#1e40af; font-weight:600;">Валовая маржа</div><div style="font-size:18px; font-weight:800; color:#1e3a8a; margin-top:3px;">${fGross >= 0 ? '+' : ''}${fGross.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${fGrossPct.toFixed(1)}%)</span></div></div>` +
+                `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#991b1b; font-weight:600;">Операционные расходы (~BYN)</div><div style="font-size:18px; font-weight:800; color:#991b1b; margin-top:3px;">−${fOpex.toFixed(2)}${BYN_ICON}</div></div>` +
                 `<div style="background:${netProfit >= 0 ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${netProfit >= 0 ? '#bbf7d0' : '#fecaca'}; border-radius:10px; padding:12px;"><div style="font-size:11px; color:${netProfit >= 0 ? '#166534' : '#991b1b'}; font-weight:600;">Чистая прибыль</div><div style="font-size:19px; font-weight:800; color:${netProfit >= 0 ? '#065f46' : '#991b1b'}; margin-top:3px;">${netProfit >= 0 ? '+' : ''}${netProfit.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${netMarginPct.toFixed(1)}%)</span></div></div>` +
             `</div>` +
             `<div><h4 style="margin:0 0 10px; font-size:14px; color:#334155;">Структура операционных расходов</h4>${catRows || '<div style="font-size:13px; color:#64748b;">Расходов за выбранный период нет.</div>'}</div>` +
+        `</div>` +
+        `<div class="card">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">` +
+                `<h3 style="margin:0; font-size:15px;">Помесячная сводка прибыли (нажмите на месяц для деталей)</h3>` +
+                `<span style="font-size:12px; color:#64748b;">Месяцев в учёте: <strong>${monthlyList.length}</strong></span>` +
+            `</div>` +
+            `<div style="overflow-x:auto;"><table>` +
+                `<thead><tr><th>Месяц</th><th class="crm-text-center">Отгрузок</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себестоимость</th><th class="crm-text-right">Валовая маржа</th><th class="crm-text-right">Ежедн. расходы</th><th class="crm-text-right">Чистая прибыль</th></tr></thead>` +
+                `<tbody>${monthlyRowsHtml}</tbody>` +
+                `<tfoot><tr style="background:#f8fafd; font-weight:700;"><td>ИТОГО ЗА ВЕСЬ ПЕРИОД</td><td class="crm-text-center">${tOrd}</td><td class="price-cell crm-text-right">${tRev.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right">${tCost.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:#1e40af;">${tGross >= 0 ? '+' : ''}${tGross.toFixed(2)}${BYN_ICON} (${totalGrossPct.toFixed(1)}%)</td><td class="price-cell crm-text-right" style="color:#991b1b;">−${tOpex.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:${totalNetCol}; font-size:14px;">${tNet >= 0 ? '+' : ''}${tNet.toFixed(2)}${BYN_ICON} (${totalNetPct.toFixed(1)}%)</td></tr></tfoot>` +
+            `</table></div>` +
         `</div>`;
 }
 
