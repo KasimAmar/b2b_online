@@ -2577,7 +2577,7 @@ body.furnova-buyer .crm-home-stats-2x2 .crm-stat::before,
 body.furnova-buyer .crm-report-tile::before,
 body.furnova-buyer .crm-reserve-box.crm-stat-clickable::before,
 body.furnova-buyer .crm-mini-metric.crm-stat-clickable::before {
-    padding: 1.5px !important;
+    padding: 1px !important;
     background: radial-gradient(
         170px circle at var(--mx, 50%) var(--my, 50%),
         #A47764 0%,
@@ -2585,4 +2585,24 @@ body.furnova-buyer .crm-mini-metric.crm-stat-clickable::before {
         #1A1A1A 60%,
         rgba(26, 26, 26, 0) 82%
     ) !important;
+}
+
+/* === FURNOVA SIDEBAR USER & BANNER BORDER CLEANUP === */
+body.furnova-buyer .crm-user {
+    color: #000000 !important;
+    border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+body.furnova-buyer .crm-user strong {
+    color: #000000 !important;
+}
+body.furnova-buyer .crm-user small {
+    color: #767676 !important;
+}
+body.furnova-buyer .crm-avatar {
+    background: #F5EFEA !important;
+    color: #A47764 !important;
+}
+body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
+    border: none !important;
+    border-left: none !important;
 }
