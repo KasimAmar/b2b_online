@@ -4731,7 +4731,7 @@ async function restoreSupplyToTransit(supplyId) {
               const dash = document.createElement('section');
         dash.id = 'crmBuyerDashboard';
         dash.innerHTML =
-            '<div class="crm-dashboard-banner"><div class="crm-banner-avatar">♙</div><div><h1 id="crmWelcome">Добро пожаловать!</h1><p>Ваш личный кабинет покупателя</p></div><div class="crm-banner-chip">Персональные условия сотрудничества</div></div>' +
+            '<div class="crm-dashboard-banner crm-furnova-banner"><div class="crm-banner-logo" id="crmBuyerBannerLogo"></div><div class="crm-banner-copy"><h1 id="crmWelcome">Добро пожаловать!</h1><p>Ваш личный кабинет покупателя</p></div><div class="crm-banner-chip">Персональные условия сотрудничества</div></div>' +
 
             '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
@@ -5133,6 +5133,15 @@ async function restoreSupplyToTransit(supplyId) {
             const supplierName = settings?.companyName || 'Поставщик';
             const welcome = document.getElementById('crmWelcome');
             if (welcome) welcome.textContent = 'Здравствуйте, ' + clientName + '!';
+            const bannerLogo = document.getElementById('crmBuyerBannerLogo');
+            if (bannerLogo) {
+                if (settings && settings.logo) {
+                    bannerLogo.innerHTML = `<img src="${escapeHtml(settings.logo)}" alt="${escapeHtml(supplierName)}">`;
+                } else {
+                    const fallbackLabel = escapeHtml((settings && settings.companyName && !/ТехноОпт/i.test(settings.companyName)) ? settings.companyName : 'FURNOVA');
+                    bannerLogo.innerHTML = `<span class="crm-banner-logo-text">${fallbackLabel}</span>`;
+                }
+            }
 
             const buyerLogoutBtn = document.getElementById('crmBuyerLogoutBtn');
             if (buyerLogoutBtn) buyerLogoutBtn.style.display = (!isAdmin && currentClient) ? 'flex' : 'none';
