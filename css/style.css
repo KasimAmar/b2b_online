@@ -2498,3 +2498,69 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
         padding: 6px 10px !important;
     }
 }
+
+/* === FURNOVA SOFT CORNERS & MINI SHADOWS === */
+body.furnova-buyer .card,
+body.furnova-buyer .crm-stat,
+body.furnova-buyer .crm-mini-metric,
+body.furnova-buyer .crm-reserve-box,
+body.furnova-buyer .modal-content {
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+}
+body.furnova-buyer .crm-stat-clickable:hover {
+    border-color: rgba(164, 119, 100, 0.45) !important;
+    box-shadow: 0 4px 14px rgba(164, 119, 100, 0.14) !important;
+}
+body.furnova-buyer .btn,
+body.furnova-buyer .btn-outline,
+body.furnova-buyer .btn-success,
+body.furnova-buyer .btn-danger,
+body.furnova-buyer input,
+body.furnova-buyer select,
+body.furnova-buyer textarea,
+body.furnova-buyer .crm-nav button,
+body.furnova-buyer .crm-side-switch button,
+body.furnova-buyer .cart-qty-btn,
+body.furnova-buyer .crm-toast {
+    border-radius: 8px !important;
+}
+body.furnova-buyer .crm-nav button.active::before {
+    border-radius: 0 3px 3px 0 !important;
+    top: 6px !important;
+    bottom: 6px !important;
+}
+body.furnova-buyer .badge {
+    border-radius: 6px !important;
+}
+body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
+    border-radius: 12px !important;
+    border-color: rgba(111, 81, 69, 0.18) !important;
+    box-shadow: 0 4px 14px rgba(111, 81, 69, 0.14) !important;
+}
+body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
+    border-radius: 8px !important;
+}
+body.furnova-buyer .crm-stat-icon {
+    border-radius: 8px !important;
+}
+body.furnova-buyer .crm-sidebar {
+    border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+body.furnova-buyer .crm-brand {
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+body.furnova-buyer .crm-side-switch {
+    border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
+}
+@media (max-width: 768px) {
+    body.furnova-buyer.crm-redesigned .crm-mobile-topbar {
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
+    }
+    body.furnova-buyer #crmBurgerBtn,
+    body.furnova-buyer #crmMobileRoleChip {
+        border-radius: 8px !important;
+    }
+}
