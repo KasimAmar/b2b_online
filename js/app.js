@@ -248,7 +248,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         reader.readAsDataURL(file);
     }
 
-    const DEFAULT_SETTINGS = { companyName: "ООО «ТехноОпт Трейд»", phone: "", minOrder: 0, eurRate: 3.50, rateMarkup: 3, logo: "" };
+    const DEFAULT_SETTINGS = { companyName: "ООО «ТехноОпт Трейд»", phone: "", minOrder: 0, eurRate: 3.50, rateMarkup: 3, logo: "", logoSquare: "" };
     const DEFAULT_CLIENTS = [{ id: 1, name: "Клиент 1", requisites: "", code: "1001", discount: 0, delayDays: 0 }];
     const DEFAULT_PRODUCTS = [
         { sku: "БЛ-1050", name: "Болт с шестигранной головкой М10х50 оц. (уп. 100 шт)", category: "Крепеж", price: 24.50, stock: 100, weight: 2.8 },
@@ -1052,8 +1052,20 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (document.getElementById('adminPromoText')) document.getElementById('adminPromoText').value = settings.promoText ?? 'Получите дополнительную скидку 5% при заказе от 500 руб.';
         const clearPromoBtn = document.getElementById('clearPromoImgBtn');
         if (clearPromoBtn) clearPromoBtn.style.display = settings.promoImage ? 'inline-block' : 'none';
+        ensureSquareLogoSettingsField();
         const clearLogoBtn = document.getElementById('clearLogoBtn');
         if (clearLogoBtn) clearLogoBtn.style.display = settings.logo ? 'inline-block' : 'none';
+        const clearSqBtn = document.getElementById('clearLogoSquareBtn');
+        if (clearSqBtn) clearSqBtn.style.display = settings.logoSquare ? 'inline-block' : 'none';
+        const sqPrev = document.getElementById('adminLogoSquarePreview');
+        if (sqPrev) {
+            if (settings.logoSquare) {
+                sqPrev.src = settings.logoSquare;
+                sqPrev.style.display = 'block';
+            } else {
+                sqPrev.style.display = 'none';
+            }
+        }
 
         updateRatePreview();
         const hintEl = document.getElementById('settingsSummaryHint');
@@ -1754,6 +1766,42 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         });
     }
     function clearLogoImage() { settings.logo = ''; const inp = document.getElementById('adminLogoInput'); if (inp) inp.value = ''; safeStorageSet('b2b_settings', settings); applySettingsToUI(); }
+    function ensureSquareLogoSettingsField() {
+        const logoInp = document.getElementById('adminLogoInput');
+        if (!logoInp || document.getElementById('adminLogoSquareInput')) return;
+        const mainGroup = logoInp.closest('.form-group');
+        if (!mainGroup || !mainGroup.parentElement) return;
+        const lbl = mainGroup.querySelector('label[for="adminLogoInput"]');
+        if (lbl) lbl.textContent = 'Логотип в боковом меню (горизонтальный, SVG/PNG)';
+        const wrap = document.createElement('div');
+        wrap.className = 'form-group';
+        wrap.id = 'adminLogoSquareGroup';
+        wrap.innerHTML =
+            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                '<label for="adminLogoSquareInput" style="margin:0;">Второй логотип для баннера (квадрат 200×200, SVG/PNG)</label>' +
+                '<button type="button" id="clearLogoSquareBtn" onclick="clearSquareLogoImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:10px;">' +
+                '<input type="file" id="adminLogoSquareInput" accept="image/*" onchange="handleSquareLogoUpload(event)" style="flex:1; padding:5px 8px; min-height:39px; font-size:13px;">' +
+                '<img id="adminLogoSquarePreview" alt="Квадратный логотип" style="display:none; width:39px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:3px; flex-shrink:0;">' +
+            '</div>';
+        mainGroup.parentElement.insertBefore(wrap, mainGroup.nextSibling);
+    }
+    function handleSquareLogoUpload(e) {
+        const file = e.target.files[0]; if (!file) return;
+        compressImageFile(file, 200, 200, function(compressed) {
+            settings.logoSquare = compressed;
+            safeStorageSet('b2b_settings', settings);
+            applySettingsToUI();
+        });
+    }
+    function clearSquareLogoImage() {
+        settings.logoSquare = '';
+        const inp = document.getElementById('adminLogoSquareInput');
+        if (inp) inp.value = '';
+        safeStorageSet('b2b_settings', settings);
+        applySettingsToUI();
+    }
 
     let _clientSaldoFilter = 'all';
     function setClientSaldoFilter(mode) {
@@ -5144,8 +5192,9 @@ async function restoreSupplyToTransit(supplyId) {
             if (welcome) welcome.textContent = 'Здравствуйте, ' + clientName + '!';
             const bannerLogo = document.getElementById('crmBuyerBannerLogo');
             if (bannerLogo) {
-                if (settings && settings.logo) {
-                    bannerLogo.innerHTML = `<img src="${escapeHtml(settings.logo)}" alt="${escapeHtml(supplierName)}">`;
+                const bannerLogoSrc = (settings && settings.logoSquare) ? settings.logoSquare : (settings && settings.logo ? settings.logo : '');
+                if (bannerLogoSrc) {
+                    bannerLogo.innerHTML = `<img src="${escapeHtml(bannerLogoSrc)}" alt="${escapeHtml(supplierName)}">`;
                 } else {
                     const fallbackLabel = escapeHtml((settings && settings.companyName && !/ТехноОпт/i.test(settings.companyName)) ? settings.companyName : 'FURNOVA');
                     bannerLogo.innerHTML = `<span class="crm-banner-logo-text">${fallbackLabel}</span>`;
