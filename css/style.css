@@ -2564,3 +2564,25 @@ body.furnova-buyer .crm-side-switch {
         border-radius: 8px !important;
     }
 }
+
+/* === FURNOVA CURSOR-TRACKING SPOTLIGHT BORDER === */
+body.furnova-buyer .crm-stat-clickable:hover,
+body.furnova-buyer .crm-reserve-box.crm-stat-clickable:hover,
+body.furnova-buyer .crm-home-stats-2x2 .crm-stat:hover {
+    border-color: rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06) !important;
+}
+body.furnova-buyer .crm-stat-clickable::before,
+body.furnova-buyer .crm-home-stats-2x2 .crm-stat::before,
+body.furnova-buyer .crm-report-tile::before,
+body.furnova-buyer .crm-reserve-box.crm-stat-clickable::before,
+body.furnova-buyer .crm-mini-metric.crm-stat-clickable::before {
+    padding: 1.5px !important;
+    background: radial-gradient(
+        170px circle at var(--mx, 50%) var(--my, 50%),
+        #A47764 0%,
+        #3A3330 38%,
+        #1A1A1A 60%,
+        rgba(26, 26, 26, 0) 82%
+    ) !important;
+}
