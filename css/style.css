@@ -2413,6 +2413,7 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-logo img {
     max-height: 100% !important;
     object-fit: contain !important;
     display: block !important;
+    filter: brightness(0) invert(1) !important;
 }
 body.furnova-buyer #crmBuyerDashboard .crm-banner-logo-text {
     color: #A47764 !important;
