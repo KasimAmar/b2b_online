@@ -580,7 +580,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     `</div>` +
                     `<div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap; padding-top:6px; border-top:1px solid #e2e8f0;">` +
                         `<span style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px;">` +
-                            `<span style="color:#1e40af; font-weight:600;">Курс EUR/BYN:</span> <strong>${_rate.toFixed(4)}</strong>` +
+                            `<span style="color:#2C2C2C; font-weight:600;">Курс EUR/BYN:</span> <strong>${_rate.toFixed(4)}</strong>` +
                         `</span>` +
                         `<div style="display:flex; align-items:center; gap:8px; flex:1 1 260px;">` +
                             `<label for="shipOrderTtnInput" style="font-size:12.5px; font-weight:600; color:#334155; white-space:nowrap;">№ ТТН / накладной:</label>` +
@@ -592,7 +592,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                     `<div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">Сумма EUR (с НДС):</span><strong>${_sumEur.toFixed(2)} EUR</strong></div>` +
                     `<div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">Сумма BYN (без НДС):</span><strong>${_sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
                     `<div style="display:flex; justify-content:space-between;"><span style="color:#64748b;">НДС (20%):</span><strong>${_vatSum.toFixed(2)}${BYN_ICON}</strong></div>` +
-                    `<div style="display:flex; justify-content:space-between; font-size:14.5px; padding-top:4px; margin-top:2px; border-top:1px solid #f1f5f9;"><strong>Всего с НДС:</strong><strong style="color:#2563eb;">${_totalWithVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                    `<div style="display:flex; justify-content:space-between; font-size:14.5px; padding-top:4px; margin-top:2px; border-top:1px solid #f1f5f9;"><strong>Всего с НДС:</strong><strong style="color:#2C2C2C;">${_totalWithVat.toFixed(2)}${BYN_ICON}</strong></div>` +
                     `<div style="display:flex; justify-content:space-between; font-size:12.5px;"><span style="color:#64748b;">Оплачено / Остаток:</span><span><strong style="color:#059669;">${_payInfo.paid.toFixed(2)}</strong> / <strong style="color:${_payInfo.left > 0.009 ? '#dc2626' : '#059669'};">${_payInfo.left.toFixed(2)}${BYN_ICON}</strong></span></div>` +
                     `<div style="display:flex; justify-content:space-between; font-size:12px;"><span style="color:#64748b;">Общий вес:</span><span style="color:#475569;">${_totalWeight.toFixed(2)} кг</span></div>` +
                 `</div>` +
@@ -1232,7 +1232,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             const pr = parseFloat(p.price) || 0;
             const baseEur = pr.toFixed(2);
             const personalEur = (pr * (1 - discount / 100)).toFixed(2);
-            return `<tr><td class="crm-text-center">${idx + 1}</td><td style="white-space:nowrap;">${escapeHtml(p.sku)}</td><td>${escapeHtml(p.name)}</td><td class="crm-text-center">${escapeHtml(p.unit || 'шт.')}</td><td style="text-align:right;white-space:nowrap;">${baseEur}</td><td style="text-align:right;white-space:nowrap;font-weight:700;color:#1e40af;">${personalEur}</td></tr>`;
+            return `<tr><td class="crm-text-center">${idx + 1}</td><td style="white-space:nowrap;">${escapeHtml(p.sku)}</td><td>${escapeHtml(p.name)}</td><td class="crm-text-center">${escapeHtml(p.unit || 'шт.')}</td><td style="text-align:right;white-space:nowrap;">${baseEur}</td><td style="text-align:right;white-space:nowrap;font-weight:700;color:#2C2C2C;">${personalEur}</td></tr>`;
         }).join('');
         const logoHtml = settings.logo ? `<img src="${escapeHtml(settings.logo)}" style="max-height:60px;max-width:240px;margin-bottom:8px;display:block;">` : '';
         const printWin = window.open('', '_blank', 'width=900,height=700');
@@ -1240,7 +1240,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const siteHref = settings.website ? (settings.website.startsWith('http') ? settings.website : 'https://' + settings.website) : '';
         printWin.document.write('<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><title>Прайс-лист</title>' +
             '<style>@page{size:A4 portrait;margin:0;}*{box-sizing:border-box;}body{font-family:Arial,sans-serif;font-size:11px;color:#000;margin:0;padding:0 14mm;}' +
-            '.header-info{padding-top:12mm;margin-bottom:12px;line-height:1.4;font-size:11px;}.header-info a{color:#1e40af;}' +
+            '.header-info{padding-top:12mm;margin-bottom:12px;line-height:1.4;font-size:11px;}.header-info a{color:#2C2C2C;}' +
             '.title{text-align:center;font-size:14px;font-weight:bold;margin:10px 0 4px;}.subtitle{font-style:italic;font-size:11px;margin-bottom:6px;}' +
             'table{width:100%;border-collapse:collapse;table-layout:fixed;}th,td{border:1px solid #000;padding:4px 6px;vertical-align:middle;word-wrap:break-word;}' +
             'th{background:#f3f4f6;font-weight:bold;text-align:center;font-size:10px;}thead{display:table-header-group;}tfoot{display:table-footer-group;}' +
@@ -1533,9 +1533,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
             let splitBadge = '';
             if (preorderQty > 0 && stockQty > 0) {
-                splitBadge = `<div style="margin-top:3px; font-size:11px; color:#1e40af; background:#eff6ff; padding:2px 6px; border-radius:4px; display:inline-block;">📦 ${stockQty} ${escapeHtml(u)} со склада + ⏳ ${preorderQty} ${escapeHtml(u)} под заказ</div>`;
+                splitBadge = `<div style="margin-top:3px; font-size:11px; color:#2C2C2C; background:#eff6ff; padding:2px 6px; border-radius:4px; display:inline-block;">📦 ${stockQty} ${escapeHtml(u)} со склада + ⏳ ${preorderQty} ${escapeHtml(u)} под заказ</div>`;
             } else if (preorderQty > 0) {
-                splitBadge = `<div style="margin-top:3px; font-size:11px; color:#1e40af; background:#eff6ff; padding:2px 6px; border-radius:4px; display:inline-block;">⏳ Под заказ: ${preorderQty} ${escapeHtml(u)} (${escapeHtml(term)})</div>`;
+                splitBadge = `<div style="margin-top:3px; font-size:11px; color:#2C2C2C; background:#eff6ff; padding:2px 6px; border-radius:4px; display:inline-block;">⏳ Под заказ: ${preorderQty} ${escapeHtml(u)} (${escapeHtml(term)})</div>`;
             }
 
             itemsCount++; totalQty += qty; totalWeight += (prod.weight || 0) * qty; subtotal += rowSum;
@@ -1614,7 +1614,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         currentOrderId = newOrder.id;
 
         const preorderHtml = hasPreorder
-            ? `<div style="background:#eff6ff; color:#1e40af; padding:8px 10px; border-radius:6px; margin-top:8px; font-size:13px;">⏳ <strong>Внимание:</strong> ${totalPreorderUnits} ед. оформлены <strong>под заказ</strong> (ориентировочный срок поставки: ${escapeHtml(term)}). Наличие со склада (${totalStockUnits} ед.) поставлено в резерв.</div>`
+            ? `<div style="background:#eff6ff; color:#2C2C2C; padding:8px 10px; border-radius:6px; margin-top:8px; font-size:13px;">⏳ <strong>Внимание:</strong> ${totalPreorderUnits} ед. оформлены <strong>под заказ</strong> (ориентировочный срок поставки: ${escapeHtml(term)}). Наличие со склада (${totalStockUnits} ед.) поставлено в резерв.</div>`
             : '';
 
         renderBuyerOrderCard(newOrder, `Счёт № ${invoiceNum} успешно сформирован`, false);
@@ -2909,7 +2909,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                      const termsHint = o.paymentTermText ? `<div style="font-size:11px; color:var(--text-muted); margin-top:3px;">${escapeHtml(o.paymentTermText)} • ${escapeHtml(o.deliveryTermText || '')}</div>` : '';
             const totalStockInOrder = o.items.reduce((sum, i) => sum + (i.stockQty !== undefined ? Number(i.stockQty) : Number(i.qty)), 0);
             const isPurePreorder = o.hasPreorder && totalStockInOrder === 0;
-            const shipMeta = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${escapeHtml(o.shippedAt || '')}${o.ttnNumber ? ` (ТТН: ${escapeHtml(o.ttnNumber)})` : ''}</div>` : '';
+            const shipMeta = o.isShipped ? `<div style="font-size:11px; color:#2C2C2C; margin-top:3px;">🚚 Отгружен ${escapeHtml(o.shippedAt || '')}${o.ttnNumber ? ` (ТТН: ${escapeHtml(o.ttnNumber)})` : ''}</div>` : '';
 
             const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
             const payBadgeHtml = isPartial
@@ -3146,7 +3146,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
 
         _orderPayModalOrderId = order.id;
         const modal = ensureOrderPayModal();
-        document.getElementById('orderPayModalTitle').innerHTML = `💳 ${paid > 0 ? 'Доплата' : 'Внесение оплаты'} — <span style="color:#2563eb;">счёт № ${escapeHtml(order.invoiceNum)}</span>`;
+        document.getElementById('orderPayModalTitle').innerHTML = `💳 ${paid > 0 ? 'Доплата' : 'Внесение оплаты'} — <span style="color:#2C2C2C;">счёт № ${escapeHtml(order.invoiceNum)}</span>`;
         document.getElementById('orderPayInfoStrip').innerHTML =
             `<div><div style="color:#64748b; font-size:11px;">Покупатель</div><strong style="color:#0f172a;">${escapeHtml(order.clientName || '—')}</strong></div>` +
             `<div><div style="color:#64748b; font-size:11px;">Всего по счёту</div><strong>${total.toFixed(2)}${BYN_ICON}</strong></div>` +
@@ -3267,7 +3267,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             const payLeftHint = isPartial
                 ? `<div style="font-size:11px; color:#b45309; margin-top:3px;">Остаток к оплате: <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>`
                 : '';
-            const shipNote = o.isShipped ? `<div style="font-size:11px; color:#1e40af; margin-top:3px;">🚚 Отгружен ${escapeHtml(o.shippedAt || '')}${o.ttnNumber ? ` (ТТН: ${escapeHtml(o.ttnNumber)})` : ''}</div>` : '';
+            const shipNote = o.isShipped ? `<div style="font-size:11px; color:#2C2C2C; margin-top:3px;">🚚 Отгружен ${escapeHtml(o.shippedAt || '')}${o.ttnNumber ? ` (ТТН: ${escapeHtml(o.ttnNumber)})` : ''}</div>` : '';
 
             const expTime = Number(o.expiresAt);
             const hasValidExp = !isNaN(expTime) && expTime > 0;
@@ -3489,8 +3489,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             let noteBadge = '';
             if (it.preorderQty > 0) {
                 noteBadge = it.stockQty > 0
-                    ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#1e40af; font-size:11px;">📦 ${it.stockQty} склад + ${it.preorderQty} под заказ (${escapeHtml(term)})</span></div>`
-                    : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:11px;">Под заказ (${escapeHtml(term)})</span></div>`;
+                    ? `<div style="margin-top:3px;"><span class="badge" style="background:#eff6ff; color:#2C2C2C; font-size:11px;">📦 ${it.stockQty} склад + ${it.preorderQty} под заказ (${escapeHtml(term)})</span></div>`
+                    : `<div style="margin-top:3px;"><span class="badge" style="background:#e0e7ff; color:#2C2C2C; font-size:11px;">Под заказ (${escapeHtml(term)})</span></div>`;
             }
 
             return `<tr>` +
@@ -3513,7 +3513,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         const totalBynVat = order.totalWithVat !== undefined ? Number(order.totalWithVat) : +(sumBynNoVat + vatByn).toFixed(2);
 
         const shipLine = order.isShipped
-            ? `<div style="grid-column:1 / -1; color:#1e40af; font-size:12px;">Отгружен: <strong>${escapeHtml(order.shippedAt || '')}</strong>${order.ttnNumber ? ` • ТТН: <strong>${escapeHtml(order.ttnNumber)}</strong>` : ''}</div>`
+            ? `<div style="grid-column:1 / -1; color:#2C2C2C; font-size:12px;">Отгружен: <strong>${escapeHtml(order.shippedAt || '')}</strong>${order.ttnNumber ? ` • ТТН: <strong>${escapeHtml(order.ttnNumber)}</strong>` : ''}</div>`
             : '';
         const payRow = paid > 0
             ? `<div style="display:flex; justify-content:space-between; margin-top:4px; padding-top:4px; border-top:1px dashed var(--border); font-size:12px;"><span class="crm-muted">Оплачено / Остаток:</span><span><strong style="color:var(--success);">${paid.toFixed(2)}${BYN_ICON}</strong> / <strong>${left.toFixed(2)}${BYN_ICON}</strong></span></div>`
@@ -3539,7 +3539,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                             `</div>` +
                         `</div>` +
                         `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:8px; background:#fff; border:1px solid #dbeafe; padding:6px 12px; border-radius:8px; font-size:12px;">` +
-                            `<span style="color:#1e40af; font-weight:600;">Курс на момент заказа:</span>` +
+                            `<span style="color:#2C2C2C; font-weight:600;">Курс на момент заказа:</span>` +
                             `<strong style="color:#0f172a;">${docRate.toFixed(4)} BYN/EUR</strong>` +
                         `</div>` +
                     `</div>` +
@@ -3693,7 +3693,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
             const reqInputStyle = (d.isShipped || isReadOnly)
                 ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
-                : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#1769e8;';
+                : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#2C2C2C;';
             const naklInputStyle = !d.isShipped
                 ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0;'
                 : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
@@ -3702,7 +3702,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 `<td style="max-width:250px;">` +
                     `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
-                    `${Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${it.batchAllocations.map(a => `<span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:10.5px; padding:1px 6px;">${a.gtdNum ? 'ГТД: ' + escapeHtml(a.gtdNum) : 'Без ГТД'} (Приход №${escapeHtml(a.docNum)} — ${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('')}</div>` : ''}` +
+                    `${Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${it.batchAllocations.map(a => `<span class="badge" style="background:#eff6ff; color:#2C2C2C; border:1px solid #bfdbfe; font-size:10.5px; padding:1px 6px;">${a.gtdNum ? 'ГТД: ' + escapeHtml(a.gtdNum) : 'Без ГТД'} (Приход №${escapeHtml(a.docNum)} — ${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('')}</div>` : ''}` +
                 `</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
@@ -3764,7 +3764,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                             `</div>` +
                         `</div>` +
                         `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:6px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:4px 8px; border-radius:7px;">` +
-                            `<span style="font-size:11px; font-weight:700; color:#1e40af;">Курс EUR/BYN:</span>` +
+                            `<span style="font-size:11px; font-weight:700; color:#2C2C2C;">Курс EUR/BYN:</span>` +
                             `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:76px; min-height:26px; height:26px; max-height:26px; padding:0 6px; font-size:12px; font-weight:700; text-align:center; box-sizing:border-box;">` +
                             (!isReadOnly ? `<button type="button" class="btn btn-outline" style="height:26px; min-height:26px; max-height:26px; line-height:1; padding:0 10px; font-size:11px; font-weight:600; border-radius:6px; box-sizing:border-box;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                         `</div>` +
@@ -3887,8 +3887,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
             let note = '';
             if (item.preorderQty > 0) {
                 note = item.stockQty > 0
-                    ? `<div style="font-size:10px;color:#1e40af;">Со склада: ${item.stockQty} ${escapeHtml(item.unit || 'шт.')}; Под заказ: ${item.preorderQty} (${escapeHtml(term)})</div>`
-                    : `<div style="font-size:10px;color:#1e40af;">Под заказ (~${escapeHtml(term)})</div>`;
+                    ? `<div style="font-size:10px;color:#2C2C2C;">Со склада: ${item.stockQty} ${escapeHtml(item.unit || 'шт.')}; Под заказ: ${item.preorderQty} (${escapeHtml(term)})</div>`
+                    : `<div style="font-size:10px;color:#2C2C2C;">Под заказ (~${escapeHtml(term)})</div>`;
             }
             return `<tr>
                 <td class="crm-text-center">${idx++}</td>
@@ -5145,7 +5145,7 @@ async function restoreSupplyToTransit(supplyId) {
                         '<span style="position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:11px; font-weight:700; pointer-events:none;">%</span>' +
                     '</div>' +
                     '<span id="effectiveRatePreview" style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; padding:0 4px;"></span>' +
-                    '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#1769e8; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
+                    '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
                 '</div>' +
             '</div>' +
             '<div class="crm-analytics-strip">' +
@@ -6011,7 +6011,7 @@ async function restoreSupplyToTransit(supplyId) {
                 return {
                     sortId: item.sortId,
                     type: 'Накл',
-                    badgeStyle: 'background:#dbeafe; color:#1e40af;',
+                    badgeStyle: 'background:#dbeafe; color:#2C2C2C;',
                     invoiceNum: o.invoiceNum,
                     orderId: o.id,
                     docNum: o.ttnNumber || '—',
@@ -6220,7 +6220,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">' +
                     `<span>Приход: <strong class="crm-success">${totalPrihod.toFixed(2)}${BYN_ICON}</strong></span>` +
-                    `<span>Расход: <strong style="color:#1e40af;">${totalRashod.toFixed(2)}${BYN_ICON}</strong></span>` +
+                    `<span>Расход: <strong style="color:#2C2C2C;">${totalRashod.toFixed(2)}${BYN_ICON}</strong></span>` +
                     `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
                 '</div>' +
             '</div>';
@@ -7815,7 +7815,7 @@ async function restoreSupplyToTransit(supplyId) {
                 return {
                     sortId: item.sortId,
                     type: 'Приход',
-                    badgeStyle: 'background:#dbeafe; color:#1e40af;',
+                    badgeStyle: 'background:#dbeafe; color:#2C2C2C;',
                     badgeClick: `viewSupplyDetails(${x.id})`,
                     badgeTitle: 'Открыть и редактировать приходную накладную',
                     docTitle: `<a class="crm-doc-link" href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" title="Открыть и редактировать приходную накладную">№ ${escapeHtml(x.docNum || x.id)}</a>`,
@@ -7980,7 +7980,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
                 '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">' +
                     `<span>Оплачено: <strong class="crm-success">${totalPaidOut.toFixed(2)} ${curr}</strong></span>` +
-                    `<span>Поставлено: <strong style="color:#1e40af;">${totalReceivedIn.toFixed(2)} ${curr}</strong></span>` +
+                    `<span>Поставлено: <strong style="color:#2C2C2C;">${totalReceivedIn.toFixed(2)} ${curr}</strong></span>` +
                     `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
                 '</div>' +
             '</div>';
@@ -8654,7 +8654,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '<tr id="supplyTableFooterRow" style="position:sticky; bottom:0; background:#f8fafd; border-top:2px solid #cbd5e1; z-index:2;">' +
                     '<td colspan="5" style="text-align:right; font-weight:700; font-size:13px; color:#334155; padding:10px 12px;">Итого по инвойсу:</td>' +
                     '<td id="supplyTableTotalUnits" style="text-align:center; font-weight:700; font-size:13px; color:#0f172a; padding:10px 8px; font-variant-numeric:tabular-nums;">0</td>' +
-                    '<td id="supplyTableTotalSum" style="text-align:right; font-weight:700; font-size:13.5px; color:#2563eb; padding:10px 12px; white-space:nowrap; font-variant-numeric:tabular-nums;">0.00 EUR</td>' +
+                    '<td id="supplyTableTotalSum" style="text-align:right; font-weight:700; font-size:13.5px; color:#2C2C2C; padding:10px 12px; white-space:nowrap; font-variant-numeric:tabular-nums;">0.00 EUR</td>' +
                 '</tr>';
         }
         const search = (document.getElementById('supplyProdSearch')?.value || '').trim().toLowerCase();
@@ -8943,7 +8943,7 @@ let editingSupplyDraft = null;
 
             const reqStyle = isReceived
                 ? 'width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
-                : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#1769e8;';
+                : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#2C2C2C;';
             const recStyle = !isReceived
                 ? 'width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0;'
                 : 'width:70px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
@@ -9503,7 +9503,7 @@ let editingSupplyDraft = null;
                     sortTs: parseRuDateToTs(dateStr, s.id || 0),
                     group: isReceived ? 'in' : 'transit',
                     badgeText: isReceived ? 'Приход' : 'В пути',
-                    badgeStyle: isReceived ? 'background:#d1fae5; color:#065f46;' : 'background:#e0e7ff; color:#1e40af;',
+                    badgeStyle: isReceived ? 'background:#d1fae5; color:#065f46;' : 'background:#e0e7ff; color:#2C2C2C;',
                     date: dateStr,
                     docType: 'supply',
                     docId: s.id,
@@ -9542,7 +9542,7 @@ let editingSupplyDraft = null;
 
                 let group = 'out';
                 let badgeText = 'Отгрузка';
-                let badgeStyle = 'background:#dbeafe; color:#1e40af;';
+                let badgeStyle = 'background:#dbeafe; color:#2C2C2C;';
                 let dateStr = o.shippedAt || o.date || '';
                 let qtyText = `-${qty}`;
                 let qtyColor = 'var(--danger)';
@@ -9654,10 +9654,10 @@ let editingSupplyDraft = null;
             sumEl.innerHTML =
                 `<span class="badge badge-green" style="font-size:12px; padding:5px 10px;">На складе: ${totalStock} ${u}</span>` +
                 `<span class="badge" style="background:#fef3c7; color:#92400e; font-size:12px; padding:5px 10px;">В резерве: ${reserved} ${u}</span>` +
-                `<span class="badge" style="background:#dbeafe; color:#1e40af; font-size:12px; padding:5px 10px;">Доступно: ${avail} ${u}</span>` +
+                `<span class="badge" style="background:#dbeafe; color:#2C2C2C; font-size:12px; padding:5px 10px;">Доступно: ${avail} ${u}</span>` +
                 `<span class="badge" style="background:#d1fae5; color:#065f46; font-size:12px; padding:5px 10px;">Пришло всего: +${hist.totalIn} ${u}</span>` +
                 `<span class="badge" style="background:#fee2e2; color:#991b1b; font-size:12px; padding:5px 10px;">Ушло всего: -${hist.totalOut} ${u}</span>` +
-                (hist.totalTransit > 0 ? `<span class="badge" style="background:#e0e7ff; color:#1e40af; font-size:12px; padding:5px 10px;">🚚 В пути: ${hist.totalTransit} ${u}</span>` : '');
+                (hist.totalTransit > 0 ? `<span class="badge" style="background:#e0e7ff; color:#2C2C2C; font-size:12px; padding:5px 10px;">🚚 В пути: ${hist.totalTransit} ${u}</span>` : '');
         }
 
         setSkuMovementFilter('all');
@@ -12005,7 +12005,7 @@ function renderPaymentSchedule() {
     if (kpi) {
         kpi.innerHTML =
             `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:10px 12px;">` +
-                `<div style="font-size:11px; color:#1e40af; font-weight:600;">Нам должны (дебиторка)</div>` +
+                `<div style="font-size:11px; color:#2C2C2C; font-weight:600;">Нам должны (дебиторка)</div>` +
                 `<div style="font-size:17px; font-weight:800; color:#1e3a8a; margin-top:2px;">${d.recTotal.toFixed(2)}${BYN_ICON}</div>` +
             `</div>` +
             `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px 12px;">` +
@@ -12511,7 +12511,7 @@ function renderAdminFinancePage() {
     if (_finTab === 'accounts') {
         const cardsHtml = balances.map(b => {
             const cColor = b.current >= 0 ? '#0f172a' : '#b91c1c';
-            const badgeBg = b.currency === 'BYN' ? '#eff6ff; color:#1d4ed8' : (b.currency === 'EUR' ? '#f0fdf4; color:#15803d' : '#fef3c7; color:#92400e');
+            const badgeBg = b.currency === 'BYN' ? '#eff6ff; color:#2C2C2C' : (b.currency === 'EUR' ? '#f0fdf4; color:#15803d' : '#fef3c7; color:#92400e');
             return `<div class="card" style="padding:16px 18px; margin:0; display:flex; flex-direction:column; gap:10px;">` +
                 `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">` +
                     `<div>` +
@@ -12690,7 +12690,7 @@ function renderAdminFinancePage() {
             `</div>` +
             `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px;" class="crm-fin-pnl-grid">` +
                 `<div style="background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#64748b; font-weight:600;">Выручка без НДС (${fOrders} отгр.)</div><div style="font-size:18px; font-weight:800; margin-top:3px;">${fRev.toFixed(2)}${BYN_ICON}</div></div>` +
-                `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#1e40af; font-weight:600;">Валовая маржа</div><div style="font-size:18px; font-weight:800; color:#1e3a8a; margin-top:3px;">${fGross >= 0 ? '+' : ''}${fGross.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${fGrossPct.toFixed(1)}%)</span></div></div>` +
+                `<div style="background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#2C2C2C; font-weight:600;">Валовая маржа</div><div style="font-size:18px; font-weight:800; color:#1e3a8a; margin-top:3px;">${fGross >= 0 ? '+' : ''}${fGross.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${fGrossPct.toFixed(1)}%)</span></div></div>` +
                 `<div style="background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:12px;"><div style="font-size:11px; color:#991b1b; font-weight:600;">Операционные расходы (~BYN)</div><div style="font-size:18px; font-weight:800; color:#991b1b; margin-top:3px;">−${fOpex.toFixed(2)}${BYN_ICON}</div></div>` +
                 `<div style="background:${netProfit >= 0 ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${netProfit >= 0 ? '#bbf7d0' : '#fecaca'}; border-radius:10px; padding:12px;"><div style="font-size:11px; color:${netProfit >= 0 ? '#166534' : '#991b1b'}; font-weight:600;">Чистая прибыль</div><div style="font-size:19px; font-weight:800; color:${netProfit >= 0 ? '#065f46' : '#991b1b'}; margin-top:3px;">${netProfit >= 0 ? '+' : ''}${netProfit.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${netMarginPct.toFixed(1)}%)</span></div></div>` +
             `</div>` +
@@ -12704,7 +12704,7 @@ function renderAdminFinancePage() {
             `<div style="overflow-x:auto;"><table>` +
                 `<thead><tr><th>Месяц</th><th class="crm-text-center">Отгрузок</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себестоимость</th><th class="crm-text-right">Валовая маржа</th><th class="crm-text-right">Ежедн. расходы</th><th class="crm-text-right">Чистая прибыль</th></tr></thead>` +
                 `<tbody>${monthlyRowsHtml}</tbody>` +
-                `<tfoot><tr style="background:#f8fafd; font-weight:700;"><td>ИТОГО ЗА ВЕСЬ ПЕРИОД</td><td class="crm-text-center">${tOrd}</td><td class="price-cell crm-text-right">${tRev.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right">${tCost.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:#1e40af;">${tGross >= 0 ? '+' : ''}${tGross.toFixed(2)}${BYN_ICON} (${totalGrossPct.toFixed(1)}%)</td><td class="price-cell crm-text-right" style="color:#991b1b;">−${tOpex.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:${totalNetCol}; font-size:14px;">${tNet >= 0 ? '+' : ''}${tNet.toFixed(2)}${BYN_ICON} (${totalNetPct.toFixed(1)}%)</td></tr></tfoot>` +
+                `<tfoot><tr style="background:#f8fafd; font-weight:700;"><td>ИТОГО ЗА ВЕСЬ ПЕРИОД</td><td class="crm-text-center">${tOrd}</td><td class="price-cell crm-text-right">${tRev.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right">${tCost.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:#2C2C2C;">${tGross >= 0 ? '+' : ''}${tGross.toFixed(2)}${BYN_ICON} (${totalGrossPct.toFixed(1)}%)</td><td class="price-cell crm-text-right" style="color:#991b1b;">−${tOpex.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:${totalNetCol}; font-size:14px;">${tNet >= 0 ? '+' : ''}${tNet.toFixed(2)}${BYN_ICON} (${totalNetPct.toFixed(1)}%)</td></tr></tfoot>` +
             `</table></div>` +
         `</div>`;
 }
