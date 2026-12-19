@@ -1057,14 +1057,20 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (clearLogoBtn) clearLogoBtn.style.display = settings.logo ? 'inline-block' : 'none';
         const clearSqBtn = document.getElementById('clearLogoSquareBtn');
         if (clearSqBtn) clearSqBtn.style.display = settings.logoSquare ? 'inline-block' : 'none';
+        const mainPrev = document.getElementById('adminLogoPreview');
+        if (mainPrev) {
+            if (settings.logo) { mainPrev.src = settings.logo; mainPrev.style.display = 'block'; }
+            else { mainPrev.style.display = 'none'; }
+        }
         const sqPrev = document.getElementById('adminLogoSquarePreview');
         if (sqPrev) {
-            if (settings.logoSquare) {
-                sqPrev.src = settings.logoSquare;
-                sqPrev.style.display = 'block';
-            } else {
-                sqPrev.style.display = 'none';
-            }
+            if (settings.logoSquare) { sqPrev.src = settings.logoSquare; sqPrev.style.display = 'block'; }
+            else { sqPrev.style.display = 'none'; }
+        }
+        const promoPrev = document.getElementById('adminPromoImagePreview');
+        if (promoPrev) {
+            if (settings.promoImage) { promoPrev.src = settings.promoImage; promoPrev.style.display = 'block'; }
+            else { promoPrev.style.display = 'none'; }
         }
 
         updateRatePreview();
@@ -1786,6 +1792,33 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
                 '<img id="adminLogoSquarePreview" alt="Квадратный логотип" style="display:none; width:39px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:3px; flex-shrink:0;">' +
             '</div>';
         mainGroup.parentElement.insertBefore(wrap, mainGroup.nextSibling);
+
+        if (!document.getElementById('adminLogoPreview')) {
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex; align-items:center; gap:10px;';
+            logoInp.parentElement.insertBefore(row, logoInp);
+            row.appendChild(logoInp);
+            logoInp.style.flex = '1';
+            const prev = document.createElement('img');
+            prev.id = 'adminLogoPreview';
+            prev.alt = 'Основной логотип';
+            prev.style.cssText = 'display:none; width:112px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:3px; flex-shrink:0;';
+            row.appendChild(prev);
+        }
+
+        const promoInp = document.getElementById('adminPromoImageInput');
+        if (promoInp && !document.getElementById('adminPromoImagePreview')) {
+            const pRow = document.createElement('div');
+            pRow.style.cssText = 'display:flex; align-items:center; gap:10px;';
+            promoInp.parentElement.insertBefore(pRow, promoInp);
+            pRow.appendChild(promoInp);
+            promoInp.style.flex = '1';
+            const pPrev = document.createElement('img');
+            pPrev.id = 'adminPromoImagePreview';
+            pPrev.alt = 'Фото баннера';
+            pPrev.style.cssText = 'display:none; width:112px; height:39px; object-fit:cover; border:1px solid #dfe6f0; background:#f8fafc; flex-shrink:0;';
+            pRow.appendChild(pPrev);
+        }
     }
     function handleSquareLogoUpload(e) {
         const file = e.target.files[0]; if (!file) return;
