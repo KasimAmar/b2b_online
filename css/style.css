@@ -2787,3 +2787,17 @@ body.crm-redesigned .crm-badge-gray {
     color: #FFFFFF !important;
     border-color: #A47764 !important;
 }
+
+/* === FURNOVA BANNER CHIP BUTTON === */
+body.crm-redesigned button.crm-banner-chip {
+    cursor: pointer !important;
+    transition: background 0.18s, border-color 0.18s, transform 0.12s !important;
+    font-family: inherit !important;
+}
+body.crm-redesigned button.crm-banner-chip:hover {
+    background: rgba(255, 255, 255, 0.28) !important;
+    border-color: rgba(255, 255, 255, 0.8) !important;
+}
+body.crm-redesigned button.crm-banner-chip:active {
+    transform: translateY(1px);
+}
