@@ -2679,3 +2679,111 @@ body.crm-redesigned .crm-buyer-debt-link,
 body.crm-redesigned #crmBuyerDebtCard .crm-link-btn {
     color: #991B1B !important;
 }
+
+/* === FURNOVA MUTED BADGES & LOGIN MODALS === */
+body.crm-redesigned .badge {
+    box-shadow: none !important;
+    border-radius: 6px !important;
+    font-weight: 500 !important;
+}
+body.crm-redesigned .badge-green {
+    background: #F3F6F3 !important;
+    color: #4A664D !important;
+    border: 1px solid rgba(74, 102, 77, 0.22) !important;
+}
+body.crm-redesigned .badge-yellow {
+    background: #F8F3EF !important;
+    color: #8A6A58 !important;
+    border: 1px solid rgba(138, 106, 88, 0.22) !important;
+}
+body.crm-redesigned .crm-badge-indigo {
+    background: #F4F3F1 !important;
+    color: #57534E !important;
+    border: 1px solid rgba(87, 83, 78, 0.22) !important;
+}
+body.crm-redesigned .crm-badge-blue {
+    background: #F3F4F6 !important;
+    color: #3F4754 !important;
+    border: 1px solid rgba(63, 71, 84, 0.2) !important;
+}
+body.crm-redesigned .crm-badge-red {
+    background: #FAF2F2 !important;
+    color: #9E3A3A !important;
+    border: 1px solid rgba(158, 58, 58, 0.2) !important;
+}
+body.crm-redesigned .crm-badge-gray {
+    background: #F6F5F4 !important;
+    color: #666666 !important;
+    border: 1px solid rgba(0, 0, 0, 0.1) !important;
+}
+
+/* Login box & auth/confirm/notice popups */
+#loginBox,
+#promptModal .modal-content,
+#confirmModal .modal-content,
+#noticeModal .modal-content {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 12px !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08) !important;
+    color: #111111 !important;
+}
+#loginBox h2,
+#loginBox h3,
+#promptModal h3,
+#confirmModal h3,
+#noticeModal h3 {
+    color: #111111 !important;
+}
+#loginBox p,
+#loginBox label,
+#promptModal p,
+#confirmModal p,
+#noticeModal p {
+    color: #666666 !important;
+}
+#loginBox input,
+#promptModal input {
+    border: 1px solid rgba(0, 0, 0, 0.16) !important;
+    border-radius: 8px !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+}
+#loginBox input:focus,
+#promptModal input:focus {
+    outline: none !important;
+    border-color: #A47764 !important;
+    box-shadow: 0 0 0 2px rgba(164, 119, 100, 0.18) !important;
+}
+#loginBox .btn,
+#promptModal .btn,
+#confirmModal .btn,
+#noticeModal .btn {
+    background: #000000 !important;
+    border-color: #000000 !important;
+    color: #FFFFFF !important;
+    border-radius: 8px !important;
+}
+#loginBox .btn:hover,
+#promptModal .btn:hover,
+#confirmModal .btn:hover,
+#noticeModal .btn:hover {
+    background: #A47764 !important;
+    border-color: #A47764 !important;
+}
+#loginBox .btn-outline,
+#promptModal .btn-outline,
+#confirmModal .btn-outline,
+#noticeModal .btn-outline {
+    background: #FFFFFF !important;
+    color: #2C2C2C !important;
+    border: 1px solid rgba(0, 0, 0, 0.18) !important;
+}
+#loginBox .btn-outline:hover,
+#promptModal .btn-outline:hover,
+#confirmModal .btn-outline:hover,
+#noticeModal .btn-outline:hover {
+    background: #A47764 !important;
+    color: #FFFFFF !important;
+    border-color: #A47764 !important;
+}
