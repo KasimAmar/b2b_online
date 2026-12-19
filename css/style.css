@@ -2370,11 +2370,11 @@ body.furnova-buyer .crm-toast {
 
 /* === FURNOVA BUYER WELCOME BANNER === */
 body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
-    background: #111111 !important;
-    background-image: linear-gradient(120deg, #111111 0%, #1C1816 70%, #2C211C 100%) !important;
+    background: #A47764 !important;
+    background-image: linear-gradient(115deg, #6F5145 0%, #A47764 55%, #C8A695 100%) !important;
     color: #FFFFFF !important;
-    border: 1px solid #111111 !important;
-    border-left: 4px solid #A47764 !important;
+    border: 1px solid rgba(111, 81, 69, 0.35) !important;
+    border-left: 4px solid #1A1A1A !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     padding: 26px 32px !important;
@@ -2399,7 +2399,7 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-logo {
     height: 72px !important;
     padding: 0 !important;
     background: #000000 !important;
-    border: 1px solid rgba(164, 119, 100, 0.45) !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
     border-radius: 0 !important;
     flex-shrink: 0 !important;
     overflow: hidden !important;
@@ -2429,14 +2429,14 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-copy h1 {
     margin: 0 0 6px !important;
 }
 body.furnova-buyer #crmBuyerDashboard .crm-banner-copy p {
-    color: #C7BCB6 !important;
+    color: rgba(255, 255, 255, 0.88) !important;
     font-size: 13px !important;
     margin: 0 !important;
 }
 body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
-    background: rgba(164, 119, 100, 0.18) !important;
-    border: 1px solid rgba(164, 119, 100, 0.65) !important;
-    color: #F3E7E1 !important;
+    background: rgba(255, 255, 255, 0.16) !important;
+    border: 1px solid rgba(255, 255, 255, 0.45) !important;
+    color: #FFFFFF !important;
     border-radius: 0 !important;
     padding: 9px 15px !important;
     font-size: 12px !important;
