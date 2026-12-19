@@ -2093,7 +2093,7 @@ tr.crm-kbd-row-active td:first-child {
 }
 
 /* === FURNOVA BUYER THEME (furnova.by) === */
-body.furnova-buyer {
+body.crm-redesigned {
     --primary: #A47764;
     --primary-hover: #8C6352;
     --bg: #FFFFFF;
@@ -2107,18 +2107,18 @@ body.furnova-buyer {
     color: #000000 !important;
 }
 
-body.furnova-buyer * {
+body.crm-redesigned * {
     font-family: Roboto, Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 /* Sidebar: clean white architectural rail matching furnova.by */
-body.furnova-buyer .crm-sidebar {
+body.crm-redesigned .crm-sidebar {
     background: #FFFFFF !important;
     color: #000000 !important;
     border-right: 1px solid rgba(0, 0, 0, 0.15) !important;
     box-shadow: none !important;
 }
-body.furnova-buyer .crm-brand {
+body.crm-redesigned .crm-brand {
     border-bottom: 1px solid rgba(0, 0, 0, 0.15) !important;
     height: auto !important;
     min-height: 74px !important;
@@ -2128,7 +2128,7 @@ body.furnova-buyer .crm-brand {
     justify-content: center !important;
     gap: 8px !important;
 }
-body.furnova-buyer .crm-brand-mark {
+body.crm-redesigned .crm-brand-mark {
     background: transparent !important;
     color: #000000 !important;
     border-radius: 0 !important;
@@ -2142,10 +2142,10 @@ body.furnova-buyer .crm-brand-mark {
     justify-content: flex-start !important;
     overflow: visible !important;
 }
-body.furnova-buyer .crm-brand strong {
+body.crm-redesigned .crm-brand strong {
     display: none !important;
 }
-body.furnova-buyer .crm-brand small {
+body.crm-redesigned .crm-brand small {
     color: #767676 !important;
     font-size: 11px !important;
     font-weight: 500 !important;
@@ -2154,11 +2154,11 @@ body.furnova-buyer .crm-brand small {
     display: block !important;
     line-height: 1.2 !important;
 }
-body.furnova-buyer .crm-nav-label {
+body.crm-redesigned .crm-nav-label {
     color: #9E9E9E !important;
     font-weight: 600 !important;
 }
-body.furnova-buyer .crm-nav button {
+body.crm-redesigned .crm-nav button {
     color: #222222 !important;
     border-radius: 0 !important;
     font-weight: 500 !important;
@@ -2166,40 +2166,40 @@ body.furnova-buyer .crm-nav button {
     box-shadow: none !important;
     position: relative;
 }
-body.furnova-buyer .crm-nav button:hover {
+body.crm-redesigned .crm-nav button:hover {
     background: rgba(164, 119, 100, 0.08) !important;
     color: #A47764 !important;
 }
-body.furnova-buyer .crm-nav button.active {
+body.crm-redesigned .crm-nav button.active {
     background: rgba(164, 119, 100, 0.1) !important;
     color: #000000 !important;
     font-weight: 700 !important;
     box-shadow: none !important;
 }
-body.furnova-buyer .crm-nav button.active::before {
+body.crm-redesigned .crm-nav button.active::before {
     background: #A47764 !important;
     border-radius: 0 !important;
     width: 3px !important;
     top: 0 !important;
     bottom: 0 !important;
 }
-body.furnova-buyer #crmBuyerLogoutBtn {
+body.crm-redesigned #crmBuyerLogoutBtn {
     color: #B3261E !important;
 }
-body.furnova-buyer .crm-side-switch {
+body.crm-redesigned .crm-side-switch {
     border-top: 1px solid rgba(0, 0, 0, 0.15) !important;
 }
-body.furnova-buyer .crm-side-switch button {
+body.crm-redesigned .crm-side-switch button {
     border: 1px solid rgba(0, 0, 0, 0.15) !important;
     background: #FFFFFF !important;
     color: #333333 !important;
     border-radius: 0 !important;
 }
-body.furnova-buyer .crm-side-switch button:hover {
+body.crm-redesigned .crm-side-switch button:hover {
     border-color: #000000 !important;
     color: #000000 !important;
 }
-body.furnova-buyer .crm-side-switch button.is-active {
+body.crm-redesigned .crm-side-switch button.is-active {
     background: #000000 !important;
     border-color: #000000 !important;
     color: #FFFFFF !important;
@@ -2207,52 +2207,52 @@ body.furnova-buyer .crm-side-switch button.is-active {
 }
 
 /* Page Headings & Typography */
-body.furnova-buyer .crm-page-heading h1 {
+body.crm-redesigned .crm-page-heading h1 {
     color: #000000 !important;
     font-weight: 700 !important;
     letter-spacing: -0.5px !important;
     text-transform: lowercase;
 }
-body.furnova-buyer .crm-page-heading p {
+body.crm-redesigned .crm-page-heading p {
     color: #767676 !important;
 }
-body.furnova-buyer h2,
-body.furnova-buyer h3 {
+body.crm-redesigned h2,
+body.crm-redesigned h3 {
     color: #000000 !important;
     font-weight: 600 !important;
 }
 
 /* Cards, Stats & Panels: strict 0px radius, hairline borders */
-body.furnova-buyer .card,
-body.furnova-buyer .crm-stat,
-body.furnova-buyer .crm-mini-metric,
-body.furnova-buyer .modal-content {
+body.crm-redesigned .card,
+body.crm-redesigned .crm-stat,
+body.crm-redesigned .crm-mini-metric,
+body.crm-redesigned .modal-content {
     background: #FFFFFF !important;
     border: 1px solid rgba(0, 0, 0, 0.15) !important;
     border-radius: 0 !important;
     box-shadow: none !important;
 }
-body.furnova-buyer .crm-stat-icon {
+body.crm-redesigned .crm-stat-icon {
     background: #F5F2F0 !important;
     color: #A47764 !important;
     border-radius: 0 !important;
 }
-body.furnova-buyer .crm-stat strong,
-body.furnova-buyer .crm-mini-metric strong {
+body.crm-redesigned .crm-stat strong,
+body.crm-redesigned .crm-mini-metric strong {
     color: #000000 !important;
 }
-body.furnova-buyer .crm-stat span,
-body.furnova-buyer .crm-mini-metric small {
+body.crm-redesigned .crm-stat span,
+body.crm-redesigned .crm-mini-metric small {
     color: #767676 !important;
 }
-body.furnova-buyer .crm-stat-clickable:hover {
+body.crm-redesigned .crm-stat-clickable:hover {
     border-color: #A47764 !important;
     transform: none !important;
     box-shadow: none !important;
 }
 
 /* Buttons: sharp black / mocha minimalist buttons */
-body.furnova-buyer .btn {
+body.crm-redesigned .btn {
     background: #000000 !important;
     color: #FFFFFF !important;
     border: 1px solid #000000 !important;
@@ -2260,128 +2260,128 @@ body.furnova-buyer .btn {
     font-weight: 500 !important;
     box-shadow: none !important;
 }
-body.furnova-buyer .btn:hover {
+body.crm-redesigned .btn:hover {
     background: #A47764 !important;
     border-color: #A47764 !important;
 }
-body.furnova-buyer .btn:disabled {
+body.crm-redesigned .btn:disabled {
     background: #CCCCCC !important;
     border-color: #CCCCCC !important;
     color: #666666 !important;
 }
-body.furnova-buyer .btn-outline {
+body.crm-redesigned .btn-outline {
     background: #FFFFFF !important;
     color: #000000 !important;
     border: 1px solid rgba(0, 0, 0, 0.25) !important;
 }
-body.furnova-buyer .btn-outline:hover {
+body.crm-redesigned .btn-outline:hover {
     background: #A47764 !important;
     color: #FFFFFF !important;
     border-color: #A47764 !important;
 }
-body.furnova-buyer .btn-success {
+body.crm-redesigned .btn-success {
     background: #A47764 !important;
     border-color: #A47764 !important;
     color: #FFFFFF !important;
 }
-body.furnova-buyer .btn-success:hover {
+body.crm-redesigned .btn-success:hover {
     background: #8C6352 !important;
     border-color: #8C6352 !important;
 }
-body.furnova-buyer .btn-danger {
+body.crm-redesigned .btn-danger {
     background: #FFFFFF !important;
     color: #B3261E !important;
     border: 1px solid #B3261E !important;
 }
-body.furnova-buyer .btn-danger:hover {
+body.crm-redesigned .btn-danger:hover {
     background: #B3261E !important;
     color: #FFFFFF !important;
 }
 
 /* Inputs & Selects */
-body.furnova-buyer input,
-body.furnova-buyer select,
-body.furnova-buyer textarea {
+body.crm-redesigned input,
+body.crm-redesigned select,
+body.crm-redesigned textarea {
     border: 1px solid rgba(0, 0, 0, 0.2) !important;
     border-radius: 0 !important;
     background: #FFFFFF !important;
     color: #000000 !important;
 }
-body.furnova-buyer input:focus,
-body.furnova-buyer select:focus,
-body.furnova-buyer textarea:focus {
+body.crm-redesigned input:focus,
+body.crm-redesigned select:focus,
+body.crm-redesigned textarea:focus {
     outline: none !important;
     border-color: #A47764 !important;
     box-shadow: 0 0 0 1px #A47764 !important;
 }
 
 /* Tables */
-body.furnova-buyer th {
+body.crm-redesigned th {
     background: #F7F5F3 !important;
     color: #333333 !important;
     border-bottom: 1px solid rgba(0, 0, 0, 0.2) !important;
     font-weight: 600 !important;
 }
-body.furnova-buyer td {
+body.crm-redesigned td {
     border-bottom: 1px solid rgba(0, 0, 0, 0.1) !important;
     color: #222222 !important;
 }
-body.furnova-buyer tbody tr:hover {
+body.crm-redesigned tbody tr:hover {
     background: rgba(164, 119, 100, 0.04) !important;
 }
 
 /* Badges & Steppers */
-body.furnova-buyer .badge {
+body.crm-redesigned .badge {
     border-radius: 0 !important;
     font-weight: 600 !important;
 }
-body.furnova-buyer .badge-green {
+body.crm-redesigned .badge-green {
     background: #EEF4EE !important;
     color: #3C7C43 !important;
     border: 1px solid rgba(60, 124, 67, 0.25);
 }
-body.furnova-buyer .badge-yellow {
+body.crm-redesigned .badge-yellow {
     background: #FBF4EE !important;
     color: #8C6352 !important;
     border: 1px solid rgba(164, 119, 100, 0.35);
 }
-body.furnova-buyer .cart-qty-btn {
+body.crm-redesigned .cart-qty-btn {
     border-radius: 0 !important;
     border-color: rgba(0, 0, 0, 0.25) !important;
     background: #FFFFFF !important;
     color: #000000 !important;
 }
-body.furnova-buyer .cart-qty-btn:hover {
+body.crm-redesigned .cart-qty-btn:hover {
     background: #A47764 !important;
     border-color: #A47764 !important;
     color: #FFFFFF !important;
 }
-body.furnova-buyer .cart-total {
+body.crm-redesigned .cart-total {
     border-top: 1px solid rgba(0, 0, 0, 0.2) !important;
     color: #000000 !important;
 }
 
 /* Mobile Topbar & Toasts */
 @media (max-width: 768px) {
-    body.furnova-buyer.crm-redesigned .crm-mobile-topbar {
+    body.crm-redesigned .crm-mobile-topbar {
         background: #FFFFFF !important;
         color: #000000 !important;
         border-bottom: 1px solid rgba(0, 0, 0, 0.15) !important;
         box-shadow: none !important;
     }
-    body.furnova-buyer #crmBurgerBtn {
+    body.crm-redesigned #crmBurgerBtn {
         color: #000000 !important;
         border: 1px solid rgba(0, 0, 0, 0.2) !important;
         border-radius: 0 !important;
         background: #FFFFFF !important;
     }
-    body.furnova-buyer #crmMobileRoleChip {
+    body.crm-redesigned #crmMobileRoleChip {
         background: #000000 !important;
         color: #FFFFFF !important;
         border-radius: 0 !important;
     }
 }
-body.furnova-buyer .crm-toast {
+body.crm-redesigned .crm-toast {
     background: #000000 !important;
     color: #FFFFFF !important;
     border-radius: 0 !important;
@@ -2389,7 +2389,7 @@ body.furnova-buyer .crm-toast {
 }
 
 /* === FURNOVA BUYER WELCOME BANNER === */
-body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
+body.crm-redesigned .crm-dashboard-banner {
     background: #A47764 !important;
     background-image: linear-gradient(115deg, #6F5145 0%, #A47764 55%, #C8A695 100%) !important;
     color: #FFFFFF !important;
@@ -2402,7 +2402,7 @@ body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
     gap: 22px !important;
     align-items: center !important;
 }
-body.furnova-buyer .crm-brand-mark img {
+body.crm-redesigned .crm-brand-mark img {
     padding: 0 !important;
     background: transparent !important;
     width: auto !important;
@@ -2414,7 +2414,7 @@ body.furnova-buyer .crm-brand-mark img {
     box-sizing: border-box !important;
     display: block !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-logo {
+body.crm-redesigned .crm-banner-logo {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
@@ -2430,7 +2430,7 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-logo {
     flex-shrink: 0 !important;
     overflow: visible !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-logo img {
+body.crm-redesigned .crm-banner-logo img {
     width: 100% !important;
     height: 100% !important;
     max-width: 100% !important;
@@ -2439,7 +2439,7 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-logo img {
     display: block !important;
     filter: brightness(0) invert(1) !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-logo-text {
+body.crm-redesigned .crm-banner-logo-text {
     color: #A47764 !important;
     font-size: 11px !important;
     font-weight: 800 !important;
@@ -2448,19 +2448,19 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-logo-text {
     white-space: nowrap !important;
     padding: 0 6px !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-copy h1 {
+body.crm-redesigned .crm-banner-copy h1 {
     color: #FFFFFF !important;
     font-size: 24px !important;
     font-weight: 700 !important;
     letter-spacing: -0.3px !important;
     margin: 0 0 6px !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-copy p {
+body.crm-redesigned .crm-banner-copy p {
     color: rgba(255, 255, 255, 0.88) !important;
     font-size: 13px !important;
     margin: 0 !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
+body.crm-redesigned .crm-banner-chip {
     background: rgba(255, 255, 255, 0.16) !important;
     border: 1px solid rgba(255, 255, 255, 0.45) !important;
     color: #FFFFFF !important;
@@ -2472,27 +2472,27 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
     white-space: nowrap !important;
 }
 @media (max-width: 768px) {
-    body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
+    body.crm-redesigned .crm-dashboard-banner {
         padding: 18px 18px !important;
         gap: 14px !important;
         flex-wrap: wrap !important;
     }
-    body.furnova-buyer #crmBuyerDashboard .crm-banner-logo {
+    body.crm-redesigned .crm-banner-logo {
         width: 58px !important;
         height: 58px !important;
         min-width: 58px !important;
         padding: 6px !important;
     }
-    body.furnova-buyer #crmBuyerDashboard .crm-banner-logo img {
+    body.crm-redesigned .crm-banner-logo img {
         width: 100% !important;
         height: 100% !important;
         max-width: none !important;
         max-height: none !important;
     }
-    body.furnova-buyer #crmBuyerDashboard .crm-banner-copy h1 {
+    body.crm-redesigned .crm-banner-copy h1 {
         font-size: 19px !important;
     }
-    body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
+    body.crm-redesigned .crm-banner-chip {
         margin-left: 0 !important;
         font-size: 11px !important;
         padding: 6px 10px !important;
@@ -2500,83 +2500,83 @@ body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
 }
 
 /* === FURNOVA SOFT CORNERS & MINI SHADOWS === */
-body.furnova-buyer .card,
-body.furnova-buyer .crm-stat,
-body.furnova-buyer .crm-mini-metric,
-body.furnova-buyer .crm-reserve-box,
-body.furnova-buyer .modal-content {
+body.crm-redesigned .card,
+body.crm-redesigned .crm-stat,
+body.crm-redesigned .crm-mini-metric,
+body.crm-redesigned .crm-reserve-box,
+body.crm-redesigned .modal-content {
     border: 1px solid rgba(0, 0, 0, 0.08) !important;
     border-radius: 10px !important;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
 }
-body.furnova-buyer .crm-stat-clickable:hover {
+body.crm-redesigned .crm-stat-clickable:hover {
     border-color: rgba(164, 119, 100, 0.45) !important;
     box-shadow: 0 4px 14px rgba(164, 119, 100, 0.14) !important;
 }
-body.furnova-buyer .btn,
-body.furnova-buyer .btn-outline,
-body.furnova-buyer .btn-success,
-body.furnova-buyer .btn-danger,
-body.furnova-buyer input,
-body.furnova-buyer select,
-body.furnova-buyer textarea,
-body.furnova-buyer .crm-nav button,
-body.furnova-buyer .crm-side-switch button,
-body.furnova-buyer .cart-qty-btn,
-body.furnova-buyer .crm-toast {
+body.crm-redesigned .btn,
+body.crm-redesigned .btn-outline,
+body.crm-redesigned .btn-success,
+body.crm-redesigned .btn-danger,
+body.crm-redesigned input,
+body.crm-redesigned select,
+body.crm-redesigned textarea,
+body.crm-redesigned .crm-nav button,
+body.crm-redesigned .crm-side-switch button,
+body.crm-redesigned .cart-qty-btn,
+body.crm-redesigned .crm-toast {
     border-radius: 8px !important;
 }
-body.furnova-buyer .crm-nav button.active::before {
+body.crm-redesigned .crm-nav button.active::before {
     border-radius: 0 3px 3px 0 !important;
     top: 6px !important;
     bottom: 6px !important;
 }
-body.furnova-buyer .badge {
+body.crm-redesigned .badge {
     border-radius: 6px !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
+body.crm-redesigned .crm-dashboard-banner {
     border-radius: 12px !important;
     border-color: rgba(111, 81, 69, 0.18) !important;
     box-shadow: 0 4px 14px rgba(111, 81, 69, 0.14) !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-banner-chip {
+body.crm-redesigned .crm-banner-chip {
     border-radius: 8px !important;
 }
-body.furnova-buyer .crm-stat-icon {
+body.crm-redesigned .crm-stat-icon {
     border-radius: 8px !important;
 }
-body.furnova-buyer .crm-sidebar {
+body.crm-redesigned .crm-sidebar {
     border-right: 1px solid rgba(0, 0, 0, 0.08) !important;
 }
-body.furnova-buyer .crm-brand {
+body.crm-redesigned .crm-brand {
     border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
 }
-body.furnova-buyer .crm-side-switch {
+body.crm-redesigned .crm-side-switch {
     border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
 }
 @media (max-width: 768px) {
-    body.furnova-buyer.crm-redesigned .crm-mobile-topbar {
+    body.crm-redesigned .crm-mobile-topbar {
         border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
         box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04) !important;
     }
-    body.furnova-buyer #crmBurgerBtn,
-    body.furnova-buyer #crmMobileRoleChip {
+    body.crm-redesigned #crmBurgerBtn,
+    body.crm-redesigned #crmMobileRoleChip {
         border-radius: 8px !important;
     }
 }
 
 /* === FURNOVA CURSOR-TRACKING SPOTLIGHT BORDER === */
-body.furnova-buyer .crm-stat-clickable:hover,
-body.furnova-buyer .crm-reserve-box.crm-stat-clickable:hover,
-body.furnova-buyer .crm-home-stats-2x2 .crm-stat:hover {
+body.crm-redesigned .crm-stat-clickable:hover,
+body.crm-redesigned .crm-reserve-box.crm-stat-clickable:hover,
+body.crm-redesigned .crm-home-stats-2x2 .crm-stat:hover {
     border-color: rgba(0, 0, 0, 0.08) !important;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06) !important;
 }
-body.furnova-buyer .crm-stat-clickable::before,
-body.furnova-buyer .crm-home-stats-2x2 .crm-stat::before,
-body.furnova-buyer .crm-report-tile::before,
-body.furnova-buyer .crm-reserve-box.crm-stat-clickable::before,
-body.furnova-buyer .crm-mini-metric.crm-stat-clickable::before {
+body.crm-redesigned .crm-stat-clickable::before,
+body.crm-redesigned .crm-home-stats-2x2 .crm-stat::before,
+body.crm-redesigned .crm-report-tile::before,
+body.crm-redesigned .crm-reserve-box.crm-stat-clickable::before,
+body.crm-redesigned .crm-mini-metric.crm-stat-clickable::before {
     padding: 1px !important;
     background: radial-gradient(
         170px circle at var(--mx, 50%) var(--my, 50%),
@@ -2588,21 +2588,73 @@ body.furnova-buyer .crm-mini-metric.crm-stat-clickable::before {
 }
 
 /* === FURNOVA SIDEBAR USER & BANNER BORDER CLEANUP === */
-body.furnova-buyer .crm-user {
+body.crm-redesigned .crm-user {
     color: #000000 !important;
     border-top: 1px solid rgba(0, 0, 0, 0.08) !important;
 }
-body.furnova-buyer .crm-user strong {
+body.crm-redesigned .crm-user strong {
     color: #000000 !important;
 }
-body.furnova-buyer .crm-user small {
+body.crm-redesigned .crm-user small {
     color: #767676 !important;
 }
-body.furnova-buyer .crm-avatar {
+body.crm-redesigned .crm-avatar {
     background: #F5EFEA !important;
     color: #A47764 !important;
 }
-body.furnova-buyer #crmBuyerDashboard .crm-dashboard-banner {
+body.crm-redesigned .crm-dashboard-banner {
     border: none !important;
     border-left: none !important;
+}
+
+/* === FURNOVA ADMIN POLISH === */
+body.crm-redesigned .crm-side-rate {
+    background: #F7F5F3 !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 8px !important;
+    color: #222222 !important;
+}
+body.crm-redesigned .crm-side-rate label,
+body.crm-redesigned .crm-side-rate span,
+body.crm-redesigned .crm-side-rate small {
+    color: #666666 !important;
+}
+body.crm-redesigned .crm-dashboard-banner h1 {
+    color: #FFFFFF !important;
+}
+body.crm-redesigned .crm-dashboard-banner p {
+    color: rgba(255, 255, 255, 0.88) !important;
+}
+body.crm-redesigned .crm-admin-stats-grid .crm-stat {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+}
+body.crm-redesigned .crm-admin-stats-grid .crm-stat strong {
+    color: #111111 !important;
+}
+body.crm-redesigned .crm-admin-stats-grid .crm-stat span {
+    color: #666666 !important;
+}
+body.crm-redesigned .crm-admin-stats-grid .crm-stat::before {
+    padding: 1px !important;
+    background: radial-gradient(
+        170px circle at var(--mx, 50%) var(--my, 50%),
+        #A47764 0%,
+        #3A3330 38%,
+        #1A1A1A 60%,
+        rgba(26, 26, 26, 0) 82%
+    ) !important;
+}
+body.crm-redesigned .crm-report-tile {
+    background: #FFFFFF !important;
+    border: 1px solid rgba(0, 0, 0, 0.08) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04) !important;
+    color: #1A1A1A !important;
+}
+body.crm-redesigned .crm-report-tile:hover {
+    border-color: rgba(0, 0, 0, 0.08) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06) !important;
 }
