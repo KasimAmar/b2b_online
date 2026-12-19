@@ -4820,7 +4820,7 @@ async function restoreSupplyToTransit(supplyId) {
               const dash = document.createElement('section');
         dash.id = 'crmBuyerDashboard';
         dash.innerHTML =
-            '<div class="crm-dashboard-banner crm-furnova-banner"><div class="crm-banner-logo" id="crmBuyerBannerLogo"></div><div class="crm-banner-copy"><h1 id="crmWelcome">Добро пожаловать!</h1><p>Ваш личный кабинет покупателя</p></div><div class="crm-banner-chip">Персональные условия сотрудничества</div></div>' +
+            '<div class="crm-dashboard-banner crm-furnova-banner"><div class="crm-banner-logo" id="crmBuyerBannerLogo"></div><div class="crm-banner-copy"><h1 id="crmWelcome">Добро пожаловать!</h1><p>Ваш личный кабинет покупателя</p></div><button type="button" class="crm-banner-chip" onclick="openBuyerTermsModal()">Персональные условия сотрудничества</button></div>' +
 
             '<div class="crm-home-grid">' +
                 '<div class="crm-home-col">' +
@@ -12904,4 +12904,79 @@ function exportExpensesExcel() {
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Расходы');
     XLSX.writeFile(wb, `Расходы_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+function openBuyerTermsModal() {
+    let modal = document.getElementById('buyerTermsModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'buyerTermsModal';
+        modal.className = 'modal';
+        modal.style.zIndex = '2050';
+        modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+        modal.innerHTML =
+            '<div class="modal-content" style="max-width:520px; width:94%; padding:26px 26px 22px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; margin-bottom:18px;">' +
+                    '<div>' +
+                        '<h3 style="margin:0 0 4px; font-size:19px;">Персональные условия</h3>' +
+                        '<div id="buyerTermsClientSub" style="font-size:13px; color:#767676;"></div>' +
+                    '</div>' +
+                    '<button type="button" onclick="document.getElementById(\'buyerTermsModal\').style.display=\'none\'" style="background:none; border:0; font-size:20px; cursor:pointer; color:#767676; line-height:1;">✕</button>' +
+                '</div>' +
+                '<div id="buyerTermsBody" style="display:grid; gap:10px;"></div>' +
+                '<div style="margin-top:20px; display:flex; justify-content:flex-end;">' +
+                    '<button type="button" class="btn" onclick="document.getElementById(\'buyerTermsModal\').style.display=\'none\'">Понятно</button>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+    }
+
+    const c = (typeof currentClient === 'object' && currentClient) ? currentClient : null;
+    const s = (typeof settings === 'object' && settings) ? settings : {};
+    const sub = document.getElementById('buyerTermsClientSub');
+    if (sub) sub.textContent = c ? (c.name || 'Покупатель') : 'Общие условия сотрудничества';
+
+    const discountNum = c && Number(c.discount) > 0 ? Number(c.discount) : 0;
+    const delayDays = c && Number(c.delayDays) > 0 ? Number(c.delayDays) : 0;
+    const payTerms = (c && c.payTerms) ? String(c.payTerms) : (delayDays > 0 ? `Отсрочка платежа ${delayDays} дн.` : 'Предоплата 100%');
+    const creditLimit = c && Number(c.creditLimit) > 0 ? Number(c.creditLimit) : 0;
+    const minOrder = s && Number(s.minOrder) > 0 ? Number(s.minOrder) : 0;
+    const reserveHrs = (s && Number(s.reserveHours) > 0) ? Number(s.reserveHours) : 48;
+    const preorderTerm = (s && s.preorderTerm) ? String(s.preorderTerm) : '10–14 раб. дн.';
+    const extraNote = (c && (c.personalTerms || c.notes || c.comment)) ? String(c.personalTerms || c.notes || c.comment).trim() : '';
+
+    const row = (label, val, highlight = false) =>
+        `<div style="display:flex; justify-content:space-between; align-items:baseline; gap:16px; padding:11px 14px; border:1px solid rgba(0,0,0,0.08); border-radius:8px; background:${highlight ? '#F8F3EF' : '#FFFFFF'};">` +
+            `<span style="font-size:13px; color:#666666;">${escapeHtml(label)}</span>` +
+            `<strong style="font-size:13px; color:${highlight ? '#6F5145' : '#111111'}; text-align:right;">${escapeHtml(val)}</strong>` +
+        `</div>`;
+
+    let html = '';
+    html += row('Ваша персональная скидка', discountNum > 0 ? `${discountNum}% от базового прайса` : 'Базовый прайс', discountNum > 0);
+    html += row('Условия оплаты', payTerms, delayDays > 0);
+    if (creditLimit > 0) html += row('Кредитный лимит', `${creditLimit.toFixed(2)} BYN`);
+    if (minOrder > 0) html += row('Минимальный заказ', `${minOrder.toFixed(2)} BYN`);
+    html += row('Срок резерва на складе', `${reserveHrs} ч.`);
+    html += row('Срок поставки под заказ', preorderTerm);
+
+    if (extraNote) {
+        html += `<div style="padding:12px 14px; border:1px solid rgba(164,119,100,0.28); border-radius:8px; background:#F8F3EF;">` +
+                    `<div style="font-size:11px; text-transform:uppercase; letter-spacing:0.6px; color:#8A6A58; margin-bottom:4px; font-weight:600;">Индивидуальная заметка</div>` +
+                    `<div style="font-size:13px; color:#2C2C2C; line-height:1.45; white-space:pre-line;">${escapeHtml(extraNote)}</div>` +
+                `</div>`;
+    }
+
+    const contacts = [];
+    if (s.phone) contacts.push(`Тел.: ${s.phone}`);
+    if (s.email) contacts.push(`Email: ${s.email}`);
+    if (s.website) contacts.push(s.website);
+    if (contacts.length > 0) {
+        html += `<div style="margin-top:4px; padding-top:12px; border-top:1px solid rgba(0,0,0,0.08); font-size:12px; color:#767676; text-align:center;">` +
+                    `По вопросам условий: ${escapeHtml(contacts.join(' • '))}` +
+                `</div>`;
+    }
+
+    const body = document.getElementById('buyerTermsBody');
+    if (body) body.innerHTML = html;
+    modal.style.display = 'flex';
 }
