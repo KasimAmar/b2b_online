@@ -1031,8 +1031,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBox="0 0 420 510" fill="none" stroke
         if (sideBrandTitle && settings.companyName) sideBrandTitle.textContent = settings.companyName;
         const sideBrandSub = document.querySelector('.crm-brand small');
         if (sideBrandSub) {
-            const isBuyerNow = document.body.classList.contains('furnova-buyer');
-            sideBrandSub.textContent = isBuyerNow ? (settings.companyName || '') : 'B2B MANAGEMENT';
+            sideBrandSub.textContent = settings.companyName || 'FURNOVA';
         }
 
         document.getElementById('adminCompanyName').value = settings.companyName;
@@ -5609,7 +5608,7 @@ async function restoreSupplyToTransit(supplyId) {
             const isBuyer = mode !== 'admin';
             document.body.classList.toggle('furnova-buyer', isBuyer);
             const sideBrandSub = document.querySelector('.crm-brand small');
-            if (sideBrandSub) sideBrandSub.textContent = isBuyer ? (settings.companyName || '') : 'B2B MANAGEMENT';
+            if (sideBrandSub) sideBrandSub.textContent = settings.companyName || 'FURNOVA';
             sidebar.querySelectorAll('[data-buyer-only]').forEach(x => {
                 if (x.id === 'crmBuyerLogoutBtn') x.style.display = (isBuyer && currentClient) ? 'flex' : 'none';
                 else x.style.display = isBuyer ? 'flex' : 'none';
