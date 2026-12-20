@@ -5783,13 +5783,13 @@ async function restoreSupplyToTransit(supplyId) {
             const anchor = document.getElementById(anchorId);
             if (!anchor || !anchor.parentElement || document.getElementById(fromId)) return;
             const wrap = document.createElement('div');
+            wrap.className = 'crm-date-pair';
             wrap.style.cssText = 'display:flex; align-items:center; gap:6px; flex-wrap:nowrap;';
             wrap.innerHTML =
-                `<span style="font-size:12px; color:var(--text-muted); white-space:nowrap;">с</span>` +
-                `<input type="date" id="${fromId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата с">` +
-                `<span style="font-size:12px; color:var(--text-muted); white-space:nowrap;">по</span>` +
-                `<input type="date" id="${toId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата по">` +
-                `<button type="button" class="btn btn-outline" style="height:39px !important; padding:0 10px !important; font-size:12px !important;" title="Сбросить период" onclick="document.getElementById('${fromId}').value=''; document.getElementById('${toId}').value=''; ${renderFnName}();">✕</button>`;
+                `<input type="date" id="${fromId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата начала">` +
+                `<span class="crm-date-sep" style="font-size:12px; color:var(--text-muted); white-space:nowrap;">по</span>` +
+                `<input type="date" id="${toId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата окончания">` +
+                `<button type="button" class="btn btn-outline crm-date-clear-btn" style="height:39px !important; padding:0 10px !important; font-size:12px !important;" title="Сбросить период" onclick="document.getElementById('${fromId}').value=''; document.getElementById('${toId}').value=''; ${renderFnName}();">✕</button>`;
             anchor.parentElement.appendChild(wrap);
         }
         addPair('orderSearchInput', 'orderDateFrom', 'orderDateTo', 'renderOrdersTable');
@@ -12593,16 +12593,20 @@ function renderAdminFinancePage() {
         root.innerHTML = tabsHtml +
             `<div class="card">` +
                 `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">` +
-                    `<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
-                        `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
-                            `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
-                            `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
-                            `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
-                            `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
-                            `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
-                        `</select>` +
-                        `<select id="finAccFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все счета</option>${accOpts}</select>` +
-                        `<select id="finCatFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все категории</option>${catOpts}</select>` +
+                    `<div class="mob-filter-host fin-exp-filter-host" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
+                        `<button type="button" class="btn btn-outline mob-filter-toggle-btn fin-exp-filter-toggle" onclick="const b=this.nextElementSibling; const o=b.classList.toggle('is-open'); this.setAttribute('aria-expanded',o?'true':'false'); this.querySelector('.mob-filter-arrow').textContent=o?'▴':'▾';" aria-expanded="false"><span>Фильтры</span> <span class="mob-filter-arrow">▾</span></button>` +
+                        `<div class="mob-filter-body fin-exp-filter-body" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
+                            `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
+                                `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
+                                `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
+                                `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
+                                `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
+                                `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
+                            `</select>` +
+                            `<select id="finAccFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все счета</option>${accOpts}</select>` +
+                            `<select id="finCatFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все категории</option>${catOpts}</select>` +
+                            `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceExpenseFilters()">↺ Сбросить фильтр</button>` +
+                        `</div>` +
                     `</div>` +
                     `<div style="display:flex; gap:8px; align-items:center;">` +
                         `<span style="font-size:13px; color:#475569;">Итого (~BYN): <strong style="color:#991b1b;">−${totalBynEq.toFixed(2)}${BYN_ICON}</strong></span>` +
@@ -13148,4 +13152,13 @@ if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => setTimeout(initMobileCollapsibleFilters, 350));
 } else {
     setTimeout(initMobileCollapsibleFilters, 350);
+}
+
+function resetFinanceExpenseFilters() {
+    if (typeof _finFilters === 'object' && _finFilters) {
+        _finFilters.periodDays = 0;
+        _finFilters.accountId = 'all';
+        _finFilters.category = 'all';
+    }
+    if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
 }
