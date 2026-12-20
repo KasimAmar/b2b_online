@@ -985,12 +985,6 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     settings.eurRate = res.rate;
                     settings.eurRateSource = s.name;
                     settings.eurRateDate = res.date || new Date().toISOString().slice(0, 10);
-                    try {
-                        const usdD = await fetchJsonWithTimeout('https://api.nbrb.by/exrates/rates/USD?parammode=2', 5000);
-                        const usdVal = Number(usdD && usdD.Cur_OfficialRate);
-                        const usdScale = Number((usdD && usdD.Cur_Scale) || 1);
-                        if (usdVal > 0) settings.usdRate = +(usdVal / usdScale).toFixed(4);
-                    } catch (_e) {}
                     safeStorageSet('b2b_settings', settings);
                     applySettingsToUI();
                     if (currentClient) { renderCatalog(false); updateCart(); }
@@ -1044,7 +1038,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         document.getElementById('adminPhone').value = settings.phone;
         if (document.getElementById('adminLegalAddress')) document.getElementById('adminLegalAddress').value = settings.legalAddress || '';
         if (document.getElementById('adminPostalAddress')) document.getElementById('adminPostalAddress').value = settings.postalAddress || '';
+        ensureExtraBankAccountFields();
         if (document.getElementById('adminBankAccount')) document.getElementById('adminBankAccount').value = settings.bankAccount || '';
+        if (document.getElementById('adminBankAccountEUR')) document.getElementById('adminBankAccountEUR').value = settings.bankAccountEUR || '';
+        if (document.getElementById('adminBankAccountRUB')) document.getElementById('adminBankAccountRUB').value = settings.bankAccountRUB || '';
         if (document.getElementById('adminUnp')) document.getElementById('adminUnp').value = settings.unp || '';
         if (document.getElementById('adminWebsite')) document.getElementById('adminWebsite').value = settings.website || '';
         document.getElementById('adminMinOrder').value = settings.minOrder;
@@ -1731,6 +1728,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         settings.legalAddress = document.getElementById('adminLegalAddress').value.trim();
         settings.postalAddress = document.getElementById('adminPostalAddress').value.trim();
         settings.bankAccount = document.getElementById('adminBankAccount').value.trim();
+        if (document.getElementById('adminBankAccountEUR')) settings.bankAccountEUR = document.getElementById('adminBankAccountEUR').value.trim();
+        if (document.getElementById('adminBankAccountRUB')) settings.bankAccountRUB = document.getElementById('adminBankAccountRUB').value.trim();
         settings.unp = document.getElementById('adminUnp').value.trim();
         settings.website = document.getElementById('adminWebsite').value.trim();
         settings.minOrder = parseFloat(document.getElementById('adminMinOrder').value) || 0;
@@ -1777,6 +1776,26 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         });
     }
     function clearLogoImage() { settings.logo = ''; const inp = document.getElementById('adminLogoInput'); if (inp) inp.value = ''; safeStorageSet('b2b_settings', settings); applySettingsToUI(); }
+    function ensureExtraBankAccountFields() {
+        const bynInput = document.getElementById('adminBankAccount');
+        if (!bynInput) return;
+        const bynGroup = bynInput.closest('.form-group');
+        if (!bynGroup || !bynGroup.parentElement) return;
+        const bynLabel = bynGroup.querySelector('label');
+        if (bynLabel && bynLabel.textContent.trim() === 'Р/с:') {
+            bynLabel.textContent = 'Р/с BYN:';
+        }
+        if (!document.getElementById('adminBankAccountEUR')) {
+            const eurGroup = document.createElement('div');
+            eurGroup.className = 'form-group';
+            eurGroup.innerHTML = '<label for="adminBankAccountEUR">Р/с EUR:</label><input type="text" id="adminBankAccountEUR" placeholder="BY00 XXXX 0000 0000 0000 0000 0000">';
+            const rubGroup = document.createElement('div');
+            rubGroup.className = 'form-group';
+            rubGroup.innerHTML = '<label for="adminBankAccountRUB">Р/с RUB:</label><input type="text" id="adminBankAccountRUB" placeholder="BY00 XXXX 0000 0000 0000 0000 0000">';
+            bynGroup.after(eurGroup, rubGroup);
+        }
+    }
+
     function ensureSquareLogoSettingsField() {
         const logoInp = document.getElementById('adminLogoInput');
         if (!logoInp || document.getElementById('adminLogoSquareInput')) return;
@@ -1892,6 +1911,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (sortMode === 'name_asc') list.sort((a, b) => a.c.name.localeCompare(b.c.name));
         else if (sortMode === 'discount_desc') list.sort((a, b) => b.c.discount - a.c.discount);
         else if (sortMode === 'delay_desc') list.sort((a, b) => b.c.delayDays - a.c.delayDays);
+        const clientsTh2 = tbody.closest('table')?.querySelector('thead th:nth-child(2)');
+        if (clientsTh2 && clientsTh2.textContent.trim() !== 'Валюта') clientsTh2.textContent = 'Валюта';
                 if (list.length === 0) { tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted);">Клиенты не найдены</td></tr>'; return; }
                tbody.innerHTML = list.map(({ c, idx }) => {
             const codeDisplay = c.codeHash ? `<span class="badge badge-green">🔒 Личный код (скрыт)</span>` : `<code>${c.code}</code>`;
@@ -1904,7 +1925,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             }
 
             const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
-            return `<tr><td><button type="button" class="crm-link-btn" onclick="openClientCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку операций и сверку">${escapeHtml(c.name)}</button></td><td>${c.codeHash ? '<span class="badge badge-green">🔒 Личный код (скрыт)</span>' : '<code>' + escapeHtml(c.code) + '</code>'}</td><td>${c.discount}%</td><td>${c.delayDays} дн.</td><td>${balanceHtml}</td>
+            const cCurr = escapeHtml((c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency)) ? c.currency : 'BYN');
+            return `<tr><td><button type="button" class="crm-link-btn" onclick="openClientCard(${idx})" style="font-size:14px; text-align:left;" title="Открыть карточку операций и сверку">${escapeHtml(c.name)}</button></td><td><span class="badge badge-yellow">${cCurr}</span></td><td>${c.discount}%</td><td>${c.delayDays} дн.</td><td>${balanceHtml}</td>
 
                 <td><div style="display: flex; gap: 6px; align-items: center;">${resetBtn}
                     <button class="btn btn-outline crm-btn-sm" onclick="editClient(${idx})">Изменить</button>
@@ -2090,25 +2112,54 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
 
 
+    function stripUsdFromSupplierCurrencySelect() {
+        const sel = document.getElementById('newSupplierCurrency');
+        if (!sel) return;
+        const opt = sel.querySelector('option[value="USD"]');
+        if (opt) opt.remove();
+        if (String(sel.value || '').toUpperCase() === 'USD') sel.value = 'EUR';
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', stripUsdFromSupplierCurrencySelect);
+    } else {
+        setTimeout(stripUsdFromSupplierCurrencySelect, 0);
+    }
+
     function ensureClientCurrencyField() {
+        const codeEl = document.getElementById('newClientCode');
+        const codeGroup = codeEl ? (codeEl.closest('.form-group') || codeEl.parentElement) : null;
+        if (codeGroup) codeGroup.style.display = 'none';
         if (document.getElementById('newClientCurrency')) return;
-        const delayEl = document.getElementById('newClientDelay');
-        if (!delayEl) return;
-        const delayGroup = delayEl.closest('.form-group') || delayEl.parentElement;
-        const gridParent = delayGroup && delayGroup.parentElement ? delayGroup.parentElement : null;
-        if (!gridParent) return;
         const wrap = document.createElement('div');
-        wrap.className = 'form-group';
         wrap.id = 'newClientCurrencyGroup';
         wrap.innerHTML =
             '<label for="newClientCurrency">Валюта клиента</label>' +
             '<select id="newClientCurrency">' +
-                '<option value="EUR">EUR (€)</option>' +
                 '<option value="BYN">BYN (руб.)</option>' +
                 '<option value="RUB">RUB (рос. руб.)</option>' +
-                '<option value="USD">USD ($)</option>' +
+                '<option value="EUR">EUR (€)</option>' +
             '</select>';
-        gridParent.appendChild(wrap);
+        if (codeGroup && codeGroup.parentElement) {
+            codeGroup.parentElement.insertBefore(wrap, codeGroup);
+        } else {
+            const delayEl = document.getElementById('newClientDelay');
+            const delayGroup = delayEl ? (delayEl.closest('.form-group') || delayEl.parentElement) : null;
+            if (delayGroup && delayGroup.parentElement) delayGroup.parentElement.appendChild(wrap);
+        }
+    }
+
+    function generateUniqueClientCode() {
+        let maxNum = 1000;
+        (clients || []).forEach(cl => {
+            const n = parseInt(String(cl.code || '').trim(), 10);
+            if (Number.isFinite(n) && n >= maxNum) maxNum = n;
+        });
+        let candidate = String(maxNum + 1);
+        while ((clients || []).some(cl => String(cl.code || '').trim() === candidate)) {
+            maxNum += 1;
+            candidate = String(maxNum + 1);
+        }
+        return candidate;
     }
 
     function openNewClientModal() {
@@ -2164,16 +2215,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const idx = clients.findIndex(c => String(c.id) === String(editId));
             if (idx >= 0) {
                 const existing = clients[idx];
-                if (!existing.codeHash && !code) { showNotice('Укажите код доступа для клиента!', 'Заполните поля', '⚠️'); return; }
-                if (!existing.codeHash) {
-                    const codeHash = await hashCode(code);
-                    if (clients.some(cl => String(cl.id) !== String(existing.id) && (cl.codeHash ? cl.codeHash === codeHash : String(cl.code || '').trim() === code))) {
-                        showNotice(`Код доступа «${code}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
+                const finalCode = code || existing.code || generateUniqueClientCode();
+                if (!existing.codeHash && code && code !== String(existing.code || '').trim()) {
+                    const codeHash = await hashCode(finalCode);
+                    if (clients.some(cl => String(cl.id) !== String(existing.id) && (cl.codeHash ? cl.codeHash === codeHash : String(cl.code || '').trim() === finalCode))) {
+                        showNotice(`Код доступа «${finalCode}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
                         return;
                     }
                 }
                 const oldName = String(existing.name || '').trim();
-                clients[idx] = { ...existing, ...extraFields, code: existing.codeHash ? '' : code, codeHash: existing.codeHash || '' };
+                clients[idx] = { ...existing, ...extraFields, code: existing.codeHash ? '' : finalCode, codeHash: existing.codeHash || '' };
                 if (oldName !== name) {
                     let ordersUpdated = false;
                     orders.forEach(o => {
@@ -2190,13 +2241,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 }
             }
         } else {
-            if (!code) { showNotice('Укажите код доступа для нового клиента!', 'Заполните поля', '⚠️'); return; }
-            const codeHash = await hashCode(code);
-            if (clients.some(cl => cl.codeHash ? cl.codeHash === codeHash : String(cl.code || '').trim() === code)) {
-                showNotice(`Код доступа «${code}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
+            const newCode = code || generateUniqueClientCode();
+            const codeHash = await hashCode(newCode);
+            if (clients.some(cl => cl.codeHash ? cl.codeHash === codeHash : String(cl.code || '').trim() === newCode)) {
+                showNotice(`Код доступа «${newCode}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
                 return;
             }
-            clients.push({ id: Date.now(), ...extraFields, code, codeHash: '' });
+            clients.push({ id: Date.now(), ...extraFields, code: newCode, codeHash: '' });
         }
         safeStorageSet('b2b_clients', clients);
         renderClientsTable();
@@ -4994,7 +5045,7 @@ async function restoreSupplyToTransit(supplyId) {
 
                 const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
                         const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
-        const aFinance = makePage(adminPages, 'admin-finance', 'Финансы', 'Расчётные счета (BYN / EUR / RUB / USD), операционные расходы и чистая прибыль');
+        const aFinance = makePage(adminPages, 'admin-finance', 'Финансы', 'Расчётные счета (BYN / EUR / RUB), операционные расходы и чистая прибыль');
         aFinance.insertAdjacentHTML('beforeend', '<div id="adminFinanceRoot"></div>');
                aPayments.insertAdjacentHTML('beforeend',
             '<div class="card">' +
@@ -5063,7 +5114,6 @@ async function restoreSupplyToTransit(supplyId) {
                             '<option value="EUR">EUR (€)</option>' +
                             '<option value="BYN">BYN (руб.)</option>' +
                             '<option value="RUB">RUB</option>' +
-                            '<option value="USD">USD</option>' +
                         '</select>' +
                         '<select id="supplierSort" onchange="renderSuppliersTable()" style="flex:1; min-width:160px;">' +
                             '<option value="default">Без сортировки</option>' +
@@ -7586,6 +7636,7 @@ async function restoreSupplyToTransit(supplyId) {
 
 
         function openNewSupplierModal() {
+        if (typeof stripUsdFromSupplierCurrencySelect === "function") stripUsdFromSupplierCurrencySelect();
         document.getElementById('editSupplierId').value = '';
         ['newSupplierName', 'newSupplierUnp', 'newSupplierBank', 'newSupplierLegalAddr', 'newSupplierContact', 'newSupplierPhone', 'newSupplierNote'].forEach(id => {
             const el = document.getElementById(id);
@@ -7601,6 +7652,7 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
     function editSupplier(idx) {
+        if (typeof stripUsdFromSupplierCurrencySelect === "function") stripUsdFromSupplierCurrencySelect();
         const s = suppliers[idx];
         if (!s) return;
         document.getElementById('editSupplierId').value = s.id;
@@ -12249,13 +12301,15 @@ function ensureFinanceState() {
         accs = [
             { id: 'acc_byn', name: 'Расчётный счёт BYN', bank: '', accountNum: '', currency: 'BYN', openingBalance: 0 },
             { id: 'acc_eur', name: 'Расчётный счёт EUR', bank: '', accountNum: '', currency: 'EUR', openingBalance: 0 },
-            { id: 'acc_rub', name: 'Расчётный счёт RUB', bank: '', accountNum: '', currency: 'RUB', openingBalance: 0 },
-            { id: 'acc_usd', name: 'Расчётный счёт USD', bank: '', accountNum: '', currency: 'USD', openingBalance: 0 }
+            { id: 'acc_rub', name: 'Расчётный счёт RUB', bank: '', accountNum: '', currency: 'RUB', openingBalance: 0 }
         ];
         localStorage.setItem('b2b_bank_accounts', JSON.stringify(accs));
-    } else if (!accs.some(a => String(a.currency || '').toUpperCase() === 'USD')) {
-        accs.push({ id: 'acc_usd', name: 'Расчётный счёт USD', bank: '', accountNum: '', currency: 'USD', openingBalance: 0 });
-        localStorage.setItem('b2b_bank_accounts', JSON.stringify(accs));
+    } else {
+        const filtered = accs.filter(a => !(a.id === 'acc_usd' && !(Number(a.openingBalance) || 0) && !a.bank && !a.accountNum));
+        if (filtered.length !== accs.length) {
+            accs = filtered;
+            localStorage.setItem('b2b_bank_accounts', JSON.stringify(accs));
+        }
     }
     let exps = null;
     try { exps = JSON.parse(localStorage.getItem('b2b_expenses') || 'null'); } catch (e) { exps = null; }
@@ -12293,10 +12347,6 @@ function _finToByn(amount, currency) {
     if (c === 'RUB') {
         const rubRate = Number(settings && settings.rubRate) || 0.036;
         return val * rubRate;
-    }
-    if (c === 'USD') {
-        const usdRate = Number(settings && settings.usdRate) || 3.25;
-        return val * usdRate;
     }
     return val;
 }
