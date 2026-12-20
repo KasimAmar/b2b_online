@@ -1,4 +1,4 @@
-const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path dф="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
+const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path d="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
 
        let noticeOpenedAt = 0;
     function showNotice(t, title = 'Внимание', icon = '⚠️') {
@@ -12990,7 +12990,7 @@ function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
     const row = searchEl.parentElement;
     if (row.dataset.mobFilterWrapped === '1') return;
     const siblings = Array.from(row.children).filter(el => el !== searchEl);
-    if (siblings.length === 0) return;
+    if (siblings.length < 2) return;
 
     searchEl.dataset.mobFilterWrapped = '1';
     row.dataset.mobFilterWrapped = '1';
