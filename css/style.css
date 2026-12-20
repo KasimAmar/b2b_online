@@ -3259,8 +3259,13 @@ body.crm-redesigned button.crm-banner-chip:active {
         align-items: stretch !important;
         gap: 8px !important;
     }
-    .fin-exp-filter-toggle {
+    .fin-exp-top-row {
         width: 100% !important;
+        flex: none !important;
+    }
+    .fin-exp-filter-toggle {
+        width: auto !important;
+        flex: 0 0 auto !important;
     }
     .fin-exp-filter-body.is-open {
         display: flex !important;
