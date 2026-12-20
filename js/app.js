@@ -985,6 +985,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     settings.eurRate = res.rate;
                     settings.eurRateSource = s.name;
                     settings.eurRateDate = res.date || new Date().toISOString().slice(0, 10);
+                    try {
+                        const usdD = await fetchJsonWithTimeout('https://api.nbrb.by/exrates/rates/USD?parammode=2', 5000);
+                        const usdVal = Number(usdD && usdD.Cur_OfficialRate);
+                        const usdScale = Number((usdD && usdD.Cur_Scale) || 1);
+                        if (usdVal > 0) settings.usdRate = +(usdVal / usdScale).toFixed(4);
+                    } catch (_e) {}
                     safeStorageSet('b2b_settings', settings);
                     applySettingsToUI();
                     if (currentClient) { renderCatalog(false); updateCart(); }
@@ -2097,9 +2103,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         wrap.innerHTML =
             '<label for="newClientCurrency">Валюта клиента</label>' +
             '<select id="newClientCurrency">' +
-                '<option value="BYN">BYN — Белорусский рубль</option>' +
-                '<option value="RUB">RUB — Российский рубль</option>' +
-                '<option value="EUR">EUR — Евро</option>' +
+                '<option value="EUR">EUR (€)</option>' +
+                '<option value="BYN">BYN (руб.)</option>' +
+                '<option value="RUB">RUB (рос. руб.)</option>' +
+                '<option value="USD">USD ($)</option>' +
             '</select>';
         gridParent.appendChild(wrap);
     }
@@ -4987,7 +4994,7 @@ async function restoreSupplyToTransit(supplyId) {
 
                 const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
                         const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
-        const aFinance = makePage(adminPages, 'admin-finance', 'Финансы', 'Расчётные счета (BYN / EUR / RUB), операционные расходы и чистая прибыль');
+        const aFinance = makePage(adminPages, 'admin-finance', 'Финансы', 'Расчётные счета (BYN / EUR / RUB / USD), операционные расходы и чистая прибыль');
         aFinance.insertAdjacentHTML('beforeend', '<div id="adminFinanceRoot"></div>');
                aPayments.insertAdjacentHTML('beforeend',
             '<div class="card">' +
@@ -12242,8 +12249,12 @@ function ensureFinanceState() {
         accs = [
             { id: 'acc_byn', name: 'Расчётный счёт BYN', bank: '', accountNum: '', currency: 'BYN', openingBalance: 0 },
             { id: 'acc_eur', name: 'Расчётный счёт EUR', bank: '', accountNum: '', currency: 'EUR', openingBalance: 0 },
-            { id: 'acc_rub', name: 'Расчётный счёт RUB', bank: '', accountNum: '', currency: 'RUB', openingBalance: 0 }
+            { id: 'acc_rub', name: 'Расчётный счёт RUB', bank: '', accountNum: '', currency: 'RUB', openingBalance: 0 },
+            { id: 'acc_usd', name: 'Расчётный счёт USD', bank: '', accountNum: '', currency: 'USD', openingBalance: 0 }
         ];
+        localStorage.setItem('b2b_bank_accounts', JSON.stringify(accs));
+    } else if (!accs.some(a => String(a.currency || '').toUpperCase() === 'USD')) {
+        accs.push({ id: 'acc_usd', name: 'Расчётный счёт USD', bank: '', accountNum: '', currency: 'USD', openingBalance: 0 });
         localStorage.setItem('b2b_bank_accounts', JSON.stringify(accs));
     }
     let exps = null;
@@ -12282,6 +12293,10 @@ function _finToByn(amount, currency) {
     if (c === 'RUB') {
         const rubRate = Number(settings && settings.rubRate) || 0.036;
         return val * rubRate;
+    }
+    if (c === 'USD') {
+        const usdRate = Number(settings && settings.usdRate) || 3.25;
+        return val * usdRate;
     }
     return val;
 }
