@@ -5576,6 +5576,7 @@ async function restoreSupplyToTransit(supplyId) {
             const mobRole = document.getElementById('crmMobileRoleChip');
             if (mobRole) mobRole.textContent = isAdmin ? 'Поставщик' : 'Покупатель';
             if (typeof window.closeCrmMobileDrawer === 'function') window.closeCrmMobileDrawer();
+            if (typeof initMobileCollapsibleFilters === 'function') setTimeout(initMobileCollapsibleFilters, 120);
 
             if (page === 'buyer-home') updateStats();
             if (page === 'buyer-catalog') { populateCategories(); renderCatalog(false); }
@@ -13021,8 +13022,15 @@ function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
 }
 
 function initMobileCollapsibleFilters() {
-    wrapCollapsibleFilterBar('orderSearchInput', 'Фильтры');
-    wrapCollapsibleFilterBar('supplySearchInput', 'Фильтры');
+    [
+        'searchInput',
+        'adminCatSearch',
+        'clientSearchInput',
+        'orderSearchInput',
+        'paymentSearchInput',
+        'supplierSearchInput',
+        'supplySearchInput'
+    ].forEach(id => wrapCollapsibleFilterBar(id, 'Фильтры'));
 }
 
 if (document.readyState === 'loading') {
