@@ -2069,8 +2069,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const codeInput = document.getElementById('newClientCode');
         if (c.codeHash) { codeInput.value = ''; codeInput.placeholder = '🔒 Защищен (только сброс)'; codeInput.disabled = true; codeInput.style.backgroundColor = '#f3f4f6'; }
         else { codeInput.value = c.code || ''; codeInput.placeholder = '1001'; codeInput.disabled = false; codeInput.style.backgroundColor = ''; }
+        ensureClientCurrencyField();
         document.getElementById('newClientDiscount').value = c.discount;
         document.getElementById('newClientDelay').value = c.delayDays;
+        const currEl = document.getElementById('newClientCurrency');
+        if (currEl) currEl.value = (c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency)) ? c.currency : 'BYN';
         document.getElementById('saveClientBtn').textContent = 'Сохранить';
 
                       const titleEl = document.getElementById('clientFormModalTitle');
@@ -2078,6 +2081,27 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const delBtn = document.getElementById('modalDeleteClientBtn');
         if (delBtn) delBtn.style.display = 'inline-flex';
         document.getElementById('clientFormModal').style.display = 'flex';
+    }
+
+
+    function ensureClientCurrencyField() {
+        if (document.getElementById('newClientCurrency')) return;
+        const delayEl = document.getElementById('newClientDelay');
+        if (!delayEl) return;
+        const delayGroup = delayEl.closest('.form-group') || delayEl.parentElement;
+        const gridParent = delayGroup && delayGroup.parentElement ? delayGroup.parentElement : null;
+        if (!gridParent) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'form-group';
+        wrap.id = 'newClientCurrencyGroup';
+        wrap.innerHTML =
+            '<label for="newClientCurrency">Валюта клиента</label>' +
+            '<select id="newClientCurrency">' +
+                '<option value="BYN">BYN — Белорусский рубль</option>' +
+                '<option value="RUB">RUB — Российский рубль</option>' +
+                '<option value="EUR">EUR — Евро</option>' +
+            '</select>';
+        gridParent.appendChild(wrap);
     }
 
     function openNewClientModal() {
@@ -2091,8 +2115,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         codeInput.placeholder = '1001';
         codeInput.disabled = false;
         codeInput.style.backgroundColor = '';
+        ensureClientCurrencyField();
         document.getElementById('newClientDiscount').value = 0;
         document.getElementById('newClientDelay').value = 0;
+        const currEl = document.getElementById('newClientCurrency');
+        if (currEl) currEl.value = 'BYN';
         document.getElementById('saveClientBtn').textContent = 'Добавить';
         const titleEl = document.getElementById('clientFormModalTitle');
         if (titleEl) titleEl.textContent = '👤 Новый оптовый клиент';
@@ -2122,8 +2149,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const codeInput = document.getElementById('newClientCode'), code = codeInput.value.trim();
         const discount = Math.min(100, Math.max(0, parseFloat(document.getElementById('newClientDiscount').value) || 0));
         const delayDays = Math.max(0, parseInt(document.getElementById('newClientDelay').value) || 0);
+        const currEl = document.getElementById('newClientCurrency');
+        const currency = (currEl && ['BYN', 'RUB', 'EUR'].includes(currEl.value)) ? currEl.value : 'BYN';
         if (!name) { showNotice('Укажите название клиента!', 'Заполните поля', '⚠️'); return; }
-        const extraFields = { name, unp, bankAccount, legalAddress, postalAddress, phone, requisites, discount, delayDays };
+        const extraFields = { name, unp, bankAccount, legalAddress, postalAddress, phone, requisites, discount, delayDays, currency };
         if (editId) {
             const idx = clients.findIndex(c => String(c.id) === String(editId));
             if (idx >= 0) {
