@@ -4933,6 +4933,8 @@ async function restoreSupplyToTransit(supplyId) {
                         '<option value="asc">Сначала дешевле ↑</option>' +
                         '<option value="desc">Сначала дороже ↓</option>' +
                     '</select>' +
+                '</div>' +
+                '<div class="crm-cat-export-row" style="display:flex; justify-content:flex-end; margin-bottom:10px;">' +
                     '<button type="button" class="btn btn-success" onclick="exportAdminCatalogExcel()" title="Выгрузить остатки и цены в Excel">📊 Выгрузить остатки</button>' +
                 '</div>' +
                                 '<div style="overflow-x: auto;">' +
@@ -12983,6 +12985,70 @@ function openBuyerTermsModal() {
 }
 
 /* === MOBILE COLLAPSIBLE FILTER DRAWERS === */
+function resetFiltersForBar(searchInputId) {
+    const clear = (id, val = '') => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+    };
+    if (searchInputId === 'searchInput') {
+        clear('searchInput', '');
+        clear('categoryFilter', '');
+        clear('stockFilter', 'all');
+        clear('priceSort', 'default');
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+    } else if (searchInputId === 'adminCatSearch') {
+        clear('adminCatSearch', '');
+        clear('adminCatCategory', '');
+        clear('adminCatStock', 'all');
+        clear('adminCatSort', 'default');
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+    } else if (searchInputId === 'clientSearchInput') {
+        clear('clientSearchInput', '');
+        clear('clientConditionFilter', 'all');
+        clear('clientSort', 'name_asc');
+        if (typeof setClientSaldoFilter === 'function') setClientSaldoFilter('all');
+        else if (typeof renderClientsTable === 'function') renderClientsTable();
+    } else if (searchInputId === 'orderSearchInput') {
+        clear('orderSearchInput', '');
+        clear('orderClientFilter', '');
+        clear('orderSort', 'newest');
+        clear('orderDateFrom', '');
+        clear('orderDateTo', '');
+        if (typeof setJournalStatusFilter === 'function') setJournalStatusFilter('all');
+        else if (typeof renderOrdersTable === 'function') renderOrdersTable();
+    } else if (searchInputId === 'paymentSearchInput') {
+        clear('paymentSearchInput', '');
+        clear('paymentClientFilter', '');
+        clear('paymentTypeFilter', 'all');
+        clear('paymentDateFrom', '');
+        clear('paymentDateTo', '');
+        if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+    } else if (searchInputId === 'supplierSearchInput') {
+        clear('supplierSearchInput', '');
+        clear('supplierCurrencyFilter', 'all');
+        clear('supplierSort', 'name_asc');
+        if (typeof setSupplierSaldoFilter === 'function') setSupplierSaldoFilter('all');
+        else if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+    } else if (searchInputId === 'supplySearchInput') {
+        clear('supplySearchInput', '');
+        clear('supplySupplierFilter', '');
+        clear('supplySort', 'newest');
+        clear('supplyDateFrom', '');
+        clear('supplyDateTo', '');
+        if (typeof setSupplyStatusFilter === 'function') setSupplyStatusFilter('all');
+        else if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
+    }
+}
+
+function makeResetFilterBtn(searchInputId) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-outline crm-reset-filter-btn';
+    btn.textContent = '↺ Сбросить фильтр';
+    btn.addEventListener('click', () => resetFiltersForBar(searchInputId));
+    return btn;
+}
+
 function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
     const searchEl = document.getElementById(searchInputId);
     if (!searchEl || !searchEl.parentElement) return;
@@ -13016,6 +13082,7 @@ function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
             comboRow.style.flex = '1 1 auto';
             comboRow.style.minWidth = '0';
             topRow.appendChild(toggleBtn);
+            body.appendChild(makeResetFilterBtn(searchInputId));
             filterRow.appendChild(body);
 
             toggleBtn.addEventListener('click', () => {
@@ -13050,6 +13117,7 @@ function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
     body.className = 'mob-filter-body';
 
     siblings.forEach(el => body.appendChild(el));
+    body.appendChild(makeResetFilterBtn(searchInputId));
 
     row.insertBefore(topRow, searchEl);
     topRow.appendChild(searchEl);
