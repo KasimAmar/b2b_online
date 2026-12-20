@@ -6720,7 +6720,8 @@ async function restoreSupplyToTransit(supplyId) {
 
         const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         document.getElementById('adminPayDate').value = nowStr;
-        document.getElementById('adminPayMethod').value = 'Безнал (р/с)';
+        const _admPayMethodEl = document.getElementById('adminPayMethod');
+        if (_admPayMethodEl) _admPayMethodEl.dataset.pendingReset = '1';
         document.getElementById('adminPayDocNum').value = '';
         document.getElementById('adminPayNote').value = '';
 
@@ -6796,6 +6797,8 @@ async function restoreSupplyToTransit(supplyId) {
             date: meta.date,
             docNum: meta.docNum || 'п/п',
             method: meta.method || 'Безнал (р/с)',
+            accountId: meta.accountId || '',
+            currency: meta.currency || '',
             note: meta.note || ''
         });
         const info = getOrderPaidInfo(order);
@@ -6874,6 +6877,25 @@ async function restoreSupplyToTransit(supplyId) {
         const c = clients[idx];
         if (!c) return;
 
+        const cCurr = (c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency)) ? c.currency : 'BYN';
+        const amtInpEl = document.getElementById('adminPayAmount');
+        const amtLblEl = amtInpEl && amtInpEl.parentElement ? amtInpEl.parentElement.querySelector('label') : null;
+        if (amtLblEl) amtLblEl.textContent = `Сумма оплаты (${cCurr}) *`;
+
+        const admMethodSel = document.getElementById('adminPayMethod');
+        if (admMethodSel) {
+            const finState = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+            const accs = Array.isArray(finState.accounts) ? finState.accounts : [];
+            const defaultAccId = typeof _finFindAccountIdByCurrency === 'function' && accs.length
+                ? _finFindAccountIdByCurrency(accs, cCurr)
+                : '';
+            admMethodSel.innerHTML = accs.map(a =>
+                `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`
+            ).join('') + '<option value="Взаимозачёт">Взаимозачёт</option>';
+            admMethodSel.value = defaultAccId || (accs[0] ? accs[0].id : 'Взаимозачёт');
+            delete admMethodSel.dataset.pendingReset;
+        }
+
         const saldo = getClientRealSaldo(c);
         const debtVal = saldo < -0.009 ? Math.abs(saldo) : 0;
         const advanceBal = saldo > 0.009 ? saldo : 0;
@@ -6940,9 +6962,14 @@ async function restoreSupplyToTransit(supplyId) {
         }
 
         const paySum = +rawAmount.toFixed(2);
-        const payMethod = document.getElementById('adminPayMethod').value || 'Безнал (р/с)';
+        const payMethodRaw = document.getElementById('adminPayMethod').value || 'Взаимозачёт';
+        const finState = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+        const selectedAcc = (finState.accounts || []).find(a => a.id === payMethodRaw) || null;
+        const payMethod = selectedAcc ? `${selectedAcc.name} (${selectedAcc.currency})` : payMethodRaw;
+        const selectedAccountId = selectedAcc ? selectedAcc.id : '';
+        const payCurr = selectedAcc ? selectedAcc.currency : ((c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency)) ? c.currency : 'BYN');
         const rawDocNum = (document.getElementById('adminPayDocNum').value || '').trim();
-        const docNum = rawDocNum || (payMethod === 'Взаимозачёт' ? 'Акт' : 'п/п');
+        const docNum = rawDocNum || (payMethodRaw === 'Взаимозачёт' ? 'Акт' : 'п/п');
         const customNote = (document.getElementById('adminPayNote').value || '').trim();
         const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -6958,7 +6985,7 @@ async function restoreSupplyToTransit(supplyId) {
                 if (remaining <= 0.009) break;
                 const take = +Math.min(remaining, item.left).toFixed(2);
                 const note = customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Автозачёт`;
-                applyPaymentToOrder(item.order, take, { date: dateStr, docNum, method: payMethod, note });
+                applyPaymentToOrder(item.order, take, { date: dateStr, docNum, method: payMethod, accountId: selectedAccountId, currency: payCurr, note });
                 allocatedParts.push(`№${item.order.invoiceNum} (${take.toFixed(2)} BYN)`);
                 remaining = +(remaining - take).toFixed(2);
                 touchedOrders = true;
@@ -6969,7 +6996,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (target && target.left > 0.009) {
                 const take = +Math.min(remaining, target.left).toFixed(2);
                 const note = customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Оплата`;
-                applyPaymentToOrder(target.order, take, { date: dateStr, docNum, method: payMethod, note });
+                applyPaymentToOrder(target.order, take, { date: dateStr, docNum, method: payMethod, accountId: selectedAccountId, currency: payCurr, note });
                 allocatedParts.push(`№${target.order.invoiceNum} (${take.toFixed(2)} BYN)`);
                 remaining = +(remaining - take).toFixed(2);
                 touchedOrders = true;
@@ -6983,6 +7010,9 @@ async function restoreSupplyToTransit(supplyId) {
                 date: dateStr,
                 amount: remaining,
                 docNum: docNum,
+                accountId: selectedAccountId,
+                method: payMethod,
+                currency: payCurr,
                 note: customNote
                     ? `${payMethod}: ${customNote}${allocatedParts.length ? ' (остаток в аванс)' : ''}`
                     : `${payMethod}: ${allocatedParts.length ? 'Остаток в аванс' : 'Оплата / аванс'}`
