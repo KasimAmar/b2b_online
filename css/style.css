@@ -3014,3 +3014,109 @@ body.crm-redesigned button.crm-banner-chip:active {
         display: none !important;
     }
 }
+
+/* === FURNOVA MOBILE FILTERS & FONT BUMP === */
+.mob-filter-toggle-btn {
+    display: none !important;
+}
+.mob-filter-top-row,
+.mob-filter-body {
+    display: contents;
+}
+
+@media (max-width: 768px) {
+    .mob-filter-host {
+        display: block !important;
+    }
+    .mob-filter-top-row {
+        display: flex !important;
+        gap: 8px !important;
+        align-items: stretch !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+    }
+    .mob-filter-top-row input {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+        font-size: 14px !important;
+        height: 38px !important;
+    }
+    .mob-filter-toggle-btn {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        gap: 4px !important;
+        flex: 0 0 auto !important;
+        height: 38px !important;
+        padding: 0 12px !important;
+        font-size: 13px !important;
+        font-weight: 600 !important;
+        background: #F7F5F3 !important;
+        color: #2C2C2C !important;
+        border: 1px solid rgba(164, 119, 100, 0.35) !important;
+        border-radius: 8px !important;
+        white-space: nowrap !important;
+    }
+    .mob-filter-body {
+        display: none !important;
+        flex-direction: column !important;
+        gap: 8px !important;
+        padding: 12px !important;
+        margin-bottom: 10px !important;
+        background: #FBF9F7 !important;
+        border: 1px solid rgba(0, 0, 0, 0.08) !important;
+        border-radius: 10px !important;
+    }
+    .mob-filter-body.is-open {
+        display: flex !important;
+    }
+    .mob-filter-body > select,
+    .mob-filter-body > input,
+    .mob-filter-body > div {
+        width: 100% !important;
+        min-width: 0 !important;
+        font-size: 14px !important;
+    }
+    .mob-filter-body #journalStatusTabs,
+    .mob-filter-body #supplyStatusTabs {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        order: 0 !important;
+    }
+    .mob-filter-body #journalStatusTabs .btn,
+    .mob-filter-body #supplyStatusTabs .btn {
+        width: 100% !important;
+        height: 34px !important;
+        font-size: 12.5px !important;
+        padding: 0 8px !important;
+        white-space: normal !important;
+        line-height: 1.15 !important;
+        text-align: center !important;
+    }
+
+    /* Slight global font bump across all mobile table cards & inputs */
+    .card table tbody tr td,
+    .modal-content table tbody tr td {
+        font-size: 13.5px !important;
+        padding: 6px 0 6px 42% !important;
+    }
+    .card table tbody tr td::before,
+    .modal-content table tbody tr td::before {
+        font-size: 12.5px !important;
+        top: 6px !important;
+    }
+    .card table tbody tr td[data-mob-header="1"],
+    .modal-content table tbody tr td[data-mob-header="1"] {
+        font-size: 15.5px !important;
+    }
+    body.crm-redesigned input,
+    body.crm-redesigned select {
+        font-size: 14px !important;
+    }
+    /* Keep sidebar nav labels crisp and comfortably tappable on phone */
+    body.crm-redesigned .crm-nav button {
+        font-size: 15px !important;
+        padding: 12px 14px !important;
+    }
+}
