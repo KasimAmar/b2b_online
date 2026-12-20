@@ -3069,6 +3069,16 @@ body.crm-redesigned button.crm-banner-chip:active {
     }
     .mob-filter-body.is-open {
         display: flex !important;
+        width: 100% !important;
+        flex: 1 1 100% !important;
+        box-sizing: border-box !important;
+    }
+    .mob-filter-body.is-open select,
+    .mob-filter-body.is-open input {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex: none !important;
+        box-sizing: border-box !important;
     }
     .mob-filter-body > select,
     .mob-filter-body > input,
