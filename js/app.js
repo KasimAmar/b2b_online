@@ -985,6 +985,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     settings.eurRate = res.rate;
                     settings.eurRateSource = s.name;
                     settings.eurRateDate = res.date || new Date().toISOString().slice(0, 10);
+                    try {
+                        const rubD = await fetchJsonWithTimeout('https://api.nbrb.by/exrates/rates/RUB?parammode=2', 5000);
+                        const rubVal = Number(rubD && rubD.Cur_OfficialRate);
+                        const rubScale = Number((rubD && rubD.Cur_Scale) || 100);
+                        if (rubVal > 0) settings.rubRate = +(rubVal / rubScale).toFixed(4);
+                    } catch (_e) {}
                     safeStorageSet('b2b_settings', settings);
                     applySettingsToUI();
                     if (currentClient) { renderCatalog(false); updateCart(); }
@@ -1045,7 +1051,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (document.getElementById('adminUnp')) document.getElementById('adminUnp').value = settings.unp || '';
         if (document.getElementById('adminWebsite')) document.getElementById('adminWebsite').value = settings.website || '';
         document.getElementById('adminMinOrder').value = settings.minOrder;
+        ensureRubRateSettingsField();
         if (document.getElementById('adminEurRate')) document.getElementById('adminEurRate').value = settings.eurRate || 3.50;
+        if (document.getElementById('adminRubRate')) document.getElementById('adminRubRate').value = settings.rubRate || 0.0360;
         if (document.getElementById('adminRateMarkup')) document.getElementById('adminRateMarkup').value = settings.rateMarkup ?? 3;
         const resInput = document.getElementById('adminReserveHours');
         if (document.getElementById('adminPreorderTerm')) document.getElementById('adminPreorderTerm').value = settings.preorderTerm || '10–14 раб. дн.';
@@ -1734,6 +1742,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         settings.website = document.getElementById('adminWebsite').value.trim();
         settings.minOrder = parseFloat(document.getElementById('adminMinOrder').value) || 0;
         if (document.getElementById('adminEurRate')) settings.eurRate = parseFloat(document.getElementById('adminEurRate').value) || 3.50;
+        if (document.getElementById('adminRubRate')) settings.rubRate = parseFloat(String(document.getElementById('adminRubRate').value).replace(',', '.')) || 0.0360;
         if (document.getElementById('adminRateMarkup')) settings.rateMarkup = parseFloat(document.getElementById('adminRateMarkup').value) || 0;
         settings.reserveHours = parseInt(document.getElementById('adminReserveHours').value) || 48;
         settings.preorderTerm = (document.getElementById('adminPreorderTerm')?.value || '10–14 раб. дн.').trim();
@@ -1776,6 +1785,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         });
     }
     function clearLogoImage() { settings.logo = ''; const inp = document.getElementById('adminLogoInput'); if (inp) inp.value = ''; safeStorageSet('b2b_settings', settings); applySettingsToUI(); }
+    function ensureRubRateSettingsField() {
+        if (document.getElementById('adminRubRate')) return;
+        const minOrderEl = document.getElementById('adminMinOrder');
+        const anchorGroup = minOrderEl ? minOrderEl.closest('.form-group') : null;
+        if (!anchorGroup || !anchorGroup.parentElement) return;
+        const grp = document.createElement('div');
+        grp.className = 'form-group';
+        grp.innerHTML = '<label for="adminRubRate">Курс RUB НБРБ (за 1 RUB в BYN):</label><input type="number" step="0.0001" id="adminRubRate" placeholder="0.0360">';
+        anchorGroup.after(grp);
+    }
+
     function ensureExtraBankAccountFields() {
         const bynInput = document.getElementById('adminBankAccount');
         if (!bynInput) return;
@@ -1917,11 +1937,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                tbody.innerHTML = list.map(({ c, idx }) => {
             const codeDisplay = c.codeHash ? `<span class="badge badge-green">🔒 Личный код (скрыт)</span>` : `<code>${c.code}</code>`;
                         const saldo = getClientRealSaldo(c);
-            let balanceHtml = `<span style="color: var(--text-muted); font-size: 12px;">0.00${BYN_ICON}</span>`;
+            const cCurrRaw = (c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency)) ? c.currency : 'BYN';
+            const cUnitHtml = cCurrRaw === 'BYN' ? BYN_ICON : ` ${escapeHtml(cCurrRaw)}`;
+            let balanceHtml = `<span style="color: var(--text-muted); font-size: 12px;">0.00${cUnitHtml}</span>`;
             if (saldo > 0.009) {
-                balanceHtml = `<span class="badge badge-green">+${saldo.toFixed(2)}${BYN_ICON}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})" title="Оформить возврат предоплаты клиенту">Возврат</button>`;
+                balanceHtml = `<span class="badge badge-green">+${saldo.toFixed(2)}${cUnitHtml}</span> <button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11px; margin-left:4px;" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})" title="Оформить возврат предоплаты клиенту">Возврат</button>`;
             } else if (saldo < -0.009) {
-                balanceHtml = `<span class="badge crm-badge-red">-${Math.abs(saldo).toFixed(2)}${BYN_ICON}</span>`;
+                balanceHtml = `<span class="badge crm-badge-red">-${Math.abs(saldo).toFixed(2)}${cUnitHtml}</span>`;
             }
 
             const resetBtn = c.codeHash ? `<button class="btn btn-outline" style="padding:4px 10px; font-size:12px; color: var(--primary);" onclick="resetClientCode(${idx})">Сбросить код</button>` : '';
@@ -1997,18 +2019,19 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             return;
         }
 
+        const _refCliCurr = (c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency)) ? c.currency : 'BYN';
         const rawVal = await showPrompt(
-            `У клиента «${c.name}» числится переплата ${bal.toFixed(2)} BYN. Укажите сумму возврата на расчётный счёт (или оставьте ${bal.toFixed(2)} для полного возврата):`,
+            `У клиента «${c.name}» числится переплата ${bal.toFixed(2)} ${_refCliCurr}. Укажите сумму возврата со счёта ${_refCliCurr} (или оставьте ${bal.toFixed(2)} для полного возврата):`,
             'Возврат переплаты клиенту',
             'number',
-            'Сумма возврата в BYN',
+            `Сумма возврата в ${_refCliCurr}`,
             bal.toFixed(2)
         );
         if (rawVal === null) return;
 
         const refSum = parseFloat(String(rawVal).replace(',', '.'));
         if (isNaN(refSum) || refSum <= 0 || refSum > bal + 0.01) {
-            showNotice(`Укажите корректную сумму от 0.01 до ${bal.toFixed(2)} BYN.`, 'Ошибка суммы', '⚠️');
+            showNotice(`Укажите корректную сумму от 0.01 до ${bal.toFixed(2)} ${_refCliCurr}.`, 'Ошибка суммы', '⚠️');
             return;
         }
 
@@ -3179,7 +3202,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const dateVal = (document.getElementById('orderPayDateInput')?.value || '').trim() ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         const docVal = (document.getElementById('orderPayDocInput')?.value || '').trim() || 'п/п';
-        const methodVal = document.getElementById('orderPayMethodSelect')?.value || 'Безнал (р/с)';
+        const _opClientSub = findClientForOrder(order);
+        const _opCurrSub = order.currency || (_opClientSub && ['BYN', 'RUB', 'EUR'].includes(_opClientSub.currency) ? _opClientSub.currency : 'BYN');
+        const methodRaw = document.getElementById('orderPayMethodSelect')?.value || 'Взаимозачёт';
+        const _fsSub = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+        const _selAcc = (_fsSub.accounts || []).find(a => a.id === methodRaw) || null;
+        const methodVal = _selAcc ? `${_selAcc.name} (${_selAcc.currency})` : methodRaw;
+        const selectedAccountId = _selAcc ? _selAcc.id : '';
+        const payCurr = _selAcc ? _selAcc.currency : _opCurrSub;
         const noteRaw = (document.getElementById('orderPayNoteInput')?.value || '').trim();
         const noteVal = noteRaw ? `${methodVal}: ${noteRaw}` : `${methodVal}: Оплата`;
 
@@ -3193,6 +3223,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             date: dateVal,
             amount: +addSum.toFixed(2),
             docNum: docVal,
+            method: methodVal,
+            accountId: selectedAccountId,
+            currency: payCurr,
             note: noteVal
         });
 
@@ -3234,11 +3267,25 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         _orderPayModalOrderId = order.id;
         const modal = ensureOrderPayModal();
         document.getElementById('orderPayModalTitle').innerHTML = `💳 ${paid > 0 ? 'Доплата' : 'Внесение оплаты'} — <span style="color:#2C2C2C;">счёт № ${escapeHtml(order.invoiceNum)}</span>`;
+        const _opClient = findClientForOrder(order);
+        const _opCurr = order.currency || (_opClient && ['BYN', 'RUB', 'EUR'].includes(_opClient.currency) ? _opClient.currency : 'BYN');
+        const _opUnitHtml = _opCurr === 'BYN' ? BYN_ICON : ` ${escapeHtml(_opCurr)}`;
         document.getElementById('orderPayInfoStrip').innerHTML =
             `<div><div style="color:#64748b; font-size:11px;">Покупатель</div><strong style="color:#0f172a;">${escapeHtml(order.clientName || '—')}</strong></div>` +
-            `<div><div style="color:#64748b; font-size:11px;">Всего по счёту</div><strong>${total.toFixed(2)}${BYN_ICON}</strong></div>` +
-            `<div><div style="color:#64748b; font-size:11px;">Уже оплачено</div><strong style="color:#059669;">${paid.toFixed(2)}${BYN_ICON}</strong></div>` +
-            `<div><div style="color:#64748b; font-size:11px;">Остаток долга</div><strong style="color:#dc2626;">${left.toFixed(2)}${BYN_ICON}</strong></div>`;
+            `<div><div style="color:#64748b; font-size:11px;">Всего по счёту</div><strong>${total.toFixed(2)}${_opUnitHtml}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Уже оплачено</div><strong style="color:#059669;">${paid.toFixed(2)}${_opUnitHtml}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Остаток долга</div><strong style="color:#dc2626;">${left.toFixed(2)}${_opUnitHtml}</strong></div>`;
+
+        const _opMethodSel = document.getElementById('orderPayMethodSelect');
+        if (_opMethodSel) {
+            const _fs = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+            const _accs = Array.isArray(_fs.accounts) ? _fs.accounts : [];
+            const _defId = (typeof _finFindAccountIdByCurrency === 'function' && _accs.length) ? _finFindAccountIdByCurrency(_accs, _opCurr) : '';
+            _opMethodSel.innerHTML = _accs.map(a =>
+                `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`
+            ).join('') + '<option value="Взаимозачёт">Взаимозачёт</option>';
+            _opMethodSel.value = _defId || (_accs[0] ? _accs[0].id : 'Взаимозачёт');
+        }
 
         const amtInp = document.getElementById('orderPayAmountInput');
         amtInp.value = left.toFixed(2);
@@ -3994,7 +4041,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const supParts = [
             settings.legalAddress ? `Адрес: ${escapeHtml(settings.legalAddress)}` : '',
             settings.unp ? `УНП: ${escapeHtml(settings.unp)}` : '',
-            settings.bankAccount ? `Р/с: ${escapeHtml(settings.bankAccount)}` : '',
+            (() => {
+                const _invCurr = String(order.currency || (buyerObj && buyerObj.currency) || 'BYN').toUpperCase();
+                const _acc = (_invCurr === 'EUR' && settings.bankAccountEUR)
+                    ? settings.bankAccountEUR
+                    : (_invCurr === 'RUB' && settings.bankAccountRUB)
+                        ? settings.bankAccountRUB
+                        : settings.bankAccount;
+                return _acc ? `Р/с (${_invCurr}): ${escapeHtml(_acc)}` : '';
+            })(),
             settings.phone ? `Тел: ${escapeHtml(settings.phone)}` : ''
         ].filter(Boolean).join(' • ');
         const buyerParts = [
@@ -6986,7 +7041,7 @@ async function restoreSupplyToTransit(supplyId) {
                 const take = +Math.min(remaining, item.left).toFixed(2);
                 const note = customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Автозачёт`;
                 applyPaymentToOrder(item.order, take, { date: dateStr, docNum, method: payMethod, accountId: selectedAccountId, currency: payCurr, note });
-                allocatedParts.push(`№${item.order.invoiceNum} (${take.toFixed(2)} BYN)`);
+                allocatedParts.push(`№${item.order.invoiceNum} (${take.toFixed(2)} ${payCurr})`);
                 remaining = +(remaining - take).toFixed(2);
                 touchedOrders = true;
             }
@@ -6997,7 +7052,7 @@ async function restoreSupplyToTransit(supplyId) {
                 const take = +Math.min(remaining, target.left).toFixed(2);
                 const note = customNote ? `${payMethod}: ${customNote}` : `${payMethod}: Оплата`;
                 applyPaymentToOrder(target.order, take, { date: dateStr, docNum, method: payMethod, accountId: selectedAccountId, currency: payCurr, note });
-                allocatedParts.push(`№${target.order.invoiceNum} (${take.toFixed(2)} BYN)`);
+                allocatedParts.push(`№${target.order.invoiceNum} (${take.toFixed(2)} ${payCurr})`);
                 remaining = +(remaining - take).toFixed(2);
                 touchedOrders = true;
             }
@@ -7036,8 +7091,8 @@ async function restoreSupplyToTransit(supplyId) {
 
         const msgParts = [];
         if (allocatedParts.length) msgParts.push(`Закрыто по документам: ${allocatedParts.join(', ')}.`);
-        if (remaining > 0.009) msgParts.push(`В свободный аванс: ${remaining.toFixed(2)} BYN.`);
-        showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} BYN проведена. ${msgParts.join(' ')}`, 'Платёж зачислен', '✅');
+        if (remaining > 0.009) msgParts.push(`В свободный аванс: ${remaining.toFixed(2)} ${payCurr}.`);
+        showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} ${payCurr} проведена. ${msgParts.join(' ')}`, 'Платёж зачислен', '✅');
     }
 
     async function applyClientAdvanceToUnpaid(idx) {
@@ -7124,6 +7179,37 @@ async function restoreSupplyToTransit(supplyId) {
         showNotice(`Зачтено ${actuallyMoved.toFixed(2)} BYN из аванса по документам: ${closedParts.join(', ')}.`, 'Аванс зачтён', '✅');
     }
 
+    function ensureEditPayAccountSelect(defaultAccountId, fallbackCurr) {
+        const noteEl = document.getElementById('editPayNote');
+        if (!noteEl) return null;
+        let wrap = document.getElementById('editPayAccountWrap');
+        if (!wrap) {
+            wrap = document.createElement('div');
+            wrap.className = 'form-group';
+            wrap.id = 'editPayAccountWrap';
+            wrap.style.marginTop = '8px';
+            wrap.innerHTML = '<label for="editPayAccountSelect">Счёт / способ оплаты</label><select id="editPayAccountSelect"></select>';
+            const grid = noteEl.closest('.grid-2');
+            if (grid && grid.parentElement) {
+                grid.parentElement.insertBefore(wrap, grid.nextSibling);
+            }
+        }
+        const sel = document.getElementById('editPayAccountSelect');
+        if (sel) {
+            const fs = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+            const accs = Array.isArray(fs.accounts) ? fs.accounts : [];
+            sel.innerHTML = accs.map(a =>
+                `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`
+            ).join('') + '<option value="Взаимозачёт">Взаимозачёт</option>';
+            if (defaultAccountId && (accs.some(a => a.id === defaultAccountId) || defaultAccountId === 'Взаимозачёт')) {
+                sel.value = defaultAccountId;
+            } else if (typeof _finFindAccountIdByCurrency === 'function' && accs.length) {
+                sel.value = _finFindAccountIdByCurrency(accs, fallbackCurr || 'BYN');
+            }
+        }
+        return sel;
+    }
+
     function openEditPaymentModal(orderId, paymentIdx) {
         const order = orders.find(o => o.id === orderId);
 
@@ -7149,6 +7235,9 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('editPayDate').value = p.date || '';
         document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
         document.getElementById('editPayNote').value = p.note || '';
+        const _epClient = findClientForOrder(order);
+        const _epCurr = p.currency || order.currency || (_epClient && ['BYN', 'RUB', 'EUR'].includes(_epClient.currency) ? _epClient.currency : 'BYN');
+        ensureEditPayAccountSelect(p.accountId || '', _epCurr);
         const _epModal = document.getElementById('editPaymentModal');
         const _epContent = _epModal ? _epModal.querySelector('.modal-content') : null;
         if (_epContent) {
@@ -7208,6 +7297,11 @@ async function restoreSupplyToTransit(supplyId) {
         const newDate = document.getElementById('editPayDate').value.trim();
         const newDoc = document.getElementById('editPayDocNum').value.trim() || 'п/п';
         const newNote = document.getElementById('editPayNote').value.trim();
+        const _epAccRaw = document.getElementById('editPayAccountSelect')?.value || '';
+        const _epFs = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+        const _epSelAcc = (_epFs.accounts || []).find(a => a.id === _epAccRaw) || null;
+        const _epAccId = _epSelAcc ? _epSelAcc.id : (_epAccRaw === 'Взаимозачёт' ? '' : '');
+        const _epMethod = _epSelAcc ? `${_epSelAcc.name} (${_epSelAcc.currency})` : (_epAccRaw === 'Взаимозачёт' ? 'Взаимозачёт' : '');
 
         if (isNaN(newAmt) || newAmt <= 0) {
             showNotice('Укажите корректную сумму платежа больше 0.', 'Ошибка суммы', '⚠️');
@@ -7242,10 +7336,14 @@ async function restoreSupplyToTransit(supplyId) {
                 }
             }
 
+            const _prevOrdPay = order.payments[editingPaymentCtx.paymentIdx] || {};
             order.payments[editingPaymentCtx.paymentIdx] = {
                 date: newDate,
                 amount: +newAmt.toFixed(2),
                 docNum: newDoc,
+                accountId: _epAccRaw ? _epAccId : (_prevOrdPay.accountId || ''),
+                method: _epMethod || _prevOrdPay.method || 'Безнал (р/с)',
+                currency: _epSelAcc ? _epSelAcc.currency : (_prevOrdPay.currency || order.currency || 'BYN'),
                 note: newNote || 'Оплата по счёту'
             };
             recalcOrderAfterPaymentEdit(order);
@@ -7261,6 +7359,9 @@ async function restoreSupplyToTransit(supplyId) {
                 date: newDate,
                 amount: +newAmt.toFixed(2),
                 docNum: newDoc,
+                accountId: _epAccRaw ? _epAccId : (prevDp.accountId || ''),
+                method: _epMethod || prevDp.method || 'Безнал (р/с)',
+                currency: _epSelAcc ? _epSelAcc.currency : (prevDp.currency || c.currency || 'BYN'),
                 note: newNote || 'Предоплата по договору'
             };
             syncClientBalance(c);
@@ -7275,7 +7376,16 @@ async function restoreSupplyToTransit(supplyId) {
                 showNotice(`Сумма оплаты по этой поставке не может превышать ${maxAllowed.toFixed(2)} ${sup.currency || 'EUR'}.`, 'Превышена сумма поставки', '⚠️');
                 return;
             }
-            sup.payments[editingPaymentCtx.paymentIdx] = { date: newDate, amount: +newAmt.toFixed(2), docNum: newDoc, note: newNote || 'Оплата по поставке' };
+            const _prevSupPay = sup.payments[editingPaymentCtx.paymentIdx] || {};
+            sup.payments[editingPaymentCtx.paymentIdx] = {
+                date: newDate,
+                amount: +newAmt.toFixed(2),
+                docNum: newDoc,
+                accountId: _epAccRaw ? _epAccId : (_prevSupPay.accountId || ''),
+                method: _epMethod || _prevSupPay.method || 'Безнал (р/с)',
+                currency: _epSelAcc ? _epSelAcc.currency : (_prevSupPay.currency || sup.currency || 'EUR'),
+                note: newNote || 'Оплата по поставке'
+            };
             sup.paidAmount = Math.min(total, +(otherPaid + newAmt).toFixed(2));
             safeStorageSet('b2b_supplies', supplies);
         } else if (editingPaymentCtx.mode === 'sup_direct') {
@@ -7287,6 +7397,9 @@ async function restoreSupplyToTransit(supplyId) {
                 date: newDate,
                 amount: +newAmt.toFixed(2),
                 docNum: newDoc,
+                accountId: _epAccRaw ? _epAccId : (prevSupDp.accountId || ''),
+                method: _epMethod || prevSupDp.method || 'Безнал (р/с)',
+                currency: _epSelAcc ? _epSelAcc.currency : (prevSupDp.currency || s.currency || 'EUR'),
                 note: newNote || 'Предоплата поставщику'
             };
             safeStorageSet('b2b_suppliers', suppliers);
@@ -8660,11 +8773,16 @@ async function restoreSupplyToTransit(supplyId) {
             return;
         }
         if (!Array.isArray(s.refundHistory)) s.refundHistory = [];
+        const _fsRefSup = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+        const _refSupAccId = (typeof _finFindAccountIdByCurrency === 'function' && _fsRefSup.accounts.length)
+            ? _finFindAccountIdByCurrency(_fsRefSup.accounts, curr) : '';
         s.refundHistory.push({
             createdAt: Date.now(),
             date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             amount: +refSum.toFixed(2),
-            note: 'возврат от поставщика'
+            accountId: _refSupAccId,
+            currency: curr,
+            note: `возврат от поставщика (${curr})`
         });
         safeStorageSet('b2b_suppliers', suppliers);
         renderSuppliersTable();
