@@ -13149,6 +13149,18 @@ function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
     });
 }
 
+function moveSaldoBarIntoFilterBody(searchInputId, barId) {
+    const bar = document.getElementById(barId);
+    const searchEl = document.getElementById(searchInputId);
+    if (!bar || !searchEl) return;
+    const host = searchEl.closest('.mob-filter-host');
+    const body = host ? host.querySelector('.mob-filter-body') : null;
+    if (!body || body.contains(bar)) return;
+    const resetBtn = body.querySelector('.crm-reset-filter-btn');
+    if (resetBtn) body.insertBefore(bar, resetBtn);
+    else body.appendChild(bar);
+}
+
 function initMobileCollapsibleFilters() {
     [
         'searchInput',
@@ -13159,6 +13171,8 @@ function initMobileCollapsibleFilters() {
         'supplierSearchInput',
         'supplySearchInput'
     ].forEach(id => wrapCollapsibleFilterBar(id, 'Фильтры'));
+    moveSaldoBarIntoFilterBody('clientSearchInput', 'clientSaldoFilterBar');
+    moveSaldoBarIntoFilterBody('supplierSearchInput', 'supplierSaldoFilterBar');
 }
 
 if (document.readyState === 'loading') {
