@@ -3175,3 +3175,11 @@ body.crm-redesigned button.crm-banner-chip:active {
         white-space: nowrap !important;
     }
 }
+
+/* === FILTER TOGGLE FOCUS POLISH === */
+.mob-filter-toggle-btn:focus,
+.mob-filter-toggle-btn:focus-visible {
+    outline: none !important;
+    border-color: #A47764 !important;
+    box-shadow: 0 0 0 2px rgba(164, 119, 100, 0.2) !important;
+}
