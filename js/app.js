@@ -7248,6 +7248,8 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('editPayNote').value = p.note || '';
         const _epClient = findClientForOrder(order);
         const _epCurr = p.currency || order.currency || (_epClient && ['BYN', 'RUB', 'EUR'].includes(_epClient.currency) ? _epClient.currency : 'BYN');
+        const _epAmtLbl = document.getElementById('editPayAmount')?.parentElement?.querySelector('label');
+        if (_epAmtLbl) _epAmtLbl.textContent = `Сумма оплаты (${_epCurr}) *`;
         ensureEditPayAccountSelect(p.accountId || '', _epCurr);
         const _epModal = document.getElementById('editPaymentModal');
         const _epContent = _epModal ? _epModal.querySelector('.modal-content') : null;
@@ -7270,6 +7272,28 @@ async function restoreSupplyToTransit(supplyId) {
         _epModal.style.display = 'flex';
     }
 
+    function updateEditPayModalHeader(stripHtml, amountCurr, accountId) {
+        const _epModal = document.getElementById('editPaymentModal');
+        const _epContent = _epModal ? _epModal.querySelector('.modal-content') : null;
+        if (_epContent) {
+            let _epStrip = document.getElementById('editPayInfoStrip');
+            if (!_epStrip) {
+                _epStrip = document.createElement('div');
+                _epStrip.id = 'editPayInfoStrip';
+                _epStrip.style.cssText = 'display:grid; grid-template-columns:repeat(4,1fr); gap:10px; background:#f8fafd; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:12.5px;';
+                const _hdr = _epContent.querySelector('h3')?.parentElement;
+                if (_hdr && _hdr.parentElement) _hdr.parentElement.insertBefore(_epStrip, _hdr.nextSibling);
+            }
+            _epStrip.innerHTML = stripHtml || '';
+        }
+        const amtInp = document.getElementById('editPayAmount');
+        const amtLbl = amtInp && amtInp.parentElement ? amtInp.parentElement.querySelector('label') : null;
+        if (amtLbl) amtLbl.textContent = `Сумма оплаты (${amountCurr || 'BYN'}) *`;
+        if (typeof ensureEditPayAccountSelect === 'function') {
+            ensureEditPayAccountSelect(accountId || '', amountCurr || 'BYN');
+        }
+    }
+
     function openEditDirectPaymentModal(directIdx) {
         const c = clients[window.activeClientCardIdx];
         if (!c || !Array.isArray(c.directPayments) || !c.directPayments[directIdx]) return;
@@ -7281,10 +7305,23 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('editPayDate').value = dp.date || '';
         document.getElementById('editPayDocNum').value = dp.docNum || 'п/п';
         document.getElementById('editPayNote').value = dp.note || '';
+        const _dcCurr = dp.currency || (c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency) ? c.currency : 'BYN');
+        const _dcSaldo = getClientRealSaldo(c);
+        const _dcFreeAdv = getClientFreeAdvance(c);
+        updateEditPayModalHeader(
+            `<div><div style="color:#64748b; font-size:11px;">Покупатель</div><strong style="color:#0f172a;">${escapeHtml(c.name || '—')}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Валюта</div><strong>${escapeHtml(_dcCurr)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Свободный аванс</div><strong style="color:#059669;">${_dcFreeAdv.toFixed(2)} ${escapeHtml(_dcCurr)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Сальдо</div><strong>${_dcSaldo.toFixed(2)} ${escapeHtml(_dcCurr)}</strong></div>`,
+            _dcCurr,
+            dp.accountId || ''
+        );
         document.getElementById('editPaymentModal').style.display = 'flex';
     }
 
     function closeEditPaymentModal() {
+        const _epStrip = document.getElementById('editPayInfoStrip');
+        if (_epStrip) _epStrip.innerHTML = '';
         document.getElementById('editPaymentModal').style.display = 'none';
         editingPaymentCtx = null;
     }
@@ -9475,6 +9512,18 @@ let editingSupplyDraft = null;
         document.getElementById('editPayDate').value = p.date || '';
         document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
         document.getElementById('editPayNote').value = p.note || '';
+        const _supInfo = typeof getSupplierPaidInfo === 'function' ? getSupplierPaidInfo(sup) : { total: Number(sup.totalAmount) || 0, paid: Number(sup.paidAmount) || 0, left: 0 };
+        const _supObj = (suppliers || []).find(sp => (typeof isSupplyForSupplier === 'function' ? isSupplyForSupplier(sup, sp) : String(sp.name || '').trim() === String(sup.supplierName || '').trim()));
+        const _supName = (_supObj && _supObj.name) ? _supObj.name : (sup.supplierName || '—');
+        const _payCurr = p.currency || curr;
+        updateEditPayModalHeader(
+            `<div><div style="color:#64748b; font-size:11px;">Поставщик</div><strong style="color:#0f172a;">${escapeHtml(_supName)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Всего по поставке</div><strong>${_supInfo.total.toFixed(2)} ${escapeHtml(curr)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Всего оплачено</div><strong style="color:#059669;">${_supInfo.paid.toFixed(2)} ${escapeHtml(curr)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Остаток долга</div><strong style="color:${_supInfo.left > 0.009 ? '#dc2626' : '#059669'};">${_supInfo.left.toFixed(2)} ${escapeHtml(curr)}</strong></div>`,
+            _payCurr,
+            p.accountId || ''
+        );
         document.getElementById('editPaymentModal').style.display = 'flex';
     }
 
@@ -9490,6 +9539,17 @@ let editingSupplyDraft = null;
         document.getElementById('editPayDate').value = dp.date || '';
         document.getElementById('editPayDocNum').value = dp.docNum || 'п/п';
         document.getElementById('editPayNote').value = dp.note || '';
+        const _sdCurr = dp.currency || curr;
+        const _sdSaldo = typeof getSupplierRealSaldo === 'function' ? getSupplierRealSaldo(s) : 0;
+        const _sdAdv = typeof getSupplierFreeAdvance === 'function' ? getSupplierFreeAdvance(s) : 0;
+        updateEditPayModalHeader(
+            `<div><div style="color:#64748b; font-size:11px;">Поставщик</div><strong style="color:#0f172a;">${escapeHtml(s.name || '—')}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Валюта</div><strong>${escapeHtml(_sdCurr)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Свободный аванс</div><strong style="color:#059669;">${_sdAdv.toFixed(2)} ${escapeHtml(_sdCurr)}</strong></div>` +
+            `<div><div style="color:#64748b; font-size:11px;">Сальдо</div><strong style="color:${_sdSaldo < -0.009 ? '#dc2626' : '#059669'};">${_sdSaldo.toFixed(2)} ${escapeHtml(_sdCurr)}</strong></div>`,
+            _sdCurr,
+            dp.accountId || ''
+        );
         document.getElementById('editPaymentModal').style.display = 'flex';
     }
 
