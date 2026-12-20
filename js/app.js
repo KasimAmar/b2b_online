@@ -12987,6 +12987,47 @@ function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
     const searchEl = document.getElementById(searchInputId);
     if (!searchEl || !searchEl.parentElement) return;
     if (searchEl.dataset.mobFilterWrapped === '1' || searchEl.closest('.mob-filter-host')) return;
+
+    // Special case: Buyer #searchInput moved into .crm-combo-input-row above the selects row
+    if (searchInputId === 'searchInput' && searchEl.parentElement.classList.contains('crm-combo-input-row')) {
+        const comboRow = searchEl.parentElement;
+        const comboBar = comboRow.parentElement;
+        const filterRow = comboBar ? comboBar.nextElementSibling : null;
+        if (filterRow && filterRow.querySelector('#categoryFilter, #stockFilter, #priceSort') && !filterRow.dataset.mobFilterWrapped) {
+            searchEl.dataset.mobFilterWrapped = '1';
+            filterRow.dataset.mobFilterWrapped = '1';
+            comboBar.classList.add('mob-filter-host');
+
+            const topRow = document.createElement('div');
+            topRow.className = 'mob-filter-top-row';
+
+            const toggleBtn = document.createElement('button');
+            toggleBtn.type = 'button';
+            toggleBtn.className = 'btn btn-outline mob-filter-toggle-btn';
+            toggleBtn.setAttribute('aria-expanded', 'false');
+            toggleBtn.innerHTML = '<span>' + (toggleLabel || 'Фильтры') + '</span> <span class="mob-filter-arrow">▾</span>';
+
+            const body = document.createElement('div');
+            body.className = 'mob-filter-body';
+            Array.from(filterRow.children).forEach(el => body.appendChild(el));
+
+            comboBar.insertBefore(topRow, comboRow);
+            topRow.appendChild(comboRow);
+            comboRow.style.flex = '1 1 auto';
+            comboRow.style.minWidth = '0';
+            topRow.appendChild(toggleBtn);
+            filterRow.appendChild(body);
+
+            toggleBtn.addEventListener('click', () => {
+                const isOpen = body.classList.toggle('is-open');
+                toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                const arrow = toggleBtn.querySelector('.mob-filter-arrow');
+                if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+            });
+            return;
+        }
+    }
+
     const row = searchEl.parentElement;
     if (row.dataset.mobFilterWrapped === '1') return;
     const siblings = Array.from(row.children).filter(el => el !== searchEl);
