@@ -2893,3 +2893,124 @@ body.crm-redesigned button.crm-banner-chip:active {
         padding: 68px 12px 24px !important;
     }
 }
+
+/* === FURNOVA MOBILE TABLE CARDS ALIGNMENT FIX === */
+@media (max-width: 768px) {
+    /* Card container spacing */
+    .card table tbody tr,
+    .modal-content table tbody tr {
+        padding: 12px 14px !important;
+        margin-bottom: 10px !important;
+        border: 1px solid rgba(0, 0, 0, 0.08) !important;
+        border-radius: 10px !important;
+        background: #FFFFFF !important;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03) !important;
+    }
+
+    /* Rock-solid 2-column row: label LEFT (40%), value grouped cleanly RIGHT (60%) */
+    .card table tbody tr td,
+    .modal-content table tbody tr td {
+        display: block !important;
+        position: relative !important;
+        padding: 5px 0 5px 42% !important;
+        min-height: 26px !important;
+        text-align: right !important;
+        font-size: 13px !important;
+        line-height: 1.35 !important;
+        border: none !important;
+        border-bottom: 1px dashed rgba(0, 0, 0, 0.05) !important;
+        word-break: break-word !important;
+    }
+    .card table tbody tr td:last-child,
+    .modal-content table tbody tr td:last-child {
+        border-bottom: none !important;
+    }
+    .card table tbody tr td::before,
+    .modal-content table tbody tr td::before {
+        position: absolute !important;
+        left: 0 !important;
+        top: 5px !important;
+        width: 40% !important;
+        max-width: 40% !important;
+        text-align: left !important;
+        font-size: 12px !important;
+        font-weight: 500 !important;
+        color: #767676 !important;
+        text-decoration: none !important;
+        display: inline-block !important;
+        line-height: 1.35 !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        white-space: nowrap !important;
+    }
+
+    /* Card header (SKU / Article) full-width at top with no label */
+    .card table tbody tr td[data-mob-header="1"],
+    .modal-content table tbody tr td[data-mob-header="1"] {
+        padding: 0 0 8px 0 !important;
+        margin-bottom: 4px !important;
+        text-align: left !important;
+        font-size: 15px !important;
+        font-weight: 700 !important;
+        color: #111111 !important;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.08) !important;
+    }
+    .card table tbody tr td[data-mob-header="1"]::before,
+    .modal-content table tbody tr td[data-mob-header="1"]::before {
+        display: none !important;
+        content: none !important;
+    }
+
+    /* Hide redundant labels on status / doc / action button rows and let them breathe */
+    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"],
+    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"],
+    .card table tbody tr td[data-label="РЎРѕСЃС‚."] {
+        padding: 6px 0 4px 0 !important;
+        text-align: left !important;
+    }
+    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"]::before,
+    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"]::before,
+    .card table tbody tr td[data-label="РЎРѕСЃС‚."]::before {
+        display: none !important;
+        content: none !important;
+    }
+    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"],
+    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"] {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+        align-items: center !important;
+        border-top: 1px solid rgba(0, 0, 0, 0.07) !important;
+        border-bottom: none !important;
+        margin-top: 4px !important;
+        padding-top: 9px !important;
+    }
+    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"] .btn,
+    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"] .btn {
+        flex: 1 1 auto !important;
+        justify-content: center !important;
+        height: 32px !important;
+        font-size: 12.5px !important;
+    }
+
+    /* Keep qty input cleanly right-aligned and comfortable to tap */
+    .card table tbody tr td input.qty-input,
+    .modal-content table tbody tr td input.qty-input {
+        margin-left: auto !important;
+        height: 32px !important;
+        font-size: 14px !important;
+        width: 84px !important;
+        min-width: 84px !important;
+    }
+
+    /* Keep inline badges/text grouped neatly on the right */
+    .card table tbody tr td .crm-flex-badges,
+    .modal-content table tbody tr td .crm-flex-badges {
+        justify-content: flex-end !important;
+    }
+
+    /* Hide strikethrough base price row inside buyer catalog on mobile to cut clutter */
+    #catalogTableBody td[data-label*="Р‘Р°Р·РѕРІР°СЏ С†РµРЅР°"] {
+        display: none !important;
+    }
+}
