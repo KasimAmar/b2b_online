@@ -3120,3 +3120,58 @@ body.crm-redesigned button.crm-banner-chip:active {
         padding: 12px 14px !important;
     }
 }
+
+/* === FURNOVA MOBILE BUTTON ROWS & FINANCE GRID === */
+@media (max-width: 768px) {
+    /* Finance module: razor-sharp equal grids instead of ragged left-aligned buttons */
+    #adminFinanceRoot > .card:first-child > div {
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 8px !important;
+    }
+    #adminFinanceRoot > .card:first-child > div > div:first-child {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        width: 100% !important;
+    }
+    #adminFinanceRoot > .card:first-child > div > div:first-child > button:nth-child(3) {
+        grid-column: 1 / -1 !important;
+    }
+    #adminFinanceRoot > .card:first-child > div > div:nth-child(2) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+        width: 100% !important;
+    }
+    #adminFinanceRoot > .card:first-child button.btn {
+        width: 100% !important;
+        justify-content: center !important;
+        height: 36px !important;
+        font-size: 13px !important;
+    }
+    #adminFinanceRoot > div[style*="justify-content:flex-end"] > button.btn {
+        width: 100% !important;
+        justify-content: center !important;
+        height: 36px !important;
+        font-size: 13px !important;
+    }
+    #adminFinanceRoot .crm-fin-accounts-grid {
+        grid-template-columns: 1fr !important;
+    }
+
+    /* All other page button toolbars: fill the row evenly & wrap cleanly */
+    .crm-page .card > div[style*="flex-wrap:wrap"] > button.btn,
+    .crm-page .card > div[style*="flex-wrap: wrap"] > button.btn,
+    .crm-page .card > div[style*="flex-wrap:wrap"] > div[style*="display:flex"] > button.btn,
+    .crm-page .card > div[style*="flex-wrap: wrap"] > div[style*="display: flex"] > button.btn,
+    .crm-page .crm-page-heading > div > button.btn,
+    .crm-page .crm-page-heading > button.btn {
+        flex: 1 1 auto !important;
+        justify-content: center !important;
+        height: 36px !important;
+        font-size: 13px !important;
+        white-space: nowrap !important;
+    }
+}
