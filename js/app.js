@@ -8269,7 +8269,8 @@ async function restoreSupplyToTransit(supplyId) {
         else sel.value = '0';
 
         document.getElementById('supPayDate').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        document.getElementById('supPayMethod').value = 'Безнал (р/с)';
+        const _supMethodEl = document.getElementById('supPayMethod');
+        if (_supMethodEl) _supMethodEl.dataset.pendingReset = '1';
         document.getElementById('supPayDocNum').value = '';
         document.getElementById('supPayNote').value = '';
 
@@ -8322,6 +8323,8 @@ async function restoreSupplyToTransit(supplyId) {
             date: meta.date,
             docNum: meta.docNum || 'п/п',
             method: meta.method || 'Безнал (р/с)',
+            accountId: meta.accountId || '',
+            currency: meta.currency || '',
             note: meta.note || ''
         });
         const info = getSupplierPaidInfo(supply);
@@ -8399,6 +8402,20 @@ async function restoreSupplyToTransit(supplyId) {
         const curr = s.currency || 'EUR';
         const lbl = document.getElementById('supPayCurrLabel');
         if (lbl) lbl.textContent = curr;
+        const methodSel = document.getElementById('supPayMethod');
+        if (methodSel) {
+            const finState = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+            const accs = Array.isArray(finState.accounts) ? finState.accounts : [];
+            const defaultAccId = typeof _finFindAccountIdByCurrency === 'function' && accs.length
+                ? _finFindAccountIdByCurrency(accs, curr)
+                : '';
+            const optsHtml = accs.map(a =>
+                `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`
+            ).join('') + '<option value="Взаимозачёт">Взаимозачёт</option>';
+            methodSel.innerHTML = optsHtml;
+            methodSel.value = defaultAccId || (accs[0] ? accs[0].id : 'Взаимозачёт');
+            delete methodSel.dataset.pendingReset;
+        }
 
         const saldo = getSupplierRealSaldo(s);
         const ourDebt = saldo < -0.009 ? Math.abs(saldo) : 0;
@@ -8453,8 +8470,12 @@ async function restoreSupplyToTransit(supplyId) {
         }
         const paySum = +rawAmt.toFixed(2);
         const curr = s.currency || 'EUR';
-        const method = document.getElementById('supPayMethod').value || 'Безнал (р/с)';
-        const docNum = (document.getElementById('supPayDocNum').value || '').trim() || (method === 'Взаимозачёт' ? 'Акт' : 'п/п');
+        const methodRaw = document.getElementById('supPayMethod').value || 'Взаимозачёт';
+        const finState = typeof ensureFinanceState === 'function' ? ensureFinanceState() : { accounts: [] };
+        const selectedAcc = (finState.accounts || []).find(a => a.id === methodRaw) || null;
+        const methodLabel = selectedAcc ? `${selectedAcc.name} (${selectedAcc.currency})` : methodRaw;
+        const selectedAccountId = selectedAcc ? selectedAcc.id : '';
+        const docNum = (document.getElementById('supPayDocNum').value || '').trim() || (methodRaw === 'Взаимозачёт' ? 'Акт' : 'п/п');
         const customNote = (document.getElementById('supPayNote').value || '').trim();
         const dateStr = (document.getElementById('supPayDate').value || '').trim() || new Date().toLocaleString('ru-RU');
         const allocMode = document.getElementById('supPayAllocMode')?.value || 'fifo';
@@ -8468,8 +8489,8 @@ async function restoreSupplyToTransit(supplyId) {
             for (const item of unpaid) {
                 if (remaining <= 0.009) break;
                 const take = +Math.min(remaining, item.left).toFixed(2);
-                const note = customNote ? `${method}: ${customNote}` : `${method}: Автозачёт`;
-                applyPaymentToSupply(item.supply, take, { date: dateStr, docNum, method, note });
+                const note = customNote ? `${methodLabel}: ${customNote}` : `${methodLabel}: Автозачёт`;
+                applyPaymentToSupply(item.supply, take, { date: dateStr, docNum, method: methodLabel, accountId: selectedAccountId, currency: curr, note });
                 allocatedParts.push(`№${item.supply.docNum || item.supply.id} (${take.toFixed(2)} ${curr})`);
                 remaining = +(remaining - take).toFixed(2);
                 touchedSupplies = true;
@@ -8479,8 +8500,8 @@ async function restoreSupplyToTransit(supplyId) {
             const target = getSupplierUnpaidSuppliesForAllocation(s).find(u => u.supply.id === supId);
             if (target && target.left > 0.009) {
                 const take = +Math.min(remaining, target.left).toFixed(2);
-                const note = customNote ? `${method}: ${customNote}` : `${method}: Оплата поставке`;
-                applyPaymentToSupply(target.supply, take, { date: dateStr, docNum, method, note });
+                const note = customNote ? `${methodLabel}: ${customNote}` : `${methodLabel}: Оплата поставке`;
+                applyPaymentToSupply(target.supply, take, { date: dateStr, docNum, method: methodLabel, accountId: selectedAccountId, currency: curr, note });
                 allocatedParts.push(`№${target.supply.docNum || target.supply.id} (${take.toFixed(2)} ${curr})`);
                 remaining = +(remaining - take).toFixed(2);
                 touchedSupplies = true;
@@ -8494,9 +8515,12 @@ async function restoreSupplyToTransit(supplyId) {
                 date: dateStr,
                 amount: remaining,
                 docNum,
+                accountId: selectedAccountId,
+                method: methodLabel,
+                currency: curr,
                 note: customNote
-                    ? `${method}: ${customNote}${allocatedParts.length ? ' (остаток в аванс)' : ''}`
-                    : `${method}: ${allocatedParts.length ? 'Остаток в аванс' : 'Оплата / аванс'}`
+                    ? `${methodLabel}: ${customNote}${allocatedParts.length ? ' (остаток в аванс)' : ''}`
+                    : `${methodLabel}: ${allocatedParts.length ? 'Остаток в аванс' : 'Оплата / аванс'}`
             });
         }
 
