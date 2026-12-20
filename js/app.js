@@ -12980,3 +12980,53 @@ function openBuyerTermsModal() {
     if (body) body.innerHTML = html;
     modal.style.display = 'flex';
 }
+
+/* === MOBILE COLLAPSIBLE FILTER DRAWERS === */
+function wrapCollapsibleFilterBar(searchInputId, toggleLabel) {
+    const searchEl = document.getElementById(searchInputId);
+    if (!searchEl || !searchEl.parentElement) return;
+    const row = searchEl.parentElement;
+    if (row.dataset.mobFilterWrapped === '1') return;
+    const siblings = Array.from(row.children).filter(el => el !== searchEl);
+    if (siblings.length === 0) return;
+
+    row.dataset.mobFilterWrapped = '1';
+    row.classList.add('mob-filter-host');
+
+    const topRow = document.createElement('div');
+    topRow.className = 'mob-filter-top-row';
+
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'btn btn-outline mob-filter-toggle-btn';
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.innerHTML = '<span>' + (toggleLabel || 'Фильтры') + '</span> <span class="mob-filter-arrow">▾</span>';
+
+    const body = document.createElement('div');
+    body.className = 'mob-filter-body';
+
+    siblings.forEach(el => body.appendChild(el));
+
+    row.insertBefore(topRow, searchEl);
+    topRow.appendChild(searchEl);
+    topRow.appendChild(toggleBtn);
+    row.appendChild(body);
+
+    toggleBtn.addEventListener('click', () => {
+        const isOpen = body.classList.toggle('is-open');
+        toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        const arrow = toggleBtn.querySelector('.mob-filter-arrow');
+        if (arrow) arrow.textContent = isOpen ? '▴' : '▾';
+    });
+}
+
+function initMobileCollapsibleFilters() {
+    wrapCollapsibleFilterBar('orderSearchInput', 'Фильтры');
+    wrapCollapsibleFilterBar('supplySearchInput', 'Фильтры');
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => setTimeout(initMobileCollapsibleFilters, 350));
+} else {
+    setTimeout(initMobileCollapsibleFilters, 350);
+}
