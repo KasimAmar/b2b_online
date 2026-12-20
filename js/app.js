@@ -12301,15 +12301,21 @@ function computeFinanceAccountBalances() {
         };
     });
 
-    // Поступления от клиентов (заказы + прямые авансы − возвраты)
+    // Поступления от клиентов (автоматически на счёт валюты клиента: BYN / RUB / EUR)
     (orders || []).forEach(o => {
         if (!o || o.status === 'deleted') return;
-        const accId = _finFindAccountIdByCurrency(accounts, 'BYN');
+        const linkedClient = (clients || []).find(c =>
+            c && ((o.clientId && String(c.id) === String(o.clientId)) || (o.clientName && c.name === o.clientName))
+        );
+        const orderCurr = o.currency || (linkedClient && linkedClient.currency) || 'BYN';
+        const accId = _finFindAccountIdByCurrency(accounts, orderCurr);
         if (Array.isArray(o.paymentHistory) && o.paymentHistory.length > 0) {
             o.paymentHistory.forEach(p => {
                 const amt = Number(p.amount) || 0;
                 if (amt > 0) {
-                    const tid = p.accountId && map[p.accountId] ? p.accountId : accId;
+                    const tid = (p.accountId && map[p.accountId])
+                        ? p.accountId
+                        : _finFindAccountIdByCurrency(accounts, p.currency || orderCurr);
                     map[tid].inClients += amt;
                 }
             });
@@ -12319,12 +12325,15 @@ function computeFinanceAccountBalances() {
     });
     (clients || []).forEach(c => {
         if (!c) return;
-        const accId = _finFindAccountIdByCurrency(accounts, 'BYN');
+        const clientCurr = c.currency || 'BYN';
+        const accId = _finFindAccountIdByCurrency(accounts, clientCurr);
         if (Array.isArray(c.directPayments)) {
             c.directPayments.forEach(dp => {
                 const amt = Number(dp.amount) || 0;
                 if (amt > 0) {
-                    const tid = dp.accountId && map[dp.accountId] ? dp.accountId : accId;
+                    const tid = (dp.accountId && map[dp.accountId])
+                        ? dp.accountId
+                        : _finFindAccountIdByCurrency(accounts, dp.currency || clientCurr);
                     map[tid].inClients += amt;
                 }
             });
@@ -12332,20 +12341,31 @@ function computeFinanceAccountBalances() {
         if (Array.isArray(c.refundHistory)) {
             c.refundHistory.forEach(r => {
                 const amt = Number(r.amount) || 0;
-                if (amt > 0) map[accId].inClients -= amt;
+                if (amt > 0) {
+                    const tid = (r.accountId && map[r.accountId])
+                        ? r.accountId
+                        : _finFindAccountIdByCurrency(accounts, r.currency || clientCurr);
+                    map[tid].inClients -= amt;
+                }
             });
         }
     });
 
-    // Оплаты поставщикам (поставки + прямые предоплаты − возвраты)
+    // Оплаты поставщикам (автоматически со счёта валюты поставки / поставщика: EUR / BYN / RUB)
     (supplies || []).forEach(s => {
         if (!s || s.status === 'deleted') return;
-        const accId = _finFindAccountIdByCurrency(accounts, s.currency || 'EUR');
+        const linkedSup = (suppliers || []).find(sp =>
+            sp && ((s.supplierId && String(sp.id) === String(s.supplierId)) || (s.supplierName && sp.name === s.supplierName))
+        );
+        const supCurr = s.currency || (linkedSup && linkedSup.currency) || 'EUR';
+        const accId = _finFindAccountIdByCurrency(accounts, supCurr);
         if (Array.isArray(s.paymentHistory) && s.paymentHistory.length > 0) {
             s.paymentHistory.forEach(p => {
                 const amt = Number(p.amount) || 0;
                 if (amt > 0) {
-                    const tid = p.accountId && map[p.accountId] ? p.accountId : accId;
+                    const tid = (p.accountId && map[p.accountId])
+                        ? p.accountId
+                        : _finFindAccountIdByCurrency(accounts, p.currency || supCurr);
                     map[tid].outSuppliers += amt;
                 }
             });
@@ -12355,12 +12375,15 @@ function computeFinanceAccountBalances() {
     });
     (suppliers || []).forEach(sp => {
         if (!sp) return;
-        const accId = _finFindAccountIdByCurrency(accounts, sp.currency || 'EUR');
+        const spCurr = sp.currency || 'EUR';
+        const accId = _finFindAccountIdByCurrency(accounts, spCurr);
         if (Array.isArray(sp.directPayments)) {
             sp.directPayments.forEach(dp => {
                 const amt = Number(dp.amount) || 0;
                 if (amt > 0) {
-                    const tid = dp.accountId && map[dp.accountId] ? dp.accountId : accId;
+                    const tid = (dp.accountId && map[dp.accountId])
+                        ? dp.accountId
+                        : _finFindAccountIdByCurrency(accounts, dp.currency || spCurr);
                     map[tid].outSuppliers += amt;
                 }
             });
@@ -12368,7 +12391,12 @@ function computeFinanceAccountBalances() {
         if (Array.isArray(sp.refundHistory)) {
             sp.refundHistory.forEach(r => {
                 const amt = Number(r.amount) || 0;
-                if (amt > 0) map[accId].outSuppliers -= amt;
+                if (amt > 0) {
+                    const tid = (r.accountId && map[r.accountId])
+                        ? r.accountId
+                        : _finFindAccountIdByCurrency(accounts, r.currency || spCurr);
+                    map[tid].outSuppliers -= amt;
+                }
             });
         }
     });
