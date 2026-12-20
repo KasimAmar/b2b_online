@@ -1738,6 +1738,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         settings.bankAccount = document.getElementById('adminBankAccount').value.trim();
         if (document.getElementById('adminBankAccountEUR')) settings.bankAccountEUR = document.getElementById('adminBankAccountEUR').value.trim();
         if (document.getElementById('adminBankAccountRUB')) settings.bankAccountRUB = document.getElementById('adminBankAccountRUB').value.trim();
+        if (typeof ensureFinanceState === 'function' && typeof saveFinanceAccounts === 'function') {
+            const _fsSync = ensureFinanceState();
+            let _changed = false;
+            _fsSync.accounts.forEach(a => {
+                const c = String(a.currency || '').toUpperCase();
+                if (c === 'BYN' && settings.bankAccount !== undefined) { a.accountNum = settings.bankAccount; _changed = true; }
+                else if (c === 'EUR' && settings.bankAccountEUR !== undefined) { a.accountNum = settings.bankAccountEUR; _changed = true; }
+                else if (c === 'RUB' && settings.bankAccountRUB !== undefined) { a.accountNum = settings.bankAccountRUB; _changed = true; }
+            });
+            if (_changed) saveFinanceAccounts(_fsSync.accounts);
+        }
         settings.unp = document.getElementById('adminUnp').value.trim();
         settings.website = document.getElementById('adminWebsite').value.trim();
         settings.minOrder = parseFloat(document.getElementById('adminMinOrder').value) || 0;
@@ -8602,7 +8613,7 @@ async function restoreSupplyToTransit(supplyId) {
         updateSupPayAllocHint();
     }
 
-    function submitAdminSupplierPayment() {
+    async function submitAdminSupplierPayment() {
         const idx = parseInt(document.getElementById('supPaySupplierSelect')?.value, 10);
         const s = suppliers[idx];
         if (!s) return;
@@ -8618,6 +8629,10 @@ async function restoreSupplyToTransit(supplyId) {
         const selectedAcc = (finState.accounts || []).find(a => a.id === methodRaw) || null;
         const methodLabel = selectedAcc ? `${selectedAcc.name} (${selectedAcc.currency})` : methodRaw;
         const selectedAccountId = selectedAcc ? selectedAcc.id : '';
+        if (selectedAccountId && typeof confirmFinanceNegativeBalance === 'function') {
+            const okSupBal = await confirmFinanceNegativeBalance(selectedAccountId, paySum, `Оплата поставщику ${s.name}`);
+            if (!okSupBal) return;
+        }
         const docNum = (document.getElementById('supPayDocNum').value || '').trim() || (methodRaw === 'Взаимозачёт' ? 'Акт' : 'п/п');
         const customNote = (document.getElementById('supPayNote').value || '').trim();
         const dateStr = (document.getElementById('supPayDate').value || '').trim() || new Date().toLocaleString('ru-RU');
@@ -12799,6 +12814,7 @@ function renderAdminFinancePage() {
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
                 `</div>` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
+                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()">📥 Выписка (Excel/CSV)</button>` +
                     `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openAccountTransferModal()">⇄ Перевод / обмен</button>` +
                     `<button type="button" class="btn btn-success crm-btn-xs" onclick="openAddExpenseModal()">+ Расход</button>` +
                 `</div>` +
@@ -13066,6 +13082,18 @@ function saveEditBankAccountsModal() {
         a.openingBalance = parseFloat(String(document.getElementById(`finAccOpen_${i}`)?.value || '0').replace(',', '.')) || 0;
     });
     saveFinanceAccounts(accounts);
+    if (typeof settings === 'object' && settings) {
+        accounts.forEach(a => {
+            const c = String(a.currency || '').toUpperCase();
+            if (c === 'BYN') settings.bankAccount = a.accountNum || '';
+            else if (c === 'EUR') settings.bankAccountEUR = a.accountNum || '';
+            else if (c === 'RUB') settings.bankAccountRUB = a.accountNum || '';
+        });
+        safeStorageSet('b2b_settings', settings);
+        if (document.getElementById('adminBankAccount')) document.getElementById('adminBankAccount').value = settings.bankAccount || '';
+        if (document.getElementById('adminBankAccountEUR')) document.getElementById('adminBankAccountEUR').value = settings.bankAccountEUR || '';
+        if (document.getElementById('adminBankAccountRUB')) document.getElementById('adminBankAccountRUB').value = settings.bankAccountRUB || '';
+    }
     document.getElementById('finAccountsModal').style.display = 'none';
     renderAdminFinancePage();
 }
@@ -13103,7 +13131,24 @@ function openAddExpenseModal() {
     modal.style.display = 'flex';
 }
 
-function submitAddExpenseModal() {
+async function confirmFinanceNegativeBalance(accountId, amount, actionLabel) {
+    if (!accountId || !(Number(amount) > 0)) return true;
+    const { balances } = computeFinanceAccountBalances();
+    const b = balances.find(x => x.id === accountId);
+    if (!b) return true;
+    const after = +(Number(b.current || 0) - Number(amount || 0)).toFixed(2);
+    if (after < -0.009) {
+        return await showConfirm(
+            `На счёте «${b.name}» сейчас ${Number(b.current || 0).toFixed(2)} ${b.currency}. После операции «${actionLabel}» на ${Number(amount).toFixed(2)} ${b.currency} остаток уйдёт в минус: ${after.toFixed(2)} ${b.currency}. Продолжить?`,
+            'Недостаточно средств на счёте',
+            '⚠️',
+            'Продолжить'
+        );
+    }
+    return true;
+}
+
+async function submitAddExpenseModal() {
     const { accounts, expenses } = ensureFinanceState();
     const accId = document.getElementById('finExpAcc')?.value || accounts[0].id;
     const acc = accounts.find(a => a.id === accId) || accounts[0];
@@ -13112,6 +13157,8 @@ function submitAddExpenseModal() {
         showNotice('Укажите корректную сумму расхода больше 0.', 'Ошибка', '⚠️');
         return;
     }
+    const okBal = await confirmFinanceNegativeBalance(acc.id, amt, 'Новый расход');
+    if (!okBal) return;
     expenses.push({
         id: Date.now(),
         date: (document.getElementById('finExpDate')?.value || new Date().toLocaleDateString('ru-RU')).trim(),
@@ -13170,7 +13217,7 @@ function openAccountTransferModal() {
     modal.style.display = 'flex';
 }
 
-function submitAccountTransferModal() {
+async function submitAccountTransferModal() {
     const { transfers } = ensureFinanceState();
     const fromAccountId = document.getElementById('finTrFrom')?.value;
     const toAccountId = document.getElementById('finTrTo')?.value;
@@ -13184,6 +13231,8 @@ function submitAccountTransferModal() {
         showNotice('Укажите суммы списания и зачисления больше 0.', 'Ошибка', '⚠️');
         return;
     }
+    const okTrBal = await confirmFinanceNegativeBalance(fromAccountId, fromAmount, 'Перевод / обмен');
+    if (!okTrBal) return;
     transfers.push({
         id: Date.now(),
         date: (document.getElementById('finTrDate')?.value || new Date().toLocaleDateString('ru-RU')).trim(),
@@ -13205,6 +13254,181 @@ async function deleteAccountTransfer(id) {
     const { transfers } = ensureFinanceState();
     saveFinanceTransfers(transfers.filter(t => t.id !== id));
     renderAdminFinancePage();
+}
+
+
+let _finStatementDraft = [];
+
+function openBankStatementImportModal() {
+    if (!requireXlsx()) return;
+    const { accounts } = ensureFinanceState();
+    _finStatementDraft = [];
+    let modal = document.getElementById('finStatementModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'finStatementModal';
+        modal.className = 'modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2050; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+        document.body.appendChild(modal);
+    }
+    const accOpts = accounts.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
+    modal.innerHTML =
+        `<div class="modal-content" style="background:#fff; border-radius:12px; max-width:860px; width:96vw; padding:22px 24px; max-height:90vh; overflow-y:auto;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">` +
+                `<h3 style="margin:0;">📥 Импорт банковской выписки (Excel / CSV)</h3>` +
+                `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finStatementModal').style.display='none'">✕</button>` +
+            `</div>` +
+            `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
+                `<div><label style="font-size:12px; font-weight:600;">Расчётный счёт *</label><select id="finStmtAccount">${accOpts}</select></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Файл выписки (.xlsx / .xls / .csv) *</label><input type="file" id="finStmtFile" accept=".xlsx,.xls,.csv" onchange="handleBankStatementFile(event)" style="padding:6px 8px;"></div>` +
+            `</div>` +
+            `<div style="font-size:12px; color:#767676; margin-bottom:10px;">Система автоматически найдёт колонки «Дата», «Сумма / Дебет / Списание», «Получатель / Контрагент» и «Назначение». В предпросмотре можно снять галочки с лишних строк и выбрать категории.</div>` +
+            `<div id="finStmtPreview" style="border:1px solid rgba(0,0,0,0.08); border-radius:8px; padding:14px; text-align:center; color:#767676; font-size:13px;">Выберите файл выписки для предпросмотра.</div>` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px;">` +
+                `<span id="finStmtCount" style="font-size:12.5px; color:#666;"></span>` +
+                `<div style="display:flex; gap:8px;">` +
+                    `<button type="button" class="btn btn-outline" onclick="document.getElementById('finStatementModal').style.display='none'">Отмена</button>` +
+                    `<button type="button" class="btn btn-success" id="finStmtImportBtn" disabled onclick="commitBankStatementImport()">Импортировать расходы</button>` +
+                `</div>` +
+            `</div>` +
+        `</div>`;
+    modal.style.display = 'flex';
+}
+
+function handleBankStatementFile(ev) {
+    const file = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        try {
+            const data = new Uint8Array(e.target.result);
+            const wb = XLSX.read(data, { type: 'array' });
+            const ws = wb.Sheets[wb.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+            if (!rows || rows.length < 2) {
+                showNotice('В файле выписки недостаточно строк.', 'Пустой файл', '⚠️');
+                return;
+            }
+            let hdrIdx = 0;
+            let colDate = -1, colAmt = -1, colDebit = -1, colPayee = -1, colNote = -1;
+            for (let r = 0; r < Math.min(rows.length, 20); r++) {
+                const line = rows[r].map(c => String(c || '').toLowerCase().trim());
+                const d = line.findIndex(c => c.includes('дата') || c === 'date');
+                const db = line.findIndex(c => c.includes('дебет') || c.includes('списан') || c.includes('расход') || c === 'debit');
+                const am = line.findIndex(c => c.includes('сумма') || c === 'amount' || c === 'sum');
+                const py = line.findIndex(c => c.includes('получат') || c.includes('контрагент') || c.includes('correspondent') || c.includes('payee'));
+                const nt = line.findIndex(c => c.includes('назначен') || c.includes('описан') || c.includes('примеч') || c.includes('детал') || c.includes('comment'));
+                if (d !== -1 && (db !== -1 || am !== -1)) {
+                    hdrIdx = r; colDate = d; colDebit = db; colAmt = am; colPayee = py; colNote = nt;
+                    break;
+                }
+            }
+            if (colDate === -1 && colAmt === -1 && colDebit === -1) {
+                showNotice('Не удалось определить колонки выписки («Дата», «Сумма» или «Дебет»). Проверьте заголовки в файле.', 'Формат не распознан', '⚠️');
+                return;
+            }
+            const parsed = [];
+            for (let i = hdrIdx + 1; i < rows.length; i++) {
+                const row = rows[i];
+                if (!row || row.every(c => !String(c || '').trim())) continue;
+                const rawAmtStr = colDebit !== -1 && String(row[colDebit] || '').trim()
+                    ? String(row[colDebit])
+                    : (colAmt !== -1 ? String(row[colAmt] || '') : '');
+                const cleaned = rawAmtStr.replace(/\s+/g, '').replace(/[^\d,.\-]/g, '').replace(',', '.');
+                const num = parseFloat(cleaned);
+                if (!Number.isFinite(num) || Math.abs(num) < 0.01) continue;
+                const isExpense = colDebit !== -1 ? (num > 0 || num < 0) : (num < 0);
+                const dateVal = colDate !== -1 ? String(row[colDate] || '').trim() : new Date().toLocaleDateString('ru-RU');
+                const payeeVal = colPayee !== -1 ? String(row[colPayee] || '').trim() : '';
+                const noteVal = colNote !== -1 ? String(row[colNote] || '').trim() : '';
+                parsed.push({
+                    checked: isExpense,
+                    date: dateVal || new Date().toLocaleDateString('ru-RU'),
+                    amount: +Math.abs(num).toFixed(2),
+                    payee: payeeVal,
+                    note: noteVal,
+                    category: 'Прочее'
+                });
+            }
+            _finStatementDraft = parsed;
+            renderBankStatementPreview();
+        } catch (err) {
+            showNotice('Ошибка чтения файла выписки: ' + (err && err.message ? err.message : err), 'Ошибка', '⚠️');
+        }
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function renderBankStatementPreview() {
+    const box = document.getElementById('finStmtPreview');
+    const cnt = document.getElementById('finStmtCount');
+    const btn = document.getElementById('finStmtImportBtn');
+    if (!box) return;
+    if (!_finStatementDraft.length) {
+        box.innerHTML = 'Подходящих строк с суммами не найдено.';
+        if (cnt) cnt.textContent = '';
+        if (btn) btn.disabled = true;
+        return;
+    }
+    const catOpts = (curr) => _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}" ${c === curr ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+    box.style.padding = '0';
+    box.style.textAlign = 'left';
+    box.innerHTML =
+        `<table style="width:100%; border-collapse:collapse; font-size:12.5px;">` +
+            `<thead><tr style="background:#F7F5F3; border-bottom:1px solid rgba(0,0,0,0.08);">` +
+                `<th style="padding:8px; width:34px;"></th>` +
+                `<th style="padding:8px;">Дата</th>` +
+                `<th style="padding:8px;">Сумма</th>` +
+                `<th style="padding:8px;">Категория</th>` +
+                `<th style="padding:8px;">Получатель / назначение</th>` +
+            `</tr></thead><tbody>` +
+            _finStatementDraft.map((r, i) =>
+                `<tr style="border-bottom:1px solid rgba(0,0,0,0.06);">` +
+                    `<td style="padding:6px 8px; text-align:center;"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="_finStatementDraft[${i}].checked=this.checked; updateBankStmtCount();"></td>` +
+                    `<td style="padding:6px 8px; white-space:nowrap;">${escapeHtml(r.date)}</td>` +
+                    `<td style="padding:6px 8px; white-space:nowrap; font-weight:600;">${r.amount.toFixed(2)}</td>` +
+                    `<td style="padding:6px 8px;"><select onchange="_finStatementDraft[${i}].category=this.value" style="font-size:12px; padding:4px 6px; min-height:28px;">${catOpts(r.category)}</select></td>` +
+                    `<td style="padding:6px 8px;">${escapeHtml([r.payee, r.note].filter(Boolean).join(' — ') || '—')}</td>` +
+                `</tr>`
+            ).join('') +
+            `</tbody></table>`;
+    updateBankStmtCount();
+}
+
+function updateBankStmtCount() {
+    const sel = _finStatementDraft.filter(r => r.checked);
+    const cnt = document.getElementById('finStmtCount');
+    const btn = document.getElementById('finStmtImportBtn');
+    const total = sel.reduce((s, r) => s + r.amount, 0);
+    if (cnt) cnt.textContent = `Выбрано: ${sel.length} из ${_finStatementDraft.length} (сумма: ${total.toFixed(2)})`;
+    if (btn) btn.disabled = sel.length === 0;
+}
+
+function commitBankStatementImport() {
+    const { accounts, expenses } = ensureFinanceState();
+    const accId = document.getElementById('finStmtAccount')?.value || accounts[0].id;
+    const acc = accounts.find(a => a.id === accId) || accounts[0];
+    const picked = _finStatementDraft.filter(r => r.checked);
+    if (!picked.length) return;
+    const baseId = Date.now();
+    picked.forEach((r, i) => {
+        expenses.push({
+            id: baseId + i,
+            date: r.date,
+            accountId: acc.id,
+            currency: acc.currency,
+            category: r.category || 'Прочее',
+            amount: +r.amount.toFixed(2),
+            payee: r.payee || '',
+            note: r.note ? `Выписка: ${r.note}` : 'Импорт из выписки'
+        });
+    });
+    saveFinanceExpenses(expenses);
+    document.getElementById('finStatementModal').style.display = 'none';
+    _finTab = 'expenses';
+    renderAdminFinancePage();
+    showNotice(`Импортировано ${picked.length} расход(ов) на счёт «${acc.name}».`, 'Выписка загружена', '✅');
 }
 
 function exportExpensesExcel() {
