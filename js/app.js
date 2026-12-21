@@ -5986,10 +5986,49 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
 
+    async function editAdminCatCostPrice(sku) {
+        const prod = (products || []).find(p => String(p.sku).trim() === String(sku).trim());
+        if (!prod) return;
+        const currVal = Number(prod.lastCostPrice) > 0 ? Number(prod.lastCostPrice).toFixed(2) : '';
+        const raw = await showPrompt(
+            `Закупочная цена для «${prod.sku} — ${prod.name}» (в валюте закупки):`,
+            'Закупочная цена',
+            'number',
+            '0.00',
+            currVal
+        );
+        if (raw === null) return;
+        const next = parseFloat(String(raw).replace(',', '.'));
+        if (isNaN(next) || next < 0) {
+            showNotice('Укажите корректную неотрицательную цену.', 'Ошибка', '⚠️');
+            return;
+        }
+        const prev = Number(prod.lastCostPrice) || 0;
+        if (prev > 0 && Math.abs(prev - next) > 0.009) {
+            prod.prevCostPrice = +prev.toFixed(2);
+        }
+        prod.lastCostPrice = +next.toFixed(2);
+        safeStorageSet('b2b_products', products);
+        renderAdminCatalogView();
+    }
+
     function renderAdminCatalogView() {
         const tbody = document.getElementById('adminCatalogTableBody');
         const catSelect = document.getElementById('adminCatCategory');
         if (!tbody) return;
+        const _catTbl = tbody.closest('table');
+        const _catHdr = _catTbl ? _catTbl.querySelector('thead tr') : null;
+        if (_catHdr && !_catHdr.querySelector('.crm-th-cost')) {
+            const _ths = Array.from(_catHdr.querySelectorAll('th'));
+            const _priceTh = _ths.length >= 2 ? _ths[_ths.length - 2] : null;
+            const _costTh = document.createElement('th');
+            _costTh.className = 'crm-th-cost';
+            _costTh.style.textAlign = 'right';
+            _costTh.textContent = 'Закуп.';
+            _costTh.title = 'Закупочная цена (из последнего прихода или вручную)';
+            if (_priceTh) _catHdr.insertBefore(_costTh, _priceTh);
+            else _catHdr.appendChild(_costTh);
+        }
 
         if (catSelect) {
             const prevCat = catSelect.value;
@@ -6059,6 +6098,19 @@ async function restoreSupplyToTransit(supplyId) {
                 <td style="text-align: center;">${formatPackQtyBadge(p)}</td>
                 <td style="text-align: center; cursor: pointer; user-select: none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${stockBadge}${reserveNote}</td>
                 <td style="text-align: center;">${inTransitHtml}</td>
+                <td class="price-cell" style="text-align: right; cursor: pointer; white-space: nowrap;" title="Нажмите, чтобы задать закупочную цену вручную" onclick="editAdminCatCostPrice('${escapeJsStr(p.sku)}')">${(() => {
+                    const _cp = Number(p.lastCostPrice) || 0;
+                    const _pp = Number(p.prevCostPrice) || 0;
+                    if (_cp <= 0) return '<span style="color:#94a3b8; font-size:12px;">+ задать</span>';
+                    let _diffHtml = '';
+                    if (_pp > 0 && Math.abs(_cp - _pp) > 0.009) {
+                        const _pct = ((_cp - _pp) / _pp) * 100;
+                        const _up = _pct > 0;
+                        const _clr = _up ? (_pct > 5 ? '#b91c1c' : '#8a6a58') : '#4a664d';
+                        _diffHtml = `<div style="font-size:10.5px; font-weight:600; color:${_clr}; margin-top:2px;" title="Было: ${_pp.toFixed(2)} → Стало: ${_cp.toFixed(2)}">${_up ? '▲ +' : '▼ '}${_pct.toFixed(1)}%</div>`;
+                    }
+                    return `<span style="font-weight:600; color:#2c2c2c; border-bottom:1px dashed rgba(0,0,0,0.22);">${_cp.toFixed(2)}</span>${_diffHtml}`;
+                })()}</td>
                 <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
                 <td class="price-cell" style="text-align: right; font-weight: 700; color: var(--primary);">${baseByn}${BYN_ICON}</td>
             </tr>`;
@@ -8298,7 +8350,7 @@ async function restoreSupplyToTransit(supplyId) {
             const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
             if (prod) {
                 prod.stock = (Number(prod.stock) || 0) + (Number(it.qty) || 0);
-                if (it.cost > 0) prod.lastCostPrice = Number(it.cost);
+                if (it.cost > 0) { const _nc = +Number(it.cost).toFixed(2); if (Number(prod.lastCostPrice) > 0 && Math.abs(Number(prod.lastCostPrice) - _nc) > 0.009) prod.prevCostPrice = +Number(prod.lastCostPrice).toFixed(2); prod.lastCostPrice = _nc; }
             }
         });
         sup.status = 'received';
@@ -9243,6 +9295,7 @@ async function restoreSupplyToTransit(supplyId) {
             items.push({ sku: prod.sku, name: prod.name, unit: prod.unit || 'шт.', qty: entry.qty, cost });
             if (status === 'received') {
                 prod.stock = (Number(prod.stock) || 0) + entry.qty;
+                if (Number(prod.lastCostPrice) > 0 && Math.abs(Number(prod.lastCostPrice) - cost) > 0.009) prod.prevCostPrice = +Number(prod.lastCostPrice).toFixed(2);
                 prod.lastCostPrice = cost;
                 productsChangedOnSubmit = true;
             }
