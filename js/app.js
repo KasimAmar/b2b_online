@@ -3858,7 +3858,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const baseAvail = (Number(getAvailableStock(it.sku)) || 0) + lockedByThisOrder;
             const avail = (isCancelled || isLocked)
                 ? Math.max(0, Number(getAvailableStock(it.sku)) || 0)
-                : Math.max(0, baseAvail - activeQty);
+                : (!d.isShipped
+                    ? Math.max(0, baseAvail)
+                    : Math.max(0, baseAvail - activeQty));
             const rowSum = +(it.priceByn * activeQty).toFixed(2);
             const rowVat = +(rowSum * 0.20).toFixed(2);
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
