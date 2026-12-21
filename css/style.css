@@ -164,32 +164,32 @@ body.crm-redesigned .container { max-width: none; width: auto; margin: 0; paddin
 .crm-admin-stats-grid .crm-stat strong { font-size: 32px; font-weight: 800; line-height: 1.1; }
 .crm-admin-stats-grid .crm-stat span { font-size: 14px; font-weight: 600; margin-top: 6px; opacity: 0.9; }
 
-/* 1. РћРїР»Р°С‡РµРЅРЅС‹Рµ Р·Р°РєР°Р·С‹ вЂ” РіРѕР»СѓР±РѕР№ */
+/* 1. Оплаченные заказы — голубой */
 .crm-admin-stats-grid .crm-stat:nth-child(1) { background: #eaf2ff; border-color: #cfe0ff; }
 .crm-admin-stats-grid .crm-stat:nth-child(1) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(1) span { color: #2C2C2C; }
 
-/* 2. РђРєС‚РёРІРЅС‹Рµ СЂРµР·РµСЂРІС‹ вЂ” РјСЏС‚РЅРѕ-Р·РµР»С‘РЅС‹Р№ */
+/* 2. Активные резервы — мятно-зелёный */
 .crm-admin-stats-grid .crm-stat:nth-child(2) { background: #e5f8f0; border-color: #c2eedb; }
 .crm-admin-stats-grid .crm-stat:nth-child(2) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(2) span { color: #0b9863; }
 
-/* 3. РџРѕР·РёС†РёР№ РІ РїСЂР°Р№СЃРµ вЂ” Р»Р°РІР°РЅРґРѕРІС‹Р№ */
+/* 3. Позиций в прайсе — лавандовый */
 .crm-admin-stats-grid .crm-stat:nth-child(3) { background: #f0eaff; border-color: #ddd0ff; }
 .crm-admin-stats-grid .crm-stat:nth-child(3) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(3) span { color: #8053db; }
 
-/* 4. РћРїС‚РѕРІС‹С… РєР»РёРµРЅС‚РѕРІ вЂ” С‚С‘РїР»С‹Р№ СЏРЅС‚Р°СЂРЅС‹Р№ */
+/* 4. Оптовых клиентов — тёплый янтарный */
 .crm-admin-stats-grid .crm-stat:nth-child(4) { background: #fff4df; border-color: #fce2b3; }
 .crm-admin-stats-grid .crm-stat:nth-child(4) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(4) span { color: #d58b09; }
 
-/* 5. РџРѕСЃС‚Р°РІС‰РёРєРѕРІ вЂ” РЅРµР±РµСЃРЅРѕ-СЃРёРЅРёР№ */
+/* 5. Поставщиков — небесно-синий */
 .crm-admin-stats-grid .crm-stat:nth-child(5) { background: #e0f2fe; border-color: #bae6fd; }
 .crm-admin-stats-grid .crm-stat:nth-child(5) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(5) span { color: #0284c7; }
 
-/* 6. РџРѕСЃС‚Р°РІРѕРє (РІ РїСѓС‚Рё / РІСЃРµРіРѕ) вЂ” РЅРµР¶РЅРѕ-СЂРѕР·РѕРІС‹Р№ */
+/* 6. Поставок (в пути / всего) — нежно-розовый */
 .crm-admin-stats-grid .crm-stat:nth-child(6) { background: #fce7f3; border-color: #fbcfe8; }
 .crm-admin-stats-grid .crm-stat:nth-child(6) strong,
 .crm-admin-stats-grid .crm-stat:nth-child(6) span { color: #db2777; }
@@ -330,7 +330,7 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
     }
 }
 
-/* === РЈС‚РёР»РёС‚Р°СЂРЅС‹Рµ РєР»Р°СЃСЃС‹ (РІС‹РЅРµСЃРµРЅС‹ РёР· inline-СЃС‚РёР»РµР№ app.js) === */
+/* === Утилитарные классы (вынесены из inline-стилей app.js) === */
 .crm-text-center { text-align: center; }
 .crm-text-right { text-align: right; }
 .crm-muted { color: var(--text-muted); }
@@ -354,7 +354,7 @@ body.crm-redesigned #buyerView, body.crm-redesigned #catalogBox:not(.hidden), bo
 .crm-success { color: var(--success); }
 .crm-primary { color: var(--primary); }
 
-/* === Р”РµР»РѕРІРѕР№ B2B-СЂРµРґРёР·Р°Р№РЅ (Stripe / Linear СЃС‚РёР»СЊ) === */
+/* === Деловой B2B-редизайн (Stripe / Linear стиль) === */
 :root {
     --b2b-border: #e2e8f0;
     --b2b-border-strong: #cbd5e1;
@@ -373,7 +373,7 @@ body.crm-redesigned {
     -moz-osx-font-smoothing: grayscale;
 }
 
-/* РљР°СЂС‚РѕС‡РєРё Рё Р°РЅР°Р»РёС‚РёС‡РµСЃРєР°СЏ РїРѕР»РѕСЃР° */
+/* Карточки и аналитическая полоса */
 .card,
 .crm-mini-metric {
     background: var(--b2b-surface);
@@ -400,7 +400,7 @@ body.crm-redesigned {
     font-variant-numeric: tabular-nums;
 }
 
-/* Р¤РёРєСЃ РІС‹СЃРѕС‚С‹ РїСЂР°РІРѕР№ РєРѕР»РѕРЅРєРё РіР»Р°РІРЅРѕР№: РїРѕСЃР»РµРґРЅРёРµ Р·Р°РєР°Р·С‹ РїРѕ СЃРѕРґРµСЂР¶РёРјРѕРјСѓ, РѕС‚С‡С‘С‚С‹ СЃРЅРёР·Сѓ */
+/* Фикс высоты правой колонки главной: последние заказы по содержимому, отчёты снизу */
 .crm-home-col:last-child > .card:first-child {
     flex: 0 0 auto;
 }
@@ -408,7 +408,7 @@ body.crm-redesigned {
     flex: 1 1 auto;
 }
 
-/* РЎС‚СЂРѕРіРёРµ Р±РµР»С‹Рµ KPI-РїР»РёС‚РєРё СЃ С‚РѕРЅРєРѕР№ Р»РµРІРѕР№ Р°РєС†РµРЅС‚РЅРѕР№ РїРѕР»РѕСЃРєРѕР№ РІРјРµСЃС‚Рѕ РїР°СЃС‚РµР»СЊРЅС‹С… С„РѕРЅРѕРІ */
+/* Строгие белые KPI-плитки с тонкой левой акцентной полоской вместо пастельных фонов */
 .crm-admin-stats-grid .crm-stat {
     background: #ffffff !important;
     border: 1px solid var(--b2b-border) !important;
@@ -443,7 +443,7 @@ body.crm-redesigned {
     transform: translateY(-1px);
 }
 
-/* РўР°Р±Р»РёС†С‹: СЃРїРѕРєРѕР№РЅР°СЏ С€Р°РїРєР°, РІРѕР·РґСѓС…, С‚Р°Р±Р»РёС‡РЅС‹Рµ С†РёС„СЂС‹ */
+/* Таблицы: спокойная шапка, воздух, табличные цифры */
 table {
     font-variant-numeric: tabular-nums;
 }
@@ -477,7 +477,7 @@ tbody tr:last-child td {
     border-bottom: none;
 }
 
-/* РљРЅРѕРїРєРё: Р°РєРєСѓСЂР°С‚РЅРѕРµ СЃРєСЂСѓРіР»РµРЅРёРµ 8px Рё РјСЏРіРєРёР№ РѕС‚РєР»РёРє */
+/* Кнопки: аккуратное скругление 8px и мягкий отклик */
 .btn {
     border-radius: 8px;
     font-weight: 600;
@@ -501,7 +501,7 @@ tbody tr:last-child td {
     border-color: #94a3b8;
 }
 
-/* РџРѕР»СЏ РІРІРѕРґР° Рё РІС‹РїР°РґР°СЋС‰РёРµ СЃРїРёСЃРєРё */
+/* Поля ввода и выпадающие списки */
 input[type="text"],
 input[type="number"],
 input[type="password"],
@@ -526,7 +526,7 @@ textarea:focus {
     box-shadow: 0 0 0 3px rgba(23, 105, 232, 0.12);
 }
 
-/* РЎРґРµСЂР¶Р°РЅРЅС‹Рµ СЃС‚Р°С‚СѓСЃРЅС‹Рµ Р±РµР№РґР¶Рё СЃ С‚РѕРЅРєРѕР№ РѕР±РІРѕРґРєРѕР№ */
+/* Сдержанные статусные бейджи с тонкой обводкой */
 .badge {
     border-radius: 6px;
     padding: 3px 9px;
@@ -572,12 +572,12 @@ textarea:focus {
     box-shadow: inset 0 0 0 1px rgba(71, 85, 105, 0.15);
 }
 
-/* РљРѕРЅС‚СѓСЂРЅС‹Рµ SVG-РёРєРѕРЅРєРё РІ РєРЅРѕРїРєР°С… Рё Р·Р°РіРѕР»РѕРІРєР°С… */
+/* Контурные SVG-иконки в кнопках и заголовках */
 .crm-inline-icon {
     opacity: 0.88;
 }
 
-/* === РљРѕРјРїР°РєС‚РЅС‹Рµ РґРµР»РѕРІС‹Рµ KPI-РєР°СЂС‚РѕС‡РєРё СЃ РёРєРѕРЅРєРѕР№ СЃРїСЂР°РІР° === */
+/* === Компактные деловые KPI-карточки с иконкой справа === */
 .crm-admin-stats-grid .crm-stat {
     display: flex !important;
     flex-direction: row !important;
@@ -645,7 +645,7 @@ textarea:focus {
 .crm-admin-stats-grid .crm-stat:nth-child(5) .crm-stat-icon { background: #f0f9ff !important; color: #0284c7 !important; }
 .crm-admin-stats-grid .crm-stat:nth-child(6) .crm-stat-icon { background: #fff1f2 !important; color: #e11d48 !important; }
 
-/* === Р•РґРёРЅС‹Р№ РґРµР»РѕРІРѕР№ РґРёР·Р°Р№РЅ РґР»СЏ РєР°Р±РёРЅРµС‚Р° РїРѕРєСѓРїР°С‚РµР»СЏ === */
+/* === Единый деловой дизайн для кабинета покупателя === */
 .crm-home-stats-2x2 .crm-stat {
     display: flex !important;
     flex-direction: row !important;
@@ -709,7 +709,7 @@ textarea:focus {
     box-shadow: var(--b2b-shadow);
 }
 
-/* === РџР»РёС‚РѕС‡РЅС‹Рµ РєРЅРѕРїРєРё РѕС‚С‡С‘С‚РѕРІ РІ 1 СЂСЏРґ + РІС‹СЂР°РІРЅРёРІР°РЅРёРµ РїСЂР°РІРѕР№ РєРѕР»РѕРЅРєРё === */
+/* === Плиточные кнопки отчётов в 1 ряд + выравнивание правой колонки === */
 .crm-home-col:last-child > .card:first-child {
     flex: 1 1 auto !important;
     display: flex;
@@ -803,7 +803,7 @@ textarea:focus {
     }
 }
 
-/* === 1px С„РёРѕР»РµС‚РѕРІР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ РѕР±РІРѕРґРєР°, СЃР»РµРґСѓСЋС‰Р°СЏ Р·Р° РєСѓСЂСЃРѕСЂРѕРј РЅР° РІСЃРµС… РєР»РёРєР°Р±РµР»СЊРЅС‹С… Р±Р»РѕРєР°С… === */
+/* === 1px фиолетовая градиентная обводка, следующая за курсором на всех кликабельных блоках === */
 .crm-stat-clickable,
 .crm-admin-stats-grid .crm-stat,
 .crm-home-stats-2x2 .crm-stat,
@@ -825,7 +825,7 @@ textarea:focus {
     --spot-size: 180px;
 }
 
-/* РўРѕРЅРєР°СЏ 1px С„РёРѕР»РµС‚РѕРІР°СЏ РіСЂР°РґРёРµРЅС‚РЅР°СЏ СЂР°РјРєР° РІРѕРєСЂСѓРі РїРѕР·РёС†РёРё РєСѓСЂСЃРѕСЂР° */
+/* Тонкая 1px фиолетовая градиентная рамка вокруг позиции курсора */
 .crm-stat-clickable::before,
 .crm-admin-stats-grid .crm-stat::before,
 .crm-home-stats-2x2 .crm-stat::before,
@@ -878,7 +878,7 @@ textarea:focus {
     opacity: 1;
 }
 
-/* РђРєРєСѓСЂР°С‚РЅР°СЏ СЃРІРµС‚Р»Р°СЏ СЂР°РјРєР° Сѓ РёРєРѕРЅРѕРє РєР°Рє РЅР° СЂРµС„РµСЂРµРЅСЃРµ */
+/* Аккуратная светлая рамка у иконок как на референсе */
 .crm-admin-stats-grid .crm-stat .crm-stat-icon,
 .crm-home-stats-2x2 .crm-stat .crm-stat-icon,
 .crm-report-tile .crm-rt-icon {
@@ -897,7 +897,7 @@ textarea:focus {
     border-color: #bfdbfe !important;
 }
 
-/* === РљРѕРјР±РѕР±РѕРєСЃ РїРѕРґР±РѕСЂР° С‚РѕРІР°СЂР° (РІ СЃС‚РёР»Рµ MS Access: РІРІРѕРґ + в†‘/в†“ РёР»Рё Alt+в†“ + Enter) === */
+/* === Комбобокс подбора товара (в стиле MS Access: ввод + ↑/↓ или Alt+↓ + Enter) === */
 .crm-combo-wrap {
     position: relative;
     margin-bottom: 10px;
@@ -1030,7 +1030,7 @@ textarea:focus {
     .crm-combo-input { padding-right: 12px !important; }
 }
 
-/* РџРѕРґСЃРІРµС‚РєР° Р°РєС‚РёРІРЅРѕР№ СЃС‚СЂРѕРєРё РїСЂРё РЅР°РІРёРіР°С†РёРё СЃ РєР»Р°РІРёР°С‚СѓСЂС‹ РІ С‚Р°Р±Р»РёС†Р°С… РїРѕРґР±РѕСЂР° */
+/* Подсветка активной строки при навигации с клавиатуры в таблицах подбора */
 tr.crm-kbd-row-active td {
     background: #eef2ff !important;
 }
@@ -1038,7 +1038,7 @@ tr.crm-kbd-row-active td:first-child {
     box-shadow: inset 3px 0 0 #635bff;
 }
 
-/* === Р•РґРёРЅС‹Р№ С„РёРєСЃРёСЂРѕРІР°РЅРЅС‹Р№ СЂР°Р·РјРµСЂ Рё РІРЅСѓС‚СЂРµРЅРЅСЏСЏ РїСЂРѕРєСЂСѓС‚РєР° РґР»СЏ РІСЃРµС… РѕРєРѕРЅ СЃ С‚Р°Р±Р»РёС†Р°РјРё === */
+/* === Единый фиксированный размер и внутренняя прокрутка для всех окон с таблицами === */
 #orderModal .modal-content,
 #supplyDetailModal .modal-content,
 #adminNewOrderModal .modal-content,
@@ -1107,7 +1107,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === Р•РґРёРЅР°СЏ РїР°РЅРµР»СЊ РїР°РіРёРЅР°С†РёРё Рё РІС‹Р±РѕСЂР° СЂР°Р·РјРµСЂР° СЃС‚СЂР°РЅРёС†С‹ (25 / 50 / 100 / Р’СЃРµ) === */
+/* === Единая панель пагинации и выбора размера страницы (25 / 50 / 100 / Все) === */
 .crm-pager-bar {
     display: flex;
     align-items: center;
@@ -1171,7 +1171,7 @@ tr.crm-kbd-row-active td:first-child {
     white-space: nowrap;
 }
 
-/* === РњРѕРґРµСЂРЅРёР·РёСЂРѕРІР°РЅРЅС‹Рµ РѕРєРЅР° РІРЅРµСЃРµРЅРёСЏ Рё СЂРµРґР°РєС‚РёСЂРѕРІР°РЅРёСЏ РѕРїР»Р°С‚С‹ === */
+/* === Модернизированные окна внесения и редактирования оплаты === */
 #orderPayModal .modal-content,
 #editPaymentModal .modal-content {
     width: min(620px, 94vw) !important;
@@ -1205,7 +1205,7 @@ tr.crm-kbd-row-active td:first-child {
         overflow-x: hidden;
     }
 
-    /* Р’РµСЂС…РЅСЏСЏ РјРѕР±РёР»СЊРЅР°СЏ С€Р°РїРєР° СЃ РєРЅРѕРїРєРѕР№ Р±СѓСЂРіРµСЂР° */
+    /* Верхняя мобильная шапка с кнопкой бургера */
     body.crm-redesigned .crm-mobile-topbar {
         display: flex !important;
         position: fixed;
@@ -1270,7 +1270,7 @@ tr.crm-kbd-row-active td:first-child {
         white-space: nowrap;
     }
 
-    /* РџРѕРґР»РѕР¶РєР° РїСЂРё РѕС‚РєСЂС‹С‚РѕРј РјРµРЅСЋ */
+    /* Подложка при открытом меню */
     .crm-mobile-backdrop {
         display: block !important;
         position: fixed;
@@ -1288,7 +1288,7 @@ tr.crm-kbd-row-active td:first-child {
         pointer-events: auto;
     }
 
-    /* Р’С‹РґРІРёР¶РЅРѕР№ Р±РѕРєРѕРІРѕР№ СЏС‰РёРє (С‚РѕР»СЊРєРѕ Р°РєС‚РёРІРЅР°СЏ СЂРѕР»СЊ!) */
+    /* Выдвижной боковой ящик (только активная роль!) */
     .crm-sidebar {
         position: fixed !important;
         inset: 0 auto 0 0 !important;
@@ -1345,7 +1345,7 @@ tr.crm-kbd-row-active td:first-child {
         overflow: visible !important;
     }
 
-    /* РќР• СЃС‚Р°РІРёРј display: flex !important, С‡С‚РѕР±С‹ СЃРєСЂС‹С‚С‹Рµ РїСѓРЅРєС‚С‹ С‡СѓР¶РѕР№ СЂРѕР»Рё РѕСЃС‚Р°РІР°Р»РёСЃСЊ СЃРєСЂС‹С‚С‹РјРё */
+    /* НЕ ставим display: flex !important, чтобы скрытые пункты чужой роли оставались скрытыми */
     .crm-nav button {
         width: 100% !important;
         flex: 0 0 auto !important;
@@ -1364,7 +1364,7 @@ tr.crm-kbd-row-active td:first-child {
         display: none !important;
     }
 
-    /* Р—Р°РіРѕР»РѕРІРєРё Рё РєР°СЂС‚РѕС‡РєРё */
+    /* Заголовки и карточки */
     .crm-page-heading {
         flex-direction: column !important;
         align-items: flex-start !important;
@@ -1391,7 +1391,7 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 15px !important;
     }
 
-    /* РўР°Р±Р»РёС†С‹: РїР»Р°РІРЅР°СЏ РїСЂРѕРєСЂСѓС‚РєР° РїР°Р»СЊС†РµРј */
+    /* Таблицы: плавная прокрутка пальцем */
     .table-wrap,
     .card > div[style*="overflow-x"],
     .card div[style*="overflow-x: auto"],
@@ -1407,8 +1407,8 @@ tr.crm-kbd-row-active td:first-child {
     }
 
     .card input[type="search"],
-    .card input[type="text"][placeholder*="РџРѕРёСЃРє"],
-    .card input[type="text"][placeholder*="РїРѕРёСЃРє"] {
+    .card input[type="text"][placeholder*="Поиск"],
+    .card input[type="text"][placeholder*="поиск"] {
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
@@ -1447,7 +1447,7 @@ tr.crm-kbd-row-active td:first-child {
         min-height: 34px !important;
     }
 
-    /* РњРѕРґР°Р»СЊРЅС‹Рµ РѕРєРЅР° РЅР° С‚РµР»РµС„РѕРЅРµ вЂ” РїРѕРІРµСЂС… С€Р°РїРєРё Рё Р±СѓСЂРіРµСЂ-РјРµРЅСЋ */
+    /* Модальные окна на телефоне — поверх шапки и бургер-меню */
     .modal {
         padding: 8px !important;
         align-items: flex-end !important;
@@ -1555,7 +1555,7 @@ tr.crm-kbd-row-active td:first-child {
         display: block !important;
     }
 
-    /* Р“Р°СЂР°РЅС‚РёСЂСѓРµРј, С‡С‚Рѕ РјРѕРґР°Р»РєРё Р’РЎР•Р“Р”Рђ РІС‹С€Рµ РјРѕР±РёР»СЊРЅРѕР№ С€Р°РїРєРё Рё РјРµРЅСЋ */
+    /* Гарантируем, что модалки ВСЕГДА выше мобильной шапки и меню */
     body.crm-redesigned .crm-mobile-topbar {
         z-index: 800 !important;
     }
@@ -1593,20 +1593,20 @@ tr.crm-kbd-row-active td:first-child {
         overflow-y: auto !important;
     }
 
-    /* Р’СЃРµ РјРЅРѕРіРѕРєРѕР»РѕРЅРѕС‡РЅС‹Рµ СЃРµС‚РєРё РІРЅСѓС‚СЂРё РјРѕРґР°Р»СЊРЅС‹С… РѕРєРѕРЅ вЂ” РІ 1 РєРѕР»РѕРЅРєСѓ */
+    /* Все многоколоночные сетки внутри модальных окон — в 1 колонку */
     .modal-content div[style*="grid-template-columns"] {
         grid-template-columns: 1fr !important;
         gap: 10px !important;
     }
 
-    /* РљСЂРѕРјРµ РєРѕРјРїР°РєС‚РЅРѕР№ СЃРІРѕРґРєРё РѕРїР»Р°С‚С‹ (2Г—2) */
+    /* Кроме компактной сводки оплаты (2×2) */
     #orderPayInfoStrip,
     #editPayInfoStrip {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: 8px !important;
     }
 
-    /* РќРµ СЂР°Р·СЂС‹РІР°РµРј СЃСѓРјРјС‹ РІ СЃС‚СЂРѕРєР°С… РёС‚РѕРіРѕРІ */
+    /* Не разрываем суммы в строках итогов */
     .crm-summary-row {
         display: flex !important;
         justify-content: space-between !important;
@@ -1619,7 +1619,7 @@ tr.crm-kbd-row-active td:first-child {
         white-space: nowrap !important;
     }
 
-    /* РљРЅРѕРїРєРё С„СѓС‚РµСЂР° РІ РєР°СЂС‚РѕС‡РєРµ Р·Р°РєР°Р·Р°: РєРѕРјРїР°РєС‚РЅР°СЏ СЃРµС‚РєР° 2Г—2 РІРјРµСЃС‚Рѕ РґР»РёРЅРЅРѕР№ СЃС‚РѕРїРєРё */
+    /* Кнопки футера в карточке заказа: компактная сетка 2×2 вместо длинной стопки */
     #orderModalFooter,
     #supplyDetailFooter {
         display: grid !important;
@@ -1635,7 +1635,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === РњРѕР±РёР»СЊРЅС‹Р№ РєР°СЂС‚РѕС‡РЅС‹Р№ РІРёРґ С‚Р°Р±Р»РёС†: РџРћР›РќР«Р™ РѕС‚РєР°Р· РѕС‚ РіРѕСЂРёР·РѕРЅС‚Р°Р»СЊРЅРѕРіРѕ СЃРєСЂРѕР»Р»Р° (<= 768px) === */
+/* === Мобильный карточный вид таблиц: ПОЛНЫЙ отказ от горизонтального скролла (<= 768px) === */
 @media (max-width: 768px) {
     .card > div[style*="overflow-x"],
     .card div[style*="overflow-x: auto"],
@@ -1725,7 +1725,7 @@ tr.crm-kbd-row-active td:first-child {
         display: none !important;
     }
 
-    /* РЎРєСЂС‹РІР°РµРј РІС‚РѕСЂРѕСЃС‚РµРїРµРЅРЅС‹Рµ РєРѕР»РѕРЅРєРё (в„–, РЈРї., Р•Рґ., РќР”РЎ %, РЎСѓРјРјР° РќР”РЎ) Рё РїСѓСЃС‚С‹Рµ СЏС‡РµР№РєРё */
+    /* Скрываем второстепенные колонки (№, Уп., Ед., НДС %, Сумма НДС) и пустые ячейки */
     .card table tbody tr td[data-mob-skip="1"],
     .modal-content table tbody tr td[data-mob-skip="1"],
     .card table tbody tr td:empty,
@@ -1733,7 +1733,7 @@ tr.crm-kbd-row-active td:first-child {
         display: none !important;
     }
 
-    /* РџСѓСЃС‚С‹Рµ Р·Р°РіР»СѓС€РєРё ("РќРµС‚ РїРѕР·РёС†РёР№", "РќРµС‚ Р·Р°РєР°Р·РѕРІ") */
+    /* Пустые заглушки ("Нет позиций", "Нет заказов") */
     .card table tbody tr td[data-mob-empty="1"],
     .modal-content table tbody tr td[data-mob-empty="1"] {
         display: block !important;
@@ -1746,7 +1746,7 @@ tr.crm-kbd-row-active td:first-child {
         display: none !important;
     }
 
-    /* РЇС‡РµР№РєРё СЃ РєРЅРѕРїРєР°РјРё РґРµР№СЃС‚РІРёР№ вЂ” Р°РєРєСѓСЂР°С‚РЅС‹Р№ РїРµСЂРµРЅРѕСЃ РІРЅРёР·Сѓ РєР°СЂС‚РѕС‡РєРё */
+    /* Ячейки с кнопками действий — аккуратный перенос внизу карточки */
     .card table tbody tr td > div[style*="display:flex"],
     .card table tbody tr td > div[style*="display: flex"],
     .modal-content table tbody tr td > div[style*="display:flex"],
@@ -1764,7 +1764,7 @@ tr.crm-kbd-row-active td:first-child {
         min-height: 34px !important;
     }
 
-    /* РС‚РѕРіРѕРІС‹Рµ СЃС‚СЂРѕРєРё (tfoot) */
+    /* Итоговые строки (tfoot) */
     .card table tfoot tr,
     .modal-content table tfoot tr {
         display: flex !important;
@@ -1784,9 +1784,9 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === РњРѕР±РёР»СЊРЅС‹Рµ РєР°СЂС‚РѕС‡РєРё: С€Р°РїРєР° С‚РѕРІР°СЂР° Р±РµР· РїРѕРґРїРёСЃРё, Р·РЅР°С‡РµРЅРёРµ СЃР»РµРІР° / РїРѕРґРїРёСЃСЊ СЃРїСЂР°РІР°, РєРѕРјРїР°РєС‚РЅС‹Рµ С€СЂРёС„С‚С‹ === */
+/* === Мобильные карточки: шапка товара без подписи, значение слева / подпись справа, компактные шрифты === */
 @media (max-width: 768px) {
-    /* РљРѕРјРїР°РєС‚РЅС‹Рµ Р·Р°РіРѕР»РѕРІРєРё РјРѕРґР°Р»СЊРЅС‹С… РѕРєРѕРЅ Рё СЃС‚СЂР°РЅРёС† */
+    /* Компактные заголовки модальных окон и страниц */
     .modal-content h3,
     #orderModal h3,
     #supplyDetailModal h3,
@@ -1800,7 +1800,7 @@ tr.crm-kbd-row-active td:first-child {
         line-height: 1.25 !important;
     }
 
-    /* РЁР°РїРєР° РєР°СЂС‚РѕС‡РєРё: SKU + РЅР°Р·РІР°РЅРёРµ РЅР° РІСЃСЋ С€РёСЂРёРЅСѓ, Р‘Р•Р— РЅР°РґРїРёСЃРё "РђСЂС‚РёРєСѓР» / РќР°РёРјРµРЅРѕРІР°РЅРёРµ" */
+    /* Шапка карточки: SKU + название на всю ширину, БЕЗ надписи "Артикул / Наименование" */
     .card table tbody tr td[data-mob-header="1"],
     .modal-content table tbody tr td[data-mob-header="1"] {
         display: block !important;
@@ -1837,7 +1837,7 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 11.5px !important;
     }
 
-    /* РњРµРЅСЏРµРј РјРµСЃС‚Р°РјРё: Р·РЅР°С‡РµРЅРёРµ / РїРѕР»Рµ РЎР›Р•Р’Рђ, РјРµР»РєР°СЏ РїРѕРґРїРёСЃСЊ РЎРџР РђР’Рђ */
+    /* Меняем местами: значение / поле СЛЕВА, мелкая подпись СПРАВА */
     .card table tbody tr td,
     .modal-content table tbody tr td {
         flex-direction: row-reverse !important;
@@ -1855,7 +1855,7 @@ tr.crm-kbd-row-active td:first-child {
         max-width: 48% !important;
     }
 
-    /* РљРѕРјРїР°РєС‚РЅС‹Рµ РїРѕР»СЏ РІРІРѕРґР° Рё С†РµРЅС‹ РІРЅСѓС‚СЂРё РєР°СЂС‚РѕС‡РµРє (РїРѕРґРїРёСЃРё РЅРµ С‚СЂРѕРіР°РµРј) */
+    /* Компактные поля ввода и цены внутри карточек (подписи не трогаем) */
     .card table tbody tr td input,
     .card table tbody tr td select,
     .modal-content table tbody tr td input,
@@ -1875,7 +1875,7 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 12.5px !important;
     }
 
-    /* РљРѕРјРїР°РєС‚РЅС‹Рµ РїРѕРґРїРёСЃРё Рё Р·РЅР°С‡РµРЅРёСЏ РїРѕР»РµР№ РІ С€Р°РїРєРµ РјРѕРґР°Р»РєРё */
+    /* Компактные подписи и значения полей в шапке модалки */
     .modal-content label {
         font-size: 11.5px !important;
         margin-bottom: 3px !important;
@@ -1888,7 +1888,7 @@ tr.crm-kbd-row-active td:first-child {
         padding: 5px 9px !important;
     }
 
-    /* РљРЅРѕРїРєРё С„СѓС‚РµСЂР° Рё СЃС‚СЂРѕРєРё РёС‚РѕРіРѕРІ РєРѕРјРїР°РєС‚РЅРµРµ */
+    /* Кнопки футера и строки итогов компактнее */
     .modal-content #orderModalFooter button,
     .modal-content #supplyDetailFooter button,
     .modal-content button.btn {
@@ -1898,7 +1898,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === РћРєРЅРѕ Р°РЅР°Р»РёС‚РёРєРё РїСЂРѕРґР°Р¶ Рё РЅРµР»РёРєРІРёРґР° === */
+/* === Окно аналитики продаж и неликвида === */
 #salesAnalyticsModal .modal-content {
     width: min(1240px, 96vw) !important;
     max-width: min(1240px, 96vw) !important;
@@ -1920,7 +1920,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === РћРєРЅРѕ СЂРµРєРѕРјРµРЅРґСѓРµРјРѕРіРѕ Р·Р°РєР°Р·Р° РїРѕСЃС‚Р°РІС‰РёРєСѓ === */
+/* === Окно рекомендуемого заказа поставщику === */
 #reorderSuggestModal .modal-content {
     width: min(1180px, 96vw) !important;
     max-width: min(1180px, 96vw) !important;
@@ -1938,7 +1938,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === РўРѕС‡РµС‡РЅР°СЏ РїРѕР»РёСЂРѕРІРєР° РјРѕР±РёР»СЊРЅРѕР№ РІРµСЂСЃРёРё (РљР°С‚Р°Р»РѕРі, Р—Р°РєР°Р·С‹, РџРѕСЃС‚Р°РІРєРё, РџСЂР°Р№СЃ-Р»РёСЃС‚, Р“Р»Р°РІРЅР°СЏ) === */
+/* === Точечная полировка мобильной версии (Каталог, Заказы, Поставки, Прайс-лист, Главная) === */
 @media (max-width: 768px) {
     .crm-report-tiles {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -1951,7 +1951,7 @@ tr.crm-kbd-row-active td:first-child {
         font-size: 11px !important;
     }
 
-    /* РљР°С‚Р°Р»РѕРі РїРѕРєСѓРїР°С‚РµР»СЏ Рё РєРѕСЂР·РёРЅР° */
+    /* Каталог покупателя и корзина */
     body.crm-redesigned #buyerView .buyer-layout {
         grid-template-columns: 1fr !important;
         gap: 12px !important;
@@ -1964,7 +1964,7 @@ tr.crm-kbd-row-active td:first-child {
         width: 100% !important;
     }
 
-    /* Р‘Р°РЅРЅРµСЂ Рё KPI-РєР°СЂС‚РѕС‡РєРё РіР»Р°РІРЅРѕР№ */
+    /* Баннер и KPI-карточки главной */
     .crm-dashboard-banner {
         flex-wrap: wrap !important;
         padding: 14px 14px !important;
@@ -2006,7 +2006,7 @@ tr.crm-kbd-row-active td:first-child {
         height: 34px !important;
     }
 
-    /* РџР°РЅРµР»Рё С„РёР»СЊС‚СЂРѕРІ Рё РєРЅРѕРїРѕРє РІ Р—Р°РєР°Р·Р°С… / РџРѕСЃС‚Р°РІРєР°С… / РџСЂР°Р№СЃ-Р»РёСЃС‚Рµ */
+    /* Панели фильтров и кнопок в Заказах / Поставках / Прайс-листе */
     .card > div[style*="justify-content:space-between"],
     .card > div[style*="justify-content: space-between"] {
         flex-wrap: wrap !important;
@@ -2023,7 +2023,7 @@ tr.crm-kbd-row-active td:first-child {
         max-width: 100% !important;
     }
 
-    /* РџР°РЅРµР»СЊ РјР°СЃСЃРѕРІРѕРіРѕ СѓРґР°Р»РµРЅРёСЏ РІ РџСЂР°Р№СЃ-Р»РёСЃС‚Рµ */
+    /* Панель массового удаления в Прайс-листе */
     #adminProdBulkBar {
         flex-wrap: wrap !important;
         gap: 8px !important;
@@ -2034,7 +2034,7 @@ tr.crm-kbd-row-active td:first-child {
         flex: 1 1 auto !important;
     }
 
-    /* РљРѕРјРїР°РєС‚РЅС‹Рµ Р±РµР№РґР¶Рё Рё Р·Р°С‰РёС‚Р° РѕС‚ РєР»РёРєР° СЃ РїРѕРґСЃРІРµС‚РєРѕР№ */
+    /* Компактные бейджи и защита от клика с подсветкой */
     .badge {
         font-size: 10.5px !important;
         padding: 2px 7px !important;
@@ -2055,7 +2055,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === РћРєРЅРѕ РїР»Р°РЅР°-РіСЂР°С„РёРєР° РѕРїР»Р°С‚ Рё РїСЂРѕСЃСЂРѕС‡РµРє === */
+/* === Окно плана-графика оплат и просрочек === */
 #paymentScheduleModal .modal-content {
     width: min(1220px, 96vw) !important;
     max-width: min(1220px, 96vw) !important;
@@ -2077,7 +2077,7 @@ tr.crm-kbd-row-active td:first-child {
     }
 }
 
-/* === Р Р°Р·РґРµР» В«Р¤РёРЅР°РЅСЃС‹В» (РјРѕР±РёР»СЊРЅР°СЏ Р°РґР°РїС‚Р°С†РёСЏ) === */
+/* === Раздел «Финансы» (мобильная адаптация) === */
 @media (max-width: 900px) {
     .crm-fin-accounts-grid {
         grid-template-columns: 1fr !important;
@@ -2962,20 +2962,20 @@ body.crm-redesigned button.crm-banner-chip:active {
     }
 
     /* Hide redundant labels on status / doc / action button rows and let them breathe */
-    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"],
-    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"],
-    .card table tbody tr td[data-label="РЎРѕСЃС‚."] {
+    .card table tbody tr td[data-label="Документ"],
+    .card table tbody tr td[data-label="Действия"],
+    .card table tbody tr td[data-label="Сост."] {
         padding: 6px 0 4px 0 !important;
         text-align: left !important;
     }
-    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"]::before,
-    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"]::before,
-    .card table tbody tr td[data-label="РЎРѕСЃС‚."]::before {
+    .card table tbody tr td[data-label="Документ"]::before,
+    .card table tbody tr td[data-label="Действия"]::before,
+    .card table tbody tr td[data-label="Сост."]::before {
         display: none !important;
         content: none !important;
     }
-    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"],
-    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"] {
+    .card table tbody tr td[data-label="Документ"],
+    .card table tbody tr td[data-label="Действия"] {
         display: flex !important;
         flex-wrap: wrap !important;
         gap: 6px !important;
@@ -2985,8 +2985,8 @@ body.crm-redesigned button.crm-banner-chip:active {
         margin-top: 4px !important;
         padding-top: 9px !important;
     }
-    .card table tbody tr td[data-label="Р”РѕРєСѓРјРµРЅС‚"] .btn,
-    .card table tbody tr td[data-label="Р”РµР№СЃС‚РІРёСЏ"] .btn {
+    .card table tbody tr td[data-label="Документ"] .btn,
+    .card table tbody tr td[data-label="Действия"] .btn {
         flex: 1 1 auto !important;
         justify-content: center !important;
         height: 32px !important;
@@ -3010,7 +3010,7 @@ body.crm-redesigned button.crm-banner-chip:active {
     }
 
     /* Hide strikethrough base price row inside buyer catalog on mobile to cut clutter */
-    #catalogTableBody td[data-label*="Р‘Р°Р·РѕРІР°СЏ С†РµРЅР°"] {
+    #catalogTableBody td[data-label*="Базовая цена"] {
         display: none !important;
     }
 }
@@ -3278,3 +3278,8 @@ body.crm-redesigned button.crm-banner-chip:active {
         font-size: 14px !important;
     }
 }
+
+/* Ensure system dialogs always appear above all dynamic modals */
+#noticeModal { z-index: 9990 !important; }
+#confirmModal { z-index: 9995 !important; }
+#promptModal { z-index: 9999 !important; }
