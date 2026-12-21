@@ -13348,6 +13348,12 @@ function _finFormatMonthKey(key) {
     return `${_finMonthNamesRu[moIdx] || m[2]} ${m[1]}`;
 }
 
+function _finIsTaxOrVatExpense(e) {
+    if (!e) return false;
+    const hay = `${e.payee || ''} ${e.note || ''} ${e.category || ''}`.toLowerCase();
+    return /\bндс\b|01002|02202|сбор за то|тамож|министерство финансов/i.test(hay);
+}
+
 function computeMonthlyPnlData() {
     const { expenses } = ensureFinanceState();
     const eurRate = Number(settings && settings.eurRate) || 3.5;
@@ -13385,9 +13391,7 @@ function computeMonthlyPnlData() {
         const byn = _finToByn(e.amount, e.currency);
         if (_finIsInCostPrice(e)) {
             m.inCostTotal += byn;
-            const hay = `${e.payee || ''} ${e.note || ''} ${e.category || ''}`.toLowerCase();
-            const isTaxOrVat = /\bндс\b|01002|02202|сбор за то|тамож|министерство финансов/i.test(hay);
-            const cLabel = isTaxOrVat ? 'НДС и таможенные сборы' : (e.category || 'В себестоимость (поставка)');
+            const cLabel = _finIsTaxOrVatExpense(e) ? 'НДС и таможенные сборы' : (e.category || 'В себестоимость (поставка)');
             m.costCatTotals[cLabel] = (m.costCatTotals[cLabel] || 0) + byn;
             return;
         }
@@ -13705,8 +13709,12 @@ function renderAdminFinancePage() {
                     ? `<span class="badge badge-yellow">Поставщику</span>`
                     : (isInc
                         ? `<span class="badge badge-green">Приход</span>`
-                        : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; max-width:210px; border-radius:6px; border:1px solid ${isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)'}; background:${isCost ? '#fdf9ee' : '#fff'};">${rowCatOpts}</select>` +
-                          (isCost ? `<div style="font-size:10.5px; color:#856404; margin-top:2px;">не в P&L</div>` : '')));
+                        : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; min-width:130px; max-width:210px; border-radius:6px; border:1px solid ${isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)'}; background:${isCost ? '#fdf9ee' : '#fff'};">${rowCatOpts}</select>` +
+                          (isCost
+                              ? (_finIsTaxOrVatExpense(e)
+                                  ? `<div style="font-size:10.5px; color:#b45309; font-weight:600; margin-top:2px;">НДС / таможня • в графике</div>`
+                                  : `<div style="font-size:10.5px; color:#64748b; margin-top:2px;">в себест. • в графике</div>`)
+                              : '')));
             const toggleBtn = (isInc || isLinkedPay)
                 ? ''
                 : (isCost
