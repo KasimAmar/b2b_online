@@ -13535,11 +13535,14 @@ function renderAdminFinancePage() {
             const acc = accounts.find(a => a.id === e.accountId) || { name: e.currency || '?', currency: e.currency || '' };
             const isInc = e.kind === 'income';
             const isCost = !isInc && _finIsInCostPrice(e);
+            const curCat = String(e.category || 'Прочее');
+            const rowCats = getFinanceExpenseCategories();
+            const catListForRow = rowCats.includes(curCat) ? rowCats : [curCat, ...rowCats];
+            const rowCatOpts = catListForRow.map(c => `<option value="${escapeHtml(c)}" ${c === curCat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
             const catBadge = isInc
                 ? `<span class="badge badge-green">Приход</span>`
-                : (isCost
-                    ? `<span class="badge badge-yellow" title="Деньги списаны со счёта, но не вычитаются в P&L (уже в себестоимости прихода)">${escapeHtml(e.category || _FIN_COST_CATEGORY)}</span><div style="font-size:10.5px; color:#856404; margin-top:2px;">не в P&L</div>`
-                    : `<span class="badge crm-badge-gray">${escapeHtml(e.category || 'Прочее')}</span>`);
+                : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; max-width:210px; border-radius:6px; border:1px solid ${isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)'}; background:${isCost ? '#fdf9ee' : '#fff'};">${rowCatOpts}</select>` +
+                  (isCost ? `<div style="font-size:10.5px; color:#856404; margin-top:2px;">не в P&L</div>` : '');
             const toggleBtn = isInc
                 ? ''
                 : (isCost
@@ -13834,6 +13837,17 @@ async function submitAddExpenseModal() {
     saveFinanceExpenses(expenses);
     document.getElementById('finExpenseModal').style.display = 'none';
     _finTab = 'expenses';
+    renderAdminFinancePage();
+}
+
+function updateExpenseCategory(id, newCat) {
+    const { expenses } = ensureFinanceState();
+    const item = expenses.find(e => e && e.id === id);
+    if (!item || item.kind === 'income') return;
+    const cat = String(newCat || 'Прочее').trim() || 'Прочее';
+    item.category = cat;
+    item.inCostPrice = (cat === _FIN_COST_CATEGORY);
+    saveFinanceExpenses(expenses);
     renderAdminFinancePage();
 }
 
