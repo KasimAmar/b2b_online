@@ -559,7 +559,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const pByn = Number(it.price) || 0;
             _sumBynNoVat += pByn * q;
             const baseEur = it.baseEur !== undefined ? Number(it.baseEur) : 0;
-            const discEur = baseEur > 0 ? +(baseEur * (1 - _disc / 100)).toFixed(2) : (_rate > 0 ? +((pByn * 1.2) / _rate).toFixed(2) : 0);
+            const discEur = baseEur > 0 ? +(baseEur * (1 - _disc / 100)).toFixed(3) : (_rate > 0 ? +((pByn * 1.2) / _rate).toFixed(3) : 0);
             _sumEur += discEur * q;
             const prod = (products || []).find(p => String(p.sku || '').trim() === String(it.sku || '').trim());
             _totalWeight += (prod ? (parseFloat(String(prod.weight || '').replace(',', '.')) || 0) : 0) * q;
@@ -1204,8 +1204,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         ];
         let idx = 1;
         products.forEach(p => {
-            const baseEur = +(parseFloat(p.price) || 0).toFixed(2);
-            const personalEur = +(baseEur * (1 - discount / 100)).toFixed(2);
+            const baseEur = +(parseFloat(p.price) || 0).toFixed(3);
+            const personalEur = +(baseEur * (1 - discount / 100)).toFixed(3);
             rows.push([idx++, p.sku, p.name, p.unit || "шт.", baseEur, personalEur]);
         });
         const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -1253,7 +1253,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const today = new Date().toLocaleDateString('ru-RU');
         const rowsHtml = products.map((p, idx) => {
             const pr = parseFloat(p.price) || 0;
-            const baseEur = pr.toFixed(2);
+            const baseEur = pr.toFixed(3);
             const personalEur = (pr * (1 - discount / 100)).toFixed(2);
             return `<tr><td class="crm-text-center">${idx + 1}</td><td style="white-space:nowrap;">${escapeHtml(p.sku)}</td><td>${escapeHtml(p.name)}</td><td class="crm-text-center">${escapeHtml(p.unit || 'шт.')}</td><td style="text-align:right;white-space:nowrap;">${baseEur}</td><td style="text-align:right;white-space:nowrap;font-weight:700;color:#2C2C2C;">${personalEur}</td></tr>`;
         }).join('');
@@ -1389,7 +1389,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" onclick="event.stopPropagation()" onfocus="event.stopPropagation()" onkeydown="handleQtyKey(event, '${safeSkuJs}', this)" onchange="setCartQty('${safeSkuJs}', this.value, this)" placeholder="0" style="width:76px;"></td>` +
                     `<td style="text-align: center;">${stockBadge}</td>` +
                     `<td class="price-cell" style="color: var(--text-muted); text-decoration: line-through;">${baseByn}${BYN_ICON}</td>` +
-                    `<td class="price-cell" style="font-weight: 700; color: var(--primary);">${personalPrice.toFixed(2)}${BYN_ICON}</td>` +
+                    `<td class="price-cell" style="font-weight: 700; color: var(--primary);">${personalPrice.toFixed(3)}${BYN_ICON}</td>` +
                 `</tr>`;
             }).join('');
         }
@@ -2801,7 +2801,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td><strong>${escapeHtml(p.sku)}</strong></td>` +
                 `<td>${escapeHtml(p.name)}</td>` +
                 `<td style="text-align:center;">${formatPackQtyBadge(p)}</td>` +
-                `<td>${(parseFloat(p.price) || 0).toFixed(2)} €</td>` +
+                `<td>${(parseFloat(p.price) || 0).toFixed(3)} €</td>` +
                 `<td style="cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${safeSku}')">${p.stock} ${escapeHtml(p.unit || 'шт.')}</td>` +
                 `<td><div style="display: flex; gap: 6px; align-items: center;">` +
                     `<button type="button" class="btn btn-outline crm-btn-sm" onclick="editSingleProduct('${safeSku}')">Изменить</button>` +
@@ -3664,8 +3664,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
             const baseEur = it.baseEur !== undefined
                 ? Number(it.baseEur)
-                : (docRate > 0 ? +((priceByn * 1.20) / docRate / (1 - docDiscount / 100 || 1)).toFixed(2) : 0);
-            const discEur = +(baseEur * (1 - docDiscount / 100)).toFixed(2);
+                : (docRate > 0 ? +((priceByn * 1.20) / docRate / (1 - docDiscount / 100 || 1)).toFixed(3) : 0);
+            const discEur = +(baseEur * (1 - docDiscount / 100)).toFixed(3);
             const prod = (products || []).find(p => String(p.sku) === String(it.sku));
             const wt = Number(it.weight ?? (prod ? prod.weight : 0)) || 0;
 
@@ -3686,8 +3686,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td class="mob-hide" style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
                 `<td class="crm-text-center mob-hide" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
                 `<td class="crm-text-center"><strong>${qty}</strong></td>` +
-                `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(2)} €</td>` +
-                `<td class="mob-hide" style="text-align:right; white-space:nowrap;">${priceByn.toFixed(2)}${BYN_ICON}</td>` +
+                `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(3)} €</td>` +
+                `<td class="mob-hide" style="text-align:right; white-space:nowrap;">${priceByn.toFixed(3)}${BYN_ICON}</td>` +
                 `<td class="mob-hide" style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td class="mob-hide" style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
                 `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
@@ -3880,7 +3880,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const rowSum = +(it.priceByn * activeQty).toFixed(2);
             const rowVat = +(rowSum * 0.20).toFixed(2);
             const rowWithVat = +(rowSum + rowVat).toFixed(2);
-            const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(2);
+            const discEur = +(it.baseEur * (1 - d.discount / 100)).toFixed(3);
             const reqInputStyle = (d.isShipped || isReadOnly)
                 ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
                 : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#2C2C2C;';
@@ -3899,8 +3899,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { return sum + (s.items || []).filter(x => String(x.sku || '').trim().toLowerCase() === _k).reduce((ss, x) => ss + (Number(x.qty) || 0), 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${discEur.toFixed(2)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.001" min="0" value="${discEur.toFixed(3)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.001" min="0" value="${it.priceByn.toFixed(3)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">20%</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
@@ -4094,7 +4094,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 <td><strong>${escapeHtml(item.sku)}</strong> ${escapeHtml(item.name)}${note}</td>
                 <td class="crm-text-center">${escapeHtml(item.unit || 'шт.')}</td>
                 <td class="crm-text-right">${item.qty}</td>
-                <td style="text-align:right;white-space:nowrap;">${Number(item.price).toFixed(2)}</td>
+                <td style="text-align:right;white-space:nowrap;">${Number(item.price).toFixed(3)}</td>
                 <td style="text-align:right;white-space:nowrap;">${sumNoVat.toFixed(2)}</td>
                 <td class="crm-text-center">20%</td>
                 <td style="text-align:right;white-space:nowrap;">${vatSum.toFixed(2)}</td>
@@ -4231,7 +4231,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (!editingOrderDraft || !editingOrderDraft.items[idx]) return;
         syncDraftMetaFromInputs();
         const p = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
-        editingOrderDraft.items[idx].priceByn = +p.toFixed(2);
+        editingOrderDraft.items[idx].priceByn = +p.toFixed(3);
         const rate = Number(editingOrderDraft.rate) || 1;
         const discFactor = 1 - (Number(editingOrderDraft.discount) || 0) / 100;
         const eurWithVat = +((p * 1.2) / rate).toFixed(2);
@@ -4246,7 +4246,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const rate = Number(editingOrderDraft.rate) || 1;
         const discFactor = 1 - (Number(editingOrderDraft.discount) || 0) / 100;
         editingOrderDraft.items[idx].baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
-        editingOrderDraft.items[idx].priceByn = +((eurWithVat / 1.2) * rate).toFixed(2);
+        editingOrderDraft.items[idx].priceByn = +((eurWithVat / 1.2) * rate).toFixed(3);
         renderAdminOrderEditor();
     }
 
@@ -6042,7 +6042,7 @@ async function restoreSupplyToTransit(supplyId) {
             rows.push([
                 p.sku, p.name, p.category || '', p.unit || 'шт.',
                 total, avail, Math.max(0, total - avail),
-                +(Number(p.price) || 0).toFixed(2),
+                +(Number(p.price) || 0).toFixed(3),
                 getBasePriceBynNoVat(p.price)
             ]);
         });
@@ -6114,7 +6114,7 @@ async function restoreSupplyToTransit(supplyId) {
                     `<div><label style="font-size:12px; font-weight:600; color:#444;">Ед. изм.</label><input type="text" id="apcUnit" value="${escapeHtml(prod.unit || 'шт.')}" placeholder="шт. / компл"></div>` +
                     `<div><label style="font-size:12px; font-weight:600; color:#444;">Норма упаковки</label><input type="number" min="0" step="1" id="apcPackQty" value="${Number(prod.packQty) || ''}" placeholder="0"></div>` +
                     `<div><label style="font-size:12px; font-weight:600; color:#444;">Вес 1 шт (кг)</label><input type="number" min="0" step="0.01" id="apcWeight" value="${Number(prod.weight) || ''}" placeholder="0"></div>` +
-                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Закупочная цена${deltaBadge}</label><input type="number" min="0" step="0.01" id="apcCostPrice" value="${cp > 0 ? cp.toFixed(2) : ''}" placeholder="0.00"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Закупочная цена${deltaBadge}</label><input type="number" min="0" step="0.001" id="apcCostPrice" value="${cp > 0 ? cp.toFixed(2) : ''}" placeholder="0.00"></div>` +
                     `<div><label style="font-size:12px; font-weight:600; color:#444;">Базовая цена продажи (EUR)${marginPct !== null ? ` <span style="color:#767676; font-weight:500;">• маржа ${marginPct.toFixed(1)}%</span>` : ''}</label><input type="number" min="0" step="0.01" id="apcPrice" value="${baseEur.toFixed(2)}" placeholder="0.00"></div>` +
                 `</div>` +
 
@@ -6148,15 +6148,15 @@ async function restoreSupplyToTransit(supplyId) {
 
         const prevCost = Number(prod.lastCostPrice) || 0;
         if (newCost > 0 && prevCost > 0 && Math.abs(prevCost - newCost) > 0.009) {
-            prod.prevCostPrice = +prevCost.toFixed(2);
+            prod.prevCostPrice = +prevCost.toFixed(3);
         }
         prod.name = name;
         prod.category = category;
         prod.unit = unit;
         prod.packQty = packQty;
         prod.weight = +weight.toFixed(3);
-        prod.lastCostPrice = +newCost.toFixed(2);
-        prod.price = +newPrice.toFixed(2);
+        prod.lastCostPrice = +newCost.toFixed(3);
+        prod.price = +newPrice.toFixed(3);
 
         safeStorageSet('b2b_products', products);
         document.getElementById('adminProductCardModal').style.display = 'none';
@@ -6259,7 +6259,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         tbody.innerHTML = filtered.map(p => {
             const baseEur = parseFloat(p.price) || 0;
-            const baseByn = getBasePriceBynNoVat(baseEur).toFixed(2);
+            const baseByn = getBasePriceBynNoVat(baseEur).toFixed(3);
             const totalStock = Number(p.stock) || 0;
             const avail = Number(getAvailableStock(p.sku)) || 0;
             const reserved = Math.max(0, totalStock - avail);
@@ -6300,7 +6300,7 @@ async function restoreSupplyToTransit(supplyId) {
                     }
                     return `<span style="font-weight:600; color:#2c2c2c;">${_cp.toFixed(2)}</span>${_diffHtml}`;
                 })()}</td>
-                <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
+                <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(3)} €</td>
                 <td class="price-cell" style="text-align: right; font-weight: 700; color: var(--primary);">${baseByn}${BYN_ICON}</td>
             </tr>`;
         }).join('');
@@ -6859,8 +6859,8 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${qty}" placeholder="0" oninput="setAdminOrderQtyLive('${safeSku}', this.value, this)" onchange="setAdminOrderQty('${safeSku}', this.value, this)" onkeydown="handleAdminNewOrderQtyKey(event, '${safeSku}', this)" style="width:70px;"></td>` +
                 `<td class="crm-text-center">${badge}</td>` +
                 `<td class="crm-text-center">${inTransitHtml}</td>` +
-                `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.01" min="0" value="${prices.eurWithVat.toFixed(2)}" onchange="setAdminOrderItemEur('${safeSku}', this.value, this)" style="width:78px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
-                `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.01" min="0" value="${prices.priceByn.toFixed(2)}" onchange="setAdminOrderItemByn('${safeSku}', this.value, this)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.001" min="0" value="${prices.eurWithVat.toFixed(3)}" onchange="setAdminOrderItemEur('${safeSku}', this.value, this)" style="width:78px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
+                `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.001" min="0" value="${prices.priceByn.toFixed(3)}" onchange="setAdminOrderItemByn('${safeSku}', this.value, this)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td class="crm-text-right ano-row-sum" style="font-weight:700; white-space:nowrap;">${rowSum > 0 ? rowSum.toFixed(2) + BYN_ICON : '—'}</td>` +
                 `<td class="crm-text-center" style="color:var(--text-muted); white-space:nowrap;">20%</td>` +
                 `<td class="crm-text-right ano-row-vat" style="color:var(--text-muted); white-space:nowrap;">${rowSum > 0 ? rowVat.toFixed(2) + BYN_ICON : '—'}</td>` +
@@ -6877,7 +6877,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (custom) return custom;
         const disc = clientObj ? (Number(clientObj.discount) || 0) : 0;
         const baseEur = Number(prod.price) || 0;
-        const eurWithVat = +(baseEur * (1 - disc / 100)).toFixed(2);
+        const eurWithVat = +(baseEur * (1 - disc / 100)).toFixed(3);
         const priceByn = getAdminClientPrice(baseEur, clientObj);
         return { eurWithVat, priceByn, baseEur };
     }
@@ -6915,14 +6915,14 @@ async function restoreSupplyToTransit(supplyId) {
         const eurWithVat = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
         const rate = getAdminOrderCustomRate() || ((Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100));
         const discFactor = 1 - (Number(c.discount) || 0) / 100;
-        const priceByn = +((eurWithVat / 1.2) * rate).toFixed(2);
+        const priceByn = +((eurWithVat / 1.2) * rate).toFixed(3);
         const baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
         if (!window._adminNewOrderCustomPrices) window._adminNewOrderCustomPrices = {};
         window._adminNewOrderCustomPrices[sku] = { eurWithVat: +eurWithVat.toFixed(2), priceByn, baseEur };
         const row = inputEl ? inputEl.closest('tr') : null;
         if (row) {
             const bynInp = row.querySelector('input[onchange*="setAdminOrderItemByn"]');
-            if (bynInp) bynInp.value = priceByn.toFixed(2);
+            if (bynInp) bynInp.value = priceByn.toFixed(3);
         }
         updateAdminNewOrderRowCells(sku, inputEl);
         updateAdminNewOrderTotals();
@@ -6934,10 +6934,10 @@ async function restoreSupplyToTransit(supplyId) {
         const priceByn = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
         const rate = getAdminOrderCustomRate() || ((Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100));
         const discFactor = 1 - (Number(c.discount) || 0) / 100;
-        const eurWithVat = +((priceByn * 1.2) / rate).toFixed(2);
+        const eurWithVat = +((priceByn * 1.2) / rate).toFixed(3);
         const baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
         if (!window._adminNewOrderCustomPrices) window._adminNewOrderCustomPrices = {};
-        window._adminNewOrderCustomPrices[sku] = { eurWithVat, priceByn: +priceByn.toFixed(2), baseEur };
+        window._adminNewOrderCustomPrices[sku] = { eurWithVat, priceByn: +priceByn.toFixed(3), baseEur };
         const row = inputEl ? inputEl.closest('tr') : null;
         if (row) {
             const eurInp = row.querySelector('input[onchange*="setAdminOrderItemEur"]');
@@ -8654,7 +8654,7 @@ async function restoreSupplyToTransit(supplyId) {
             const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
             if (prod) {
                 prod.stock = (Number(prod.stock) || 0) + (Number(it.qty) || 0);
-                if (it.cost > 0) { const _nc = +Number(it.cost).toFixed(2); if (Number(prod.lastCostPrice) > 0 && Math.abs(Number(prod.lastCostPrice) - _nc) > 0.009) prod.prevCostPrice = +Number(prod.lastCostPrice).toFixed(2); prod.lastCostPrice = _nc; }
+                if (it.cost > 0) { const _nc = +Number(it.cost).toFixed(3); if (Number(prod.lastCostPrice) > 0 && Math.abs(Number(prod.lastCostPrice) - _nc) > 0.009) prod.prevCostPrice = +Number(prod.lastCostPrice).toFixed(2); prod.lastCostPrice = _nc; }
             }
         });
         sup.status = 'received';
@@ -9368,7 +9368,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         tbody.innerHTML = filtered.map(p => {
             const safeSku = escapeJsStr(p.sku);
-            const entry = adminSupplyCart[p.sku] || { qty: '', cost: Number(p.lastCostPrice ?? 0).toFixed(2) };
+            const entry = adminSupplyCart[p.sku] || { qty: '', cost: Number(p.lastCostPrice ?? 0).toFixed(3) };
             const qtyNum = parseInt(entry.qty, 10) || 0;
             const costNum = parseFloat(entry.cost) || 0;
             const rowSum = qtyNum > 0 ? qtyNum * costNum : 0;
@@ -9377,7 +9377,7 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td style="max-width:320px; word-break:break-word;">${escapeHtml(p.name)}</td>` +
                 `<td class="crm-text-center">${formatPackQtyBadge(p)}</td>` +
                 `<td class="crm-text-center"><span class="badge badge-green">${p.stock || 0} ${escapeHtml(p.unit || 'шт.')}</span></td>` +
-                `<td class="crm-text-right"><input type="number" step="0.01" min="0" value="${entry.cost}" oninput="setSupplyItemCost('${safeSku}', this.value, this, false)" onchange="setSupplyItemCost('${safeSku}', this.value, this, true)" style="width:94px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
+                `<td class="crm-text-right"><input type="number" step="0.001" min="0" value="${entry.cost}" oninput="setSupplyItemCost('${safeSku}', this.value, this, false)" onchange="setSupplyItemCost('${safeSku}', this.value, this, true)" style="width:94px; min-height:30px; padding:3px 6px; text-align:right;"></td>` +
                 `<td class="crm-text-center"><input type="number" class="qty-input" min="0" value="${entry.qty}" placeholder="0" oninput="setSupplyItemQty('${safeSku}', this.value, this, false)" onchange="setSupplyItemQty('${safeSku}', this.value, this, true)" onkeydown="handleNewSupplyQtyKey(event, '${safeSku}', this)"></td>` +
                 `<td class="crm-text-right supply-row-total" style="font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums; color:${rowSum > 0 ? '#0f172a' : 'var(--text-muted)'};">${rowSum > 0 ? `${rowSum.toFixed(2)} ${escapeHtml(curr)}` : '—'}</td>` +
             '</tr>';
@@ -9428,7 +9428,7 @@ async function restoreSupplyToTransit(supplyId) {
                     `<div><label style="font-size:12px; font-weight:600;">Артикул *</label><input type="text" id="nssSku" value="${escapeHtml(pf)}" placeholder="например: B01102.50.93"></div>` +
                     `<div><label style="font-size:12px; font-weight:600;">Ед. изм.</label><input type="text" id="nssUnit" value="шт." placeholder="шт. / компл"></div>` +
                     `<div style="grid-column:1/-1;"><label style="font-size:12px; font-weight:600;">Наименование *</label><input type="text" id="nssName" placeholder="Название товара"></div>` +
-                    `<div><label style="font-size:12px; font-weight:600;">Закупочная цена (${escapeHtml(curr)})</label><input type="number" step="0.01" min="0" id="nssCost" value="0.00"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600;">Закупочная цена (${escapeHtml(curr)})</label><input type="number" step="0.001" min="0" id="nssCost" value="0.00"></div>` +
                     `<div><label style="font-size:12px; font-weight:600;">Количество *</label><input type="number" step="1" min="1" id="nssQty" value="1"></div>` +
                     `<div><label style="font-size:12px; font-weight:600;">Норма упаковки</label><input type="number" step="1" min="0" id="nssPackQty" placeholder="0"></div>` +
                     `<div><label style="font-size:12px; font-weight:600;">Категория</label><input type="text" id="nssCategory" placeholder="Общий каталог"></div>` +
@@ -9467,15 +9467,15 @@ async function restoreSupplyToTransit(supplyId) {
             sku,
             name,
             unit,
-            price: +cost.toFixed(2),
-            lastCostPrice: +cost.toFixed(2),
+            price: +cost.toFixed(3),
+            lastCostPrice: +cost.toFixed(3),
             stock: 0,
             weight: 0,
             packQty,
             category,
             _isDraftNew: true
         };
-        adminSupplyCart[sku] = { qty, cost: cost.toFixed(2) };
+        adminSupplyCart[sku] = { qty, cost: cost.toFixed(3) };
         if (!Array.isArray(window._lastSupplyImportOrder)) window._lastSupplyImportOrder = [];
         window._lastSupplyImportOrder.unshift(sku);
         document.getElementById('newSupplySkuModal').style.display = 'none';
@@ -9501,7 +9501,7 @@ async function restoreSupplyToTransit(supplyId) {
     function setSupplyItemCost(sku, val, inputEl, finalize = true) {
         const raw = String(val ?? '').replace(',', '.');
         const cost = Math.max(0, parseFloat(raw) || 0);
-        const storedCost = finalize ? cost.toFixed(2) : raw;
+        const storedCost = finalize ? cost.toFixed(3) : raw;
         if (!adminSupplyCart[sku]) {
             adminSupplyCart[sku] = { qty: 0, cost: storedCost };
         } else {
@@ -9518,7 +9518,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (finalize && inputEl) inputEl.value = '';
         } else {
             const p = products.find(x => x.sku === sku) || (window._pendingSupplyNewProducts && window._pendingSupplyNewProducts[String(sku).toLowerCase()]);
-            const prevCost = adminSupplyCart[sku]?.cost ?? Number(p?.lastCostPrice ?? 0).toFixed(2);
+            const prevCost = adminSupplyCart[sku]?.cost ?? Number(p?.lastCostPrice ?? 0).toFixed(3);
             adminSupplyCart[sku] = { qty, cost: prevCost };
         }
         updateSupplyRowTotalCell(sku, inputEl);
@@ -9595,7 +9595,7 @@ async function restoreSupplyToTransit(supplyId) {
                     productsChangedOnSubmit = true;
                 }
             }
-            const cost = +(parseFloat(entry.cost) || 0).toFixed(2);
+            const cost = +(parseFloat(entry.cost) || 0).toFixed(3);
             totalAmount += cost * entry.qty;
             items.push({ sku: prod.sku, name: prod.name, unit: prod.unit || 'шт.', qty: entry.qty, cost });
             if (status === 'received') {
@@ -9747,7 +9747,7 @@ let editingSupplyDraft = null;
                 `<td class="crm-text-center"><input type="number" id="draftSupReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${reqStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftSupQty_${i}" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${recStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftSupCost_${i}" step="0.01" min="0" value="${it.cost.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" onkeydown="handleDraftSupCostKey(event, ${i})" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftSupCost_${i}" step="0.001" min="0" value="${it.cost.toFixed(3)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" onkeydown="handleDraftSupCostKey(event, ${i})" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
                 `<td class="crm-text-center">${!isLocked ? `<button type="button" onclick="removeDraftSupplyItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
             `</tr>`;
@@ -9831,7 +9831,7 @@ let editingSupplyDraft = null;
         if (!editingSupplyDraft || !editingSupplyDraft.items[idx]) return;
         syncDraftSupplyMeta();
         const c = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
-        editingSupplyDraft.items[idx].cost = +c.toFixed(2);
+        editingSupplyDraft.items[idx].cost = +c.toFixed(3);
         renderSupplyDetailEditor();
         if (focusNextIdx !== null) {
             const nxt = document.getElementById(`draftSupCost_${focusNextIdx}`);
@@ -9869,7 +9869,7 @@ let editingSupplyDraft = null;
             unit: prod.unit || 'шт.',
             reqQty: 0,
             qty: 0,
-            cost: +(Number(prod.lastCostPrice ?? 0)).toFixed(2)
+            cost: +(Number(prod.lastCostPrice ?? 0)).toFixed(3)
         });
         renderSupplyDetailEditor();
     }
@@ -9936,7 +9936,7 @@ let editingSupplyDraft = null;
         let totalAmount = 0;
         sup.items = cleanItems.map(it => {
             const finalQty = isRec ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
-            const cost = +(Number(it.cost) || 0).toFixed(2);
+            const cost = +(Number(it.cost) || 0).toFixed(3);
             totalAmount += cost * finalQty;
 
             if (sup.status === 'received') {
@@ -10339,7 +10339,7 @@ let editingSupplyDraft = null;
                     party: s.supplierName || 'Поставщик',
                     qtyText: isReceived ? `+${qty}` : `${qty} (ждём)`,
                     qtyColor: isReceived ? 'var(--success)' : '#1e40af',
-                    priceText: cost > 0 ? `${cost.toFixed(2)} ${curr}` : '—',
+                    priceText: cost > 0 ? `${cost.toFixed(3)} ${curr}` : '—',
                     note: isReceived ? (s.note || 'Оприходовано на склад') : (s.note || 'Ожидается поставка')
                 });
             });
@@ -10354,12 +10354,12 @@ let editingSupplyDraft = null;
                 if (qty <= 0) return;
                 let priceText = '—';
                 if (it.priceByn !== undefined && Number(it.priceByn) > 0) {
-                    priceText = `${Number(it.priceByn).toFixed(2)} BYN`;
+                    priceText = `${Number(it.priceByn).toFixed(3)} BYN`;
                 } else if (Number(it.price) > 0) {
                     const rate = Number(o.rate) || Number(settings.eurRate) || 1;
                     const disc = Number(o.discount) || 0;
                     const calcByn = Number(it.price) * rate * (1 - disc / 100);
-                    priceText = `${calcByn.toFixed(2)} BYN`;
+                    priceText = `${calcByn.toFixed(3)} BYN`;
                 }
 
                 const isShipped = Boolean(o.isShipped);
@@ -10821,11 +10821,11 @@ let editingSupplyDraft = null;
                     `<td><strong>${escapeHtml(r.sku)}</strong></td>` +
                     `<td style="max-width:220px;">${escapeHtml(r.name)}</td>` +
                     `<td style="text-align:center; white-space:nowrap;">${r.qty} ${escapeHtml(r.unit)}</td>` +
-                    `<td style="text-align:right; white-space:nowrap;">${r.cost.toFixed(2)} ${curr}</td>` +
+                    `<td style="text-align:right; white-space:nowrap;">${r.cost.toFixed(3)} ${curr}</td>` +
                     `<td class="crm-text-center"><input type="number" id="scDutyInput_${i}" step="0.1" min="0" value="${r.dutyPct}" ${disAttr} onchange="updateTempDutyPct(${i}, this.value)" onkeydown="handleSupplyCostDutyKey(event, ${i})" style="width:72px; min-height:28px; padding:2px 6px; text-align:center;"></td>` +
                     `<td style="text-align:right; white-space:nowrap; color:#92400e;">${r.dutySum > 0 ? '+' + r.dutySum.toFixed(2) + ' ' + curr : '—'}</td>` +
                     `<td style="text-align:right; white-space:nowrap; color:var(--text-muted);">${r.commonShare > 0 ? '+' + r.commonShare.toFixed(2) + ' ' + curr : '—'}</td>` +
-                    `<td style="text-align:right; white-space:nowrap; font-weight:700; color:#065f46;">${r.landedUnit.toFixed(2)} ${curr}</td>` +
+                    `<td style="text-align:right; white-space:nowrap; font-weight:700; color:#065f46;">${r.landedUnit.toFixed(3)} ${curr}</td>` +
                 `</tr>`
             ).join('') || '<tr><td colspan="8" style="text-align:center; padding:16px; color:var(--text-muted);">В поставке нет позиций</td></tr>';
         } else if (tbody && keepFocus) {
@@ -10836,7 +10836,7 @@ let editingSupplyDraft = null;
                 const tds = tr.querySelectorAll('td');
                 if (tds[5]) tds[5].textContent = r.dutySum > 0 ? `+${r.dutySum.toFixed(2)} ${curr}` : '—';
                 if (tds[6]) tds[6].textContent = r.commonShare > 0 ? `+${r.commonShare.toFixed(2)} ${curr}` : '—';
-                if (tds[7]) tds[7].textContent = `${r.landedUnit.toFixed(2)} ${curr}`;
+                if (tds[7]) tds[7].textContent = `${r.landedUnit.toFixed(3)} ${curr}`;
             });
         }
 
@@ -11943,9 +11943,9 @@ let editingSupplyDraft = null;
                     const finalCost = cost > 0 ? cost : (Number(prod.lastCostPrice ?? 0) || 0);
                     if (adminSupplyCart[realSku]) {
                         adminSupplyCart[realSku].qty += qty;
-                        if (cost > 0) adminSupplyCart[realSku].cost = finalCost.toFixed(2);
+                        if (cost > 0) adminSupplyCart[realSku].cost = finalCost.toFixed(3);
                     } else {
-                        adminSupplyCart[realSku] = { qty, cost: finalCost.toFixed(2) };
+                        adminSupplyCart[realSku] = { qty, cost: finalCost.toFixed(3) };
                     }
                     const realSkuKey = String(realSku).toLowerCase();
                     if (!seenImportSkus.has(realSkuKey)) {
@@ -12410,7 +12410,7 @@ function copySupplyToNewModal(supplyId) {
         if (adminSupplyCart[targetSku]) {
             adminSupplyCart[targetSku].qty += qty;
         } else {
-            adminSupplyCart[targetSku] = { qty, cost: cost.toFixed(2) };
+            adminSupplyCart[targetSku] = { qty, cost: cost.toFixed(3) };
             orderSkus.push(targetSku);
         }
     });
@@ -12637,7 +12637,7 @@ function applyReorderToNewSupply() {
     const orderSkus = [];
     chosen.forEach(r => {
         const q = Math.max(1, parseInt(_reorderState.qtys[r.sku] ?? r.suggestedQty, 10) || r.suggestedQty);
-        adminSupplyCart[r.sku] = { qty: q, cost: (r.cost > 0 ? r.cost : 0).toFixed(2) };
+        adminSupplyCart[r.sku] = { qty: q, cost: (r.cost > 0 ? r.cost : 0).toFixed(3) };
         orderSkus.push(r.sku);
     });
     window._lastSupplyImportOrder = orderSkus;
