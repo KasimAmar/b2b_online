@@ -739,6 +739,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const ttnVal = String(document.getElementById('shipOrderTtnInput')?.value ?? st.ttn ?? '').trim();
         const shipDateIso = String(document.getElementById('shipOrderDateInput')?.value ?? st.shipDate ?? '').trim();
         const shipDateRu = _isoDateToRu(shipDateIso);
+        if (!ttnVal || !shipDateRu) {
+            showNotice('Чтобы подтвердить отгрузку и списать товар со склада, укажите «№ отгрузки / ТТН» и «Дата отгрузки».', 'Укажите номер и дату накладной', '⚠️');
+            return;
+        }
         const deductedNow = deductOrderStockOnce(order);
         order.isShipped = true;
         order.shippedAt = shipDateRu || new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -3937,10 +3941,18 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                                 `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
                             `</div>` +
                         `</div>` +
-                        `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:6px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:4px 8px; border-radius:7px;">` +
-                            `<span style="font-size:11px; font-weight:700; color:#2C2C2C;">Курс EUR/BYN:</span>` +
-                            `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:76px; min-height:26px; height:26px; max-height:26px; padding:0 6px; font-size:12px; font-weight:700; text-align:center; box-sizing:border-box;">` +
-                            (!isReadOnly ? `<button type="button" class="btn btn-outline" style="height:26px; min-height:26px; max-height:26px; line-height:1; padding:0 10px; font-size:11px; font-weight:600; border-radius:6px; box-sizing:border-box;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
+                        `<div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">` +
+                            `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:6px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:4px 8px; border-radius:7px; height:32px; box-sizing:border-box;">` +
+                                `<span style="font-size:11px; font-weight:700; color:#2C2C2C;">Курс EUR/BYN:</span>` +
+                                `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:72px; min-height:24px; height:24px; max-height:24px; padding:0 5px; font-size:12px; font-weight:700; text-align:center; box-sizing:border-box;">` +
+                                (!isReadOnly ? `<button type="button" class="btn btn-outline" style="height:24px; min-height:24px; max-height:24px; line-height:1; padding:0 8px; font-size:11px; font-weight:600; border-radius:6px; box-sizing:border-box;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
+                            `</div>` +
+                        `</div>` +
+                        `<div style="display:grid; grid-template-columns: repeat(4, minmax(115px, 1fr)); gap:8px; margin-top:8px;">` +
+                            `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Номер счёта</label><input type="text" id="draftInvNumInput" value="${escapeHtml(String(d.invoiceNum ?? ''))}" ${disAttr} placeholder="№ счёта" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px;"></div>` +
+                            `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата счёта</label><input type="date" id="draftDateInput" value="${escapeHtml(_ruDateToIso(d.date || ''))}" ${disAttr} style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;"></div>` +
+                            `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">№ ТТН / Накладной${d.isShipped ? ' *' : ''}</label><input type="text" id="draftTtnInput" value="${escapeHtml(d.ttnNumber)}" ${disAttr} placeholder="№ ТТН" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px;${d.isShipped && !String(d.ttnNumber || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
+                            `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата отгрузки${d.isShipped ? ' *' : ''}</label><input type="date" id="draftShipDateInput" value="${escapeHtml(_ruDateToIso(d.shippedAt || ''))}" ${disAttr} style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;${d.isShipped && !String(d.shippedAt || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
@@ -3968,12 +3980,6 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<tbody>${rowsHtml || '<tr><td colspan="14" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
                 `</table>` +
 
-            `</div>` +
-            `<div style="display:grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap:10px; margin-bottom:8px;">` +
-                `<div><label style="font-size:11px; margin-bottom:2px;">Номер счёта</label><input type="text" id="draftInvNumInput" value="${escapeHtml(String(d.invoiceNum ?? ''))}" ${disAttr} placeholder="№ счёта" style="min-height:34px; font-size:13px;"></div>` +
-                `<div><label style="font-size:11px; margin-bottom:2px;">Дата счёта</label><input type="date" id="draftDateInput" value="${escapeHtml(_ruDateToIso(d.date || ''))}" ${disAttr} style="min-height:34px; font-size:13px;"></div>` +
-                `<div><label style="font-size:11px; margin-bottom:2px;">Номер ТТН / Накладной</label><input type="text" id="draftTtnInput" value="${escapeHtml(d.ttnNumber)}" ${disAttr} placeholder="№ ТТН" style="min-height:34px; font-size:13px;"></div>` +
-                `<div><label style="font-size:11px; margin-bottom:2px;">Дата отгрузки</label><input type="date" id="draftShipDateInput" value="${escapeHtml(_ruDateToIso(d.shippedAt || ''))}" ${disAttr} style="min-height:34px; font-size:13px;"></div>` +
             `</div>` +
             `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к документу</label><input type="text" id="draftNoteInput" value="${escapeHtml(d.note)}" ${disAttr} placeholder="Комментарий, кто получил и т.д." style="min-height:34px; font-size:13px; width:100%;"></div>`;
 
@@ -4538,6 +4544,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
 
         const justConvertedToWaybill = d.isShipped && !order.isShipped;
+        if (justConvertedToWaybill && (!String(d.ttnNumber || '').trim() || !String(d.shippedAt || '').trim())) {
+            showNotice('Чтобы провести накладную и списать товар со склада, укажите «№ ТТН / Накладной» и «Дата отгрузки» в шапке документа.', 'Укажите номер и дату накладной', '⚠️');
+            return;
+        }
         const wasDeducted = Boolean(order.stockDeducted) || order.status === 'paid' || Boolean(order.isShipped);
         const origIsReserved = !wasDeducted && order.status === 'reserved' && !order.isShipped && order.expiresAt > Date.now();
         const shouldDeductNow = wasDeducted || d.isShipped;
