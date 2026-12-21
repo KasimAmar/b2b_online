@@ -6173,8 +6173,16 @@ async function restoreSupplyToTransit(supplyId) {
 
         const acTbl = tbody.closest('table');
         const acHeadRow = acTbl ? acTbl.querySelector('thead tr') : null;
-        if (acHeadRow && acHeadRow.children.length !== 7) {
-            acHeadRow.innerHTML = '<th>Артикул</th><th>Наименование</th><th style="text-align:center;">Уп. норма</th><th style="text-align:center;">Свободно</th><th style="text-align:center;">В пути</th><th style="text-align:right;">Цена, EUR</th><th style="text-align:right;">Базовая цена, BYN</th>';
+        if (acHeadRow && acHeadRow.children.length !== 8) {
+            acHeadRow.innerHTML =
+                '<th>Артикул</th>' +
+                '<th>Наименование</th>' +
+                '<th style="text-align:center; line-height:1.25;">Уп.<br>норма</th>' +
+                '<th style="text-align:center; line-height:1.25;">Свободный<br>остаток</th>' +
+                '<th style="text-align:center;">В пути</th>' +
+                '<th style="text-align:right;" title="Закупочная цена (из последнего прихода или в карточке товара)">Закуп.</th>' +
+                '<th style="text-align:right; line-height:1.25;">Базовая цена,<br>EUR (с НДС)</th>' +
+                '<th style="text-align:right; line-height:1.25;">Базовая цена,<br>BYN (без НДС)</th>';
         }
         if (filtered.length === 0) {
             tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 24px;">По вашему запросу товары не найдены</td></tr>';
