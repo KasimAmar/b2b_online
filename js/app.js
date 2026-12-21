@@ -381,10 +381,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const reservedQty = orders
             .filter(o => o && !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && ((o.status === 'reserved' && o.expiresAt > now) || o.status === 'paid'))
             .reduce((sum, o) => {
-                const item = o.items.find(i => i.sku === sku);
-                if (!item) return sum;
-                const locked = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty);
-                return sum + locked;
+                const matches = (o.items || []).filter(i => String(i.sku).trim() === String(sku).trim());
+                return sum + matches.reduce((s, item) => s + (item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty)), 0);
             }, 0);
         return Math.max(0, (Number(prod.stock) || 0) - reservedQty);
     }
@@ -777,7 +775,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const inTransitQty = (supplies || [])
                     .filter(s => s && s.status === 'in_transit')
                     .reduce((sum, s) => {
-                        const m = (s.items || []).find(x => String(x.sku || '').trim().toLowerCase() === skuKey);
+                        const m = { qty: (s.items || []).filter(x => String(x.sku || '').trim().toLowerCase() === skuKey).reduce((ss, x) => ss + (Number(x.qty) || 0), 0) };
                         return sum + (m ? (Number(m.qty) || 0) : 0);
                     }, 0);
                 const u = it.unit || 'шт.';
@@ -3900,7 +3898,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
-                `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { const _m = (s.items || []).find(x => String(x.sku || '').trim().toLowerCase() === _k); return sum + (_m ? (Number(_m.qty) || 0) : 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
+                `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { return sum + (s.items || []).filter(x => String(x.sku || '').trim().toLowerCase() === _k).reduce((ss, x) => ss + (Number(x.qty) || 0), 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${discEur.toFixed(2)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.priceByn.toFixed(2)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
@@ -4287,21 +4285,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const prod = products.find(p => String(p.sku) === String(sel.value));
         sel.value = '';
         if (!prod) return;
-               const existing = editingOrderDraft.items.find(it => String(it.sku) === String(prod.sku));
-        if (!existing) {
-            const priceByn = calcClientPriceBynNoVat(prod.price, editingOrderDraft.discount, editingOrderDraft.rate);
-            editingOrderDraft.items.push({
-                sku: prod.sku,
-                name: prod.name,
-
-                unit: prod.unit || 'шт.',
-                reqQty: 0,
-                qty: 0,
-                baseEur: Number(prod.price) || 0,
-                priceByn: priceByn,
-                weight: Number(prod.weight) || 0
-            });
-        }
+        const priceByn = calcClientPriceBynNoVat(prod.price, editingOrderDraft.discount, editingOrderDraft.rate);
+        editingOrderDraft.items.push({
+            sku: prod.sku,
+            name: prod.name,
+            unit: prod.unit || 'шт.',
+            reqQty: 0,
+            qty: 0,
+            baseEur: Number(prod.price) || 0,
+            priceByn: priceByn,
+            weight: Number(prod.weight) || 0
+        });
         renderAdminOrderEditor();
     }
 
@@ -4496,9 +4490,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             addDraftSupplyItem({ value: sku });
             setTimeout(() => {
                 const draft = editingSupplyDraft;
-                const rowIdx = draft && Array.isArray(draft.items)
-                    ? draft.items.findIndex(it => String(it.sku) === String(sku))
-                    : -1;
+                let rowIdx = -1;
+                if (draft && Array.isArray(draft.items)) {
+                    for (let _ri = draft.items.length - 1; _ri >= 0; _ri--) {
+                        if (String(draft.items[_ri].sku) === String(sku)) { rowIdx = _ri; break; }
+                    }
+                }
                 if (rowIdx >= 0) {
                     const isRec = draft.status === 'received';
                     const qtyEl = document.getElementById((isRec ? 'draftSupQty_' : 'draftSupReqQty_') + rowIdx);
@@ -4516,9 +4513,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             addDraftItemFromSelect({ value: sku });
             setTimeout(() => {
                 const draft = editingOrderDraft;
-                const rowIdx = draft && Array.isArray(draft.items)
-                    ? draft.items.findIndex(it => String(it.sku) === String(sku))
-                    : -1;
+                let rowIdx = -1;
+                if (draft && Array.isArray(draft.items)) {
+                    for (let _ri = draft.items.length - 1; _ri >= 0; _ri--) {
+                        if (String(draft.items[_ri].sku) === String(sku)) { rowIdx = _ri; break; }
+                    }
+                }
                 if (rowIdx >= 0) {
                     const qtyEl = document.getElementById((draft.isShipped ? 'draftOrderQty_' : 'draftOrderReqQty_') + rowIdx);
                     if (qtyEl && !qtyEl.disabled) {
@@ -6073,8 +6073,7 @@ async function restoreSupplyToTransit(supplyId) {
         const inTransitQty = (supplies || [])
             .filter(s => s.status === 'in_transit')
             .reduce((sum, s) => {
-                const it = (s.items || []).find(i => String(i.sku).trim() === String(prod.sku).trim());
-                return sum + (it ? (Number(it.qty) || 0) : 0);
+                return sum + (s.items || []).filter(i => String(i.sku).trim() === String(prod.sku).trim()).reduce((ss, it) => ss + (Number(it.qty) || 0), 0);
             }, 0);
         const u = escapeHtml(prod.unit || 'шт.');
         const cp = Number(prod.lastCostPrice) || 0;
@@ -6269,8 +6268,7 @@ async function restoreSupplyToTransit(supplyId) {
             const inTransitQty = (supplies || [])
                 .filter(s => s.status === 'in_transit')
                 .reduce((sum, s) => {
-                    const item = (s.items || []).find(it => String(it.sku).trim() === String(p.sku).trim());
-                    return sum + (item ? (Number(item.qty) || 0) : 0);
+                    return sum + (s.items || []).filter(it => String(it.sku).trim() === String(p.sku).trim()).reduce((ss, item) => ss + (Number(item.qty) || 0), 0);
                 }, 0);
 
             const inTransitHtml = inTransitQty > 0
@@ -6845,8 +6843,7 @@ async function restoreSupplyToTransit(supplyId) {
             const inTransitQty = (supplies || [])
                 .filter(s => s && s.status === 'in_transit')
                 .reduce((sum, s) => {
-                    const item = (s.items || []).find(it => String(it.sku || '').trim().toLowerCase() === skuKey);
-                    return sum + (item ? (Number(item.qty) || 0) : 0);
+                    return sum + (s.items || []).filter(it => String(it.sku || '').trim().toLowerCase() === skuKey).reduce((ss, item) => ss + (Number(item.qty) || 0), 0);
                 }, 0);
             const inTransitHtml = inTransitQty > 0
                 ? `<span class="badge crm-badge-indigo" style="white-space:nowrap;">🚚 ${inTransitQty}</span>`
@@ -8734,7 +8731,8 @@ async function restoreSupplyToTransit(supplyId) {
             const matchingOrders = [];
             let reservedQty = 0;
             activeReserves.forEach(o => {
-                const oItem = (o.items || []).find(i => String(i.sku || '').trim().toLowerCase() === key);
+                const _oMatches = (o.items || []).filter(i => String(i.sku || '').trim().toLowerCase() === key);
+                const oItem = _oMatches.length ? { qty: _oMatches.reduce((ss, x) => ss + (Number(x.qty) || 0), 0), stockQty: _oMatches.reduce((ss, x) => ss + (x.stockQty !== undefined ? Number(x.stockQty) : Number(x.qty)), 0) } : null;
                 if (!oItem) return;
                 const lockedQty = oItem.stockQty !== undefined ? Number(oItem.stockQty) : Number(oItem.qty);
                 if (lockedQty > 0) {
@@ -9846,17 +9844,14 @@ let editingSupplyDraft = null;
         const prod = products.find(p => String(p.sku) === String(sel.value));
         sel.value = '';
         if (!prod) return;
-        const existing = editingSupplyDraft.items.find(it => String(it.sku) === String(prod.sku));
-        if (!existing) {
-            editingSupplyDraft.items.push({
-                sku: prod.sku,
-                name: prod.name,
-                unit: prod.unit || 'шт.',
-                reqQty: 0,
-                qty: 0,
-                cost: +(Number(prod.lastCostPrice ?? 0)).toFixed(2)
-            });
-        }
+        editingSupplyDraft.items.push({
+            sku: prod.sku,
+            name: prod.name,
+            unit: prod.unit || 'шт.',
+            reqQty: 0,
+            qty: 0,
+            cost: +(Number(prod.lastCostPrice ?? 0)).toFixed(2)
+        });
         renderSupplyDetailEditor();
     }
 
