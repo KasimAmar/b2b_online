@@ -2735,6 +2735,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function renderAdminProducts() {
         const tbody = document.getElementById('adminProductsTableBody'); if (!tbody) return;
         const pTbl = tbody.closest('table');
+        const pScrollWrap = pTbl ? pTbl.parentElement : null;
+        if (pScrollWrap && pScrollWrap.style) {
+            pScrollWrap.style.maxHeight = 'none';
+            pScrollWrap.style.overflowY = 'visible';
+            pScrollWrap.style.overflowX = 'auto';
+        }
         const pHeadRow = pTbl ? pTbl.querySelector('thead tr') : null;
         if (pHeadRow && pHeadRow.children.length !== 7) {
             pHeadRow.innerHTML =
