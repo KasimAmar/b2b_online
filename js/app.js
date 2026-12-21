@@ -12877,7 +12877,7 @@ function renderAdminFinancePage() {
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
                 `</div>` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()">📥 Выписка (Excel/CSV)</button>` +
+                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()">📥 Выписка (DOCX / Excel)</button>` +
                     `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openAccountTransferModal()">⇄ Перевод / обмен</button>` +
                     `<button type="button" class="btn btn-success crm-btn-xs" onclick="openAddExpenseModal()">+ Расход</button>` +
                 `</div>` +
@@ -13322,8 +13322,157 @@ async function deleteAccountTransfer(id) {
 
 let _finStatementDraft = [];
 
+function _finGuessExpenseCategory(payee, note) {
+    const t = `${payee || ''} ${note || ''}`.toLowerCase();
+    if (t.includes('комиссион') || t.includes('абонентск') || t.includes('вознаграждение за зачисление') || t.includes('тариф') && t.includes('банк')) return 'Банковские комиссии';
+    if (t.includes('подоходный налог') || t.includes('налог') || t.includes('мнс') || t.includes('белгосстрах') || t.includes('министерства финансов')) return 'Налоги';
+    if (t.includes('фсзн') || t.includes('оплата труда') || t.includes('оплаты труда') || t.includes('заработн') || t.includes('зарплат') || t.includes('физических лиц')) return 'Зарплата и взносы';
+    if (t.includes('аренд')) return 'Аренда склада / офиса';
+    if (t.includes('хранен')) return 'Хранение товара';
+    if (t.includes('погруз') || t.includes('разгруз')) return 'Погрузка / разгрузка';
+    if (t.includes('доставк') || t.includes('транспорт') || t.includes('перевозк') || t.includes('логист')) return 'Доставка / логистика (общая)';
+    if (t.includes('сертификат') || t.includes('электронных услуг') || t.includes('белтелеком') || t.includes('интернет') || t.includes('связь') || t.includes('мтс') || t.includes('а1') || t.includes('a1') || t.includes('хостинг') || t.includes('подписк') || t.includes('белбланкавыд')) return 'Связь и сервисы';
+    return 'Прочее';
+}
+
+function _finIsCurrencyExchange(note) {
+    const t = String(note || '').toLowerCase();
+    return t.includes('покупкой валюты') || t.includes('покупка валюты') || t.includes('продаж') && t.includes('валюты') || t.includes('конверси');
+}
+
+async function _extractDocxDocumentXml(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const dv = new DataView(arrayBuffer);
+    // Locate End of Central Directory (EOCD) signature 0x06054b50
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd === -1) throw new Error('Файл не является корректным архивом DOCX');
+    const cdOffset = dv.getUint32(eocd + 16, true);
+    const cdCount = dv.getUint16(eocd + 10, true);
+    const dec = new TextDecoder('utf-8');
+    let ptr = cdOffset;
+    for (let i = 0; i < cdCount; i++) {
+        if (dv.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = dv.getUint16(ptr + 10, true);
+        const compSize = dv.getUint32(ptr + 20, true);
+        const nameLen = dv.getUint16(ptr + 28, true);
+        const extraLen = dv.getUint16(ptr + 30, true);
+        const commentLen = dv.getUint16(ptr + 32, true);
+        const localOffset = dv.getUint32(ptr + 42, true);
+        const name = dec.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+        ptr += 46 + nameLen + extraLen + commentLen;
+        if (name === 'word/document.xml') {
+            const lhNameLen = dv.getUint16(localOffset + 26, true);
+            const lhExtraLen = dv.getUint16(localOffset + 28, true);
+            const dataStart = localOffset + 30 + lhNameLen + lhExtraLen;
+            const compData = bytes.subarray(dataStart, dataStart + compSize);
+            if (method === 0) return dec.decode(compData);
+            if (method === 8) {
+                if (typeof DecompressionStream !== 'function') {
+                    throw new Error('Ваш браузер не поддерживает распаковку DOCX. Сохраните выписку в Excel (.xlsx) или обновите браузер.');
+                }
+                const ds = new DecompressionStream('deflate-raw');
+                const writer = ds.writable.getWriter();
+                writer.write(compData);
+                writer.close();
+                const res = await new Response(ds.readable).arrayBuffer();
+                return dec.decode(new Uint8Array(res));
+            }
+            throw new Error('Неподдерживаемый метод сжатия в DOCX');
+        }
+    }
+    throw new Error('Внутри DOCX не найден word/document.xml');
+}
+
+function _parseDocxStatementXml(xmlStr) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(xmlStr, 'application/xml');
+    const getLocal = (el, tag) => Array.from(el.children || []).filter(c => c.localName === tag);
+    const getParasText = (cell) => getLocal(cell, 'p').map(p => {
+        const texts = [];
+        const walk = (node) => {
+            if (node.localName === 't' && node.textContent) texts.push(node.textContent);
+            else if (node.localName === 'br') texts.push(' ');
+            else if (node.children) Array.from(node.children).forEach(walk);
+        };
+        walk(p);
+        return texts.join('').replace(/\s+/g, ' ').trim();
+    }).filter(Boolean);
+
+    // Detect account currency from full text (933=BYN, 978=EUR, 643=RUB)
+    const fullText = (doc.documentElement.textContent || '').replace(/\s+/g, ' ');
+    let detectedCurr = '';
+    const currMatch = fullText.match(/Счет клиента\s+[A-Z0-9\s]+?\b(933|978|643)\b/i);
+    if (currMatch) {
+        if (currMatch[1] === '933') detectedCurr = 'BYN';
+        else if (currMatch[1] === '978') detectedCurr = 'EUR';
+        else if (currMatch[1] === '643') detectedCurr = 'RUB';
+    }
+
+    const parseMoney = (s) => {
+        const cleaned = String(s || '').replace(/\s+/g, '').replace(/[^\d,.\-]/g, '').replace(',', '.');
+        const n = parseFloat(cleaned);
+        return Number.isFinite(n) ? n : 0;
+    };
+
+    const tables = Array.from(doc.getElementsByTagName('*')).filter(el => el.localName === 'tbl');
+    let opsTable = null;
+    for (const tbl of tables) {
+        const txt = (tbl.textContent || '').toLowerCase();
+        if (txt.includes('дебет') && txt.includes('кредит') && (txt.includes('дата') || txt.includes('корреспондент'))) {
+            opsTable = tbl;
+            break;
+        }
+    }
+    if (!opsTable) throw new Error('Не найдена таблица операций (с колонками «Дата», «Дебет», «Кредит»).');
+
+    const rows = getLocal(opsTable, 'tr');
+    const items = [];
+    for (let i = 0; i < rows.length; i++) {
+        const cells = getLocal(rows[i], 'tc');
+        if (cells.length >= 6) {
+            const c0 = getParasText(cells[0]).join(' ');
+            const dateMatch = c0.match(/\d{2}\.\d{2}\.\d{4}/);
+            if (!dateMatch) continue;
+            const dateOnly = dateMatch[0];
+            const docNum = cells[1] ? getParasText(cells[1]).join(' ').trim() : '';
+            const debit = parseMoney(getParasText(cells[cells.length - 2]).join(' '));
+            const credit = parseMoney(getParasText(cells[cells.length - 1]).join(' '));
+            if (debit < 0.01 && credit < 0.01) continue;
+
+            // Next 1-cell row holds counterparty + payment description
+            let payee = '', note = '';
+            if (i + 1 < rows.length) {
+                const nextCells = getLocal(rows[i + 1], 'tc');
+                if (nextCells.length === 1) {
+                    const lines = getParasText(nextCells[0]);
+                    if (lines.length >= 1) payee = lines[0];
+                    if (lines.length >= 2) note = lines.slice(1).join(' ');
+                    i++;
+                }
+            }
+            const isDebit = debit > 0.009;
+            const isFx = isDebit && _finIsCurrencyExchange(note);
+            const amount = +(isDebit ? debit : credit).toFixed(2);
+            const kind = isFx ? 'fx' : (isDebit ? 'expense' : 'income');
+            items.push({
+                checked: isDebit && !isFx,
+                kind,
+                date: dateOnly,
+                docNum,
+                amount,
+                payee,
+                note,
+                category: isDebit ? _finGuessExpenseCategory(payee, note) : 'Прочее'
+            });
+        }
+    }
+    return { items, detectedCurr };
+}
+
 function openBankStatementImportModal() {
-    if (!requireXlsx()) return;
     const { accounts } = ensureFinanceState();
     _finStatementDraft = [];
     let modal = document.getElementById('finStatementModal');
@@ -13337,18 +13486,18 @@ function openBankStatementImportModal() {
     }
     const accOpts = accounts.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
     modal.innerHTML =
-        `<div class="modal-content" style="background:#fff; border-radius:12px; max-width:860px; width:96vw; padding:22px 24px; max-height:90vh; overflow-y:auto;">` +
+        `<div class="modal-content" style="background:#fff; border-radius:12px; max-width:920px; width:96vw; padding:22px 24px; max-height:90vh; overflow-y:auto;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">` +
-                `<h3 style="margin:0;">📥 Импорт банковской выписки (Excel / CSV)</h3>` +
+                `<h3 style="margin:0;">📥 Импорт банковской выписки (DOCX / Excel / CSV)</h3>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finStatementModal').style.display='none'">✕</button>` +
             `</div>` +
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
                 `<div><label style="font-size:12px; font-weight:600;">Расчётный счёт *</label><select id="finStmtAccount">${accOpts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Файл выписки (.xlsx / .xls / .csv) *</label><input type="file" id="finStmtFile" accept=".xlsx,.xls,.csv" onchange="handleBankStatementFile(event)" style="padding:6px 8px;"></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Файл выписки (.docx / .xlsx / .xls / .csv) *</label><input type="file" id="finStmtFile" accept=".docx,.xlsx,.xls,.csv" onchange="handleBankStatementFile(event)" style="padding:6px 8px;"></div>` +
             `</div>` +
-            `<div style="font-size:12px; color:#767676; margin-bottom:10px;">Система автоматически найдёт колонки «Дата», «Сумма / Дебет / Списание», «Получатель / Контрагент» и «Назначение». В предпросмотре можно снять галочки с лишних строк и выбрать категории.</div>` +
+            `<div style="font-size:12px; color:#767676; margin-bottom:10px;">Поддерживается выписка <b>БНБ-Банка (.docx)</b> и таблицы <b>Excel / CSV</b>. Списания (расходы) отмечаются автоматически, поступления и обмены валют — сняты, чтобы не попасть в расходы случайно.</div>` +
             `<div id="finStmtPreview" style="border:1px solid rgba(0,0,0,0.08); border-radius:8px; padding:14px; text-align:center; color:#767676; font-size:13px;">Выберите файл выписки для предпросмотра.</div>` +
-            `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:14px; flex-wrap:wrap;">` +
                 `<span id="finStmtCount" style="font-size:12.5px; color:#666;"></span>` +
                 `<div style="display:flex; gap:8px;">` +
                     `<button type="button" class="btn btn-outline" onclick="document.getElementById('finStatementModal').style.display='none'">Отмена</button>` +
@@ -13359,9 +13508,34 @@ function openBankStatementImportModal() {
     modal.style.display = 'flex';
 }
 
-function handleBankStatementFile(ev) {
+async function handleBankStatementFile(ev) {
     const file = ev && ev.target && ev.target.files ? ev.target.files[0] : null;
     if (!file) return;
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const box = document.getElementById('finStmtPreview');
+    if (box) { box.style.padding = '14px'; box.style.textAlign = 'center'; box.innerHTML = 'Разбор файла выписки…'; }
+
+    if (ext === 'docx') {
+        try {
+            const buf = await file.arrayBuffer();
+            const xmlStr = await _extractDocxDocumentXml(buf);
+            const { items, detectedCurr } = _parseDocxStatementXml(xmlStr);
+            if (detectedCurr) {
+                const { accounts } = ensureFinanceState();
+                const matchAcc = accounts.find(a => String(a.currency || '').toUpperCase() === detectedCurr);
+                const accSel = document.getElementById('finStmtAccount');
+                if (matchAcc && accSel) accSel.value = matchAcc.id;
+            }
+            _finStatementDraft = items;
+            renderBankStatementPreview();
+        } catch (err) {
+            if (box) box.innerHTML = 'Не удалось разобрать DOCX.';
+            showNotice('Ошибка чтения DOCX-выписки: ' + (err && err.message ? err.message : err), 'Ошибка разбора выписки', '⚠️');
+        }
+        return;
+    }
+
+    if (!requireXlsx()) return;
     const reader = new FileReader();
     reader.onload = function(e) {
         try {
@@ -13374,20 +13548,22 @@ function handleBankStatementFile(ev) {
                 return;
             }
             let hdrIdx = 0;
-            let colDate = -1, colAmt = -1, colDebit = -1, colPayee = -1, colNote = -1;
+            let colDate = -1, colAmt = -1, colDebit = -1, colCredit = -1, colPayee = -1, colNote = -1;
             for (let r = 0; r < Math.min(rows.length, 20); r++) {
                 const line = rows[r].map(c => String(c || '').toLowerCase().trim());
                 const d = line.findIndex(c => c.includes('дата') || c === 'date');
                 const db = line.findIndex(c => c.includes('дебет') || c.includes('списан') || c.includes('расход') || c === 'debit');
+                const cr = line.findIndex(c => c.includes('кредит') || c.includes('зачисл') || c.includes('приход') || c === 'credit');
                 const am = line.findIndex(c => c.includes('сумма') || c === 'amount' || c === 'sum');
                 const py = line.findIndex(c => c.includes('получат') || c.includes('контрагент') || c.includes('correspondent') || c.includes('payee'));
                 const nt = line.findIndex(c => c.includes('назначен') || c.includes('описан') || c.includes('примеч') || c.includes('детал') || c.includes('comment'));
                 if (d !== -1 && (db !== -1 || am !== -1)) {
-                    hdrIdx = r; colDate = d; colDebit = db; colAmt = am; colPayee = py; colNote = nt;
+                    hdrIdx = r; colDate = d; colDebit = db; colCredit = cr; colAmt = am; colPayee = py; colNote = nt;
                     break;
                 }
             }
             if (colDate === -1 && colAmt === -1 && colDebit === -1) {
+                if (box) box.innerHTML = 'Формат не распознан.';
                 showNotice('Не удалось определить колонки выписки («Дата», «Сумма» или «Дебет»). Проверьте заголовки в файле.', 'Формат не распознан', '⚠️');
                 return;
             }
@@ -13395,28 +13571,38 @@ function handleBankStatementFile(ev) {
             for (let i = hdrIdx + 1; i < rows.length; i++) {
                 const row = rows[i];
                 if (!row || row.every(c => !String(c || '').trim())) continue;
-                const rawAmtStr = colDebit !== -1 && String(row[colDebit] || '').trim()
-                    ? String(row[colDebit])
-                    : (colAmt !== -1 ? String(row[colAmt] || '') : '');
-                const cleaned = rawAmtStr.replace(/\s+/g, '').replace(/[^\d,.\-]/g, '').replace(',', '.');
-                const num = parseFloat(cleaned);
-                if (!Number.isFinite(num) || Math.abs(num) < 0.01) continue;
-                const isExpense = colDebit !== -1 ? (num > 0 || num < 0) : (num < 0);
+                const parseNum = (v) => parseFloat(String(v || '').replace(/\s+/g, '').replace(/[^\d,.\-]/g, '').replace(',', '.')) || 0;
+                const dbNum = colDebit !== -1 ? parseNum(row[colDebit]) : 0;
+                const crNum = colCredit !== -1 ? parseNum(row[colCredit]) : 0;
+                const amNum = colAmt !== -1 ? parseNum(row[colAmt]) : 0;
+                let amount = 0, isDebit = false;
+                if (colDebit !== -1 && (Math.abs(dbNum) >= 0.01 || Math.abs(crNum) >= 0.01)) {
+                    if (Math.abs(dbNum) >= 0.01) { amount = Math.abs(dbNum); isDebit = true; }
+                    else { amount = Math.abs(crNum); isDebit = false; }
+                } else if (Math.abs(amNum) >= 0.01) {
+                    amount = Math.abs(amNum); isDebit = amNum < 0;
+                } else {
+                    continue;
+                }
                 const dateVal = colDate !== -1 ? String(row[colDate] || '').trim() : new Date().toLocaleDateString('ru-RU');
                 const payeeVal = colPayee !== -1 ? String(row[colPayee] || '').trim() : '';
                 const noteVal = colNote !== -1 ? String(row[colNote] || '').trim() : '';
+                const isFx = isDebit && _finIsCurrencyExchange(noteVal);
                 parsed.push({
-                    checked: isExpense,
+                    checked: isDebit && !isFx,
+                    kind: isFx ? 'fx' : (isDebit ? 'expense' : 'income'),
                     date: dateVal || new Date().toLocaleDateString('ru-RU'),
-                    amount: +Math.abs(num).toFixed(2),
+                    docNum: '',
+                    amount: +amount.toFixed(2),
                     payee: payeeVal,
                     note: noteVal,
-                    category: 'Прочее'
+                    category: isDebit ? _finGuessExpenseCategory(payeeVal, noteVal) : 'Прочее'
                 });
             }
             _finStatementDraft = parsed;
             renderBankStatementPreview();
         } catch (err) {
+            if (box) box.innerHTML = 'Ошибка чтения файла.';
             showNotice('Ошибка чтения файла выписки: ' + (err && err.message ? err.message : err), 'Ошибка', '⚠️');
         }
     };
@@ -13429,7 +13615,9 @@ function renderBankStatementPreview() {
     const btn = document.getElementById('finStmtImportBtn');
     if (!box) return;
     if (!_finStatementDraft.length) {
-        box.innerHTML = 'Подходящих строк с суммами не найдено.';
+        box.style.padding = '14px';
+        box.style.textAlign = 'center';
+        box.innerHTML = 'Подходящих операций с суммами не найдено.';
         if (cnt) cnt.textContent = '';
         if (btn) btn.disabled = true;
         return;
@@ -13437,24 +13625,34 @@ function renderBankStatementPreview() {
     const catOpts = (curr) => _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}" ${c === curr ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
     box.style.padding = '0';
     box.style.textAlign = 'left';
+    box.style.overflowX = 'auto';
     box.innerHTML =
         `<table style="width:100%; border-collapse:collapse; font-size:12.5px;">` +
             `<thead><tr style="background:#F7F5F3; border-bottom:1px solid rgba(0,0,0,0.08);">` +
                 `<th style="padding:8px; width:34px;"></th>` +
                 `<th style="padding:8px;">Дата</th>` +
-                `<th style="padding:8px;">Сумма</th>` +
+                `<th style="padding:8px;">Тип</th>` +
+                `<th style="padding:8px; text-align:right;">Сумма</th>` +
                 `<th style="padding:8px;">Категория</th>` +
-                `<th style="padding:8px;">Получатель / назначение</th>` +
+                `<th style="padding:8px;">Контрагент / назначение</th>` +
             `</tr></thead><tbody>` +
-            _finStatementDraft.map((r, i) =>
-                `<tr style="border-bottom:1px solid rgba(0,0,0,0.06);">` +
+            _finStatementDraft.map((r, i) => {
+                const badge = r.kind === 'income'
+                    ? '<span class="badge badge-green">Приход</span>'
+                    : (r.kind === 'fx'
+                        ? '<span class="badge badge-yellow">Обмен валюты</span>'
+                        : '<span class="badge crm-badge-red">Расход</span>');
+                const desc = [r.payee, r.note].filter(Boolean).join(' — ') || '—';
+                const rowBg = r.kind === 'income' ? 'background:#fafbfa; color:#666;' : (r.kind === 'fx' ? 'background:#fdfbf8;' : '');
+                return `<tr style="border-bottom:1px solid rgba(0,0,0,0.06); ${rowBg}">` +
                     `<td style="padding:6px 8px; text-align:center;"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="_finStatementDraft[${i}].checked=this.checked; updateBankStmtCount();"></td>` +
                     `<td style="padding:6px 8px; white-space:nowrap;">${escapeHtml(r.date)}</td>` +
-                    `<td style="padding:6px 8px; white-space:nowrap; font-weight:600;">${r.amount.toFixed(2)}</td>` +
+                    `<td style="padding:6px 8px; white-space:nowrap;">${badge}</td>` +
+                    `<td style="padding:6px 8px; white-space:nowrap; text-align:right; font-weight:600;">${r.kind === 'income' ? '+' : '-'}${r.amount.toFixed(2)}</td>` +
                     `<td style="padding:6px 8px;"><select onchange="_finStatementDraft[${i}].category=this.value" style="font-size:12px; padding:4px 6px; min-height:28px;">${catOpts(r.category)}</select></td>` +
-                    `<td style="padding:6px 8px;">${escapeHtml([r.payee, r.note].filter(Boolean).join(' — ') || '—')}</td>` +
-                `</tr>`
-            ).join('') +
+                    `<td style="padding:6px 8px; max-width:340px;">${escapeHtml(desc)}</td>` +
+                `</tr>`;
+            }).join('') +
             `</tbody></table>`;
     updateBankStmtCount();
 }
@@ -13464,7 +13662,7 @@ function updateBankStmtCount() {
     const cnt = document.getElementById('finStmtCount');
     const btn = document.getElementById('finStmtImportBtn');
     const total = sel.reduce((s, r) => s + r.amount, 0);
-    if (cnt) cnt.textContent = `Выбрано: ${sel.length} из ${_finStatementDraft.length} (сумма: ${total.toFixed(2)})`;
+    if (cnt) cnt.textContent = `Выбрано к импорту: ${sel.length} из ${_finStatementDraft.length} (сумма расходов: ${total.toFixed(2)})`;
     if (btn) btn.disabled = sel.length === 0;
 }
 
@@ -13476,6 +13674,7 @@ function commitBankStatementImport() {
     if (!picked.length) return;
     const baseId = Date.now();
     picked.forEach((r, i) => {
+        const prefix = r.docNum ? `Выписка док. №${r.docNum}: ` : 'Выписка: ';
         expenses.push({
             id: baseId + i,
             date: r.date,
@@ -13484,7 +13683,7 @@ function commitBankStatementImport() {
             category: r.category || 'Прочее',
             amount: +r.amount.toFixed(2),
             payee: r.payee || '',
-            note: r.note ? `Выписка: ${r.note}` : 'Импорт из выписки'
+            note: r.note ? `${prefix}${r.note}` : (r.docNum ? `Выписка док. №${r.docNum}` : 'Импорт из выписки')
         });
     });
     saveFinanceExpenses(expenses);
