@@ -2558,7 +2558,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     async function resetDemoData() {
         const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы, прайс, счета, расходы и переводы к исходным значениям?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_hidden_expense_categories', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
 
     async function clearPriceList() {
@@ -12982,8 +12982,15 @@ function getCustomExpenseCategories() {
         return Array.isArray(arr) ? arr.map(x => String(x || '').trim()).filter(Boolean) : [];
     } catch (e) { return []; }
 }
+function getHiddenExpenseCategories() {
+    try {
+        const arr = JSON.parse(localStorage.getItem('b2b_hidden_expense_categories') || '[]');
+        return Array.isArray(arr) ? arr.map(x => String(x || '').trim()).filter(Boolean) : [];
+    } catch (e) { return []; }
+}
 function getFinanceExpenseCategories() {
-    const base = _finExpenseCategories.slice();
+    const hiddenLower = new Set(getHiddenExpenseCategories().map(c => c.toLowerCase()));
+    const base = _finExpenseCategories.filter(c => c === 'Прочее' || !hiddenLower.has(c.toLowerCase()));
     const seen = new Set(base.map(c => c.toLowerCase()));
     getCustomExpenseCategories().forEach(c => {
         if (!seen.has(c.toLowerCase())) {
@@ -12992,6 +12999,19 @@ function getFinanceExpenseCategories() {
         }
     });
     return base;
+}
+function _refreshExpenseCategoryDropdowns(selectVal) {
+    const cats = getFinanceExpenseCategories();
+    if (document.getElementById('finExpCat')) {
+        const sel = document.getElementById('finExpCat');
+        const cur = selectVal || sel.value;
+        sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        if (cats.includes(cur)) sel.value = cur;
+    }
+    if (typeof renderBankStatementPreview === 'function' && document.getElementById('finStatementModal')?.style.display === 'flex') {
+        renderBankStatementPreview();
+    }
+    if (_finTab === 'expenses') renderAdminFinancePage();
 }
 function openManageExpenseCategoriesModal() {
     let modal = document.getElementById('finCategoriesModal');
@@ -13003,17 +13023,30 @@ function openManageExpenseCategoriesModal() {
         modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
         document.body.appendChild(modal);
     }
-    const baseSet = new Set(_finExpenseCategories.map(c => c.toLowerCase()));
+    const hiddenLower = new Set(getHiddenExpenseCategories().map(c => c.toLowerCase()));
     const customList = getCustomExpenseCategories();
+    const visibleBase = _finExpenseCategories.filter(c => c === 'Прочее' || !hiddenLower.has(c.toLowerCase()));
+    const hiddenCount = _finExpenseCategories.length - visibleBase.length;
     const customHtml = customList.length
         ? customList.map((c, idx) =>
-            `<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:#F7F5F3; border-radius:8px; margin-bottom:6px; font-size:13px;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#F7F5F3; border-radius:8px; margin-bottom:5px; font-size:13px;">` +
                 `<span>${escapeHtml(c)}</span>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
             `</div>`
         ).join('')
-        : `<div style="font-size:12.5px; color:var(--text-muted); padding:8px 0;">Своих категорий пока нет.</div>`;
-    const baseHtml = _finExpenseCategories.map(c => `<span class="badge crm-badge-gray" style="font-size:11.5px;">${escapeHtml(c)}</span>`).join(' ');
+        : `<div style="font-size:12.5px; color:var(--text-muted); padding:6px 0;">Своих категорий пока нет.</div>`;
+    const baseHtml = visibleBase.map((c) => {
+        const safeC = escapeHtml(c).replace(/'/g, '&#39;');
+        const delBtn = c === 'Прочее'
+            ? `<span style="font-size:11px; color:var(--text-muted);">системная</span>`
+            : `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="hideBaseExpenseCategory('${safeC}')">✕</button>`;
+        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#fff; border:1px solid rgba(0,0,0,0.08); border-radius:8px; margin-bottom:5px; font-size:13px;">` +
+            `<span>${escapeHtml(c)}</span>${delBtn}` +
+        `</div>`;
+    }).join('');
+    const restoreHtml = hiddenCount > 0
+        ? `<div style="margin-top:10px; text-align:right;"><button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreHiddenExpenseCategories()">↺ Вернуть удалённые базовые (${hiddenCount})</button></div>`
+        : '';
     modal.innerHTML =
         `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:500px; width:94vw; padding:20px 22px; max-height:86vh; overflow-y:auto;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">` +
@@ -13025,9 +13058,10 @@ function openManageExpenseCategoriesModal() {
                 `<button type="button" class="btn btn-success" onclick="addCustomExpenseCategory()" style="white-space:nowrap;">+ Добавить</button>` +
             `</div>` +
             `<div style="font-size:12px; font-weight:700; color:#2C2C2C; margin-bottom:6px;">Ваши категории</div>` +
-            `<div style="margin-bottom:14px;">${customHtml}</div>` +
+            `<div style="margin-bottom:12px;">${customHtml}</div>` +
             `<div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Базовые категории</div>` +
-            `<div style="display:flex; flex-wrap:wrap; gap:5px;">${baseHtml}</div>` +
+            `<div>${baseHtml}</div>` +
+            restoreHtml +
         `</div>`;
     modal.style.display = 'flex';
     const inp = document.getElementById('finNewCatInput');
@@ -13037,6 +13071,16 @@ function addCustomExpenseCategory() {
     const inp = document.getElementById('finNewCatInput');
     const name = String(inp?.value || '').trim();
     if (!name) return;
+    // If user re-adds a previously hidden base category, simply unhide it
+    const hidden = getHiddenExpenseCategories();
+    const hIdx = hidden.findIndex(c => c.toLowerCase() === name.toLowerCase());
+    if (hIdx >= 0) {
+        hidden.splice(hIdx, 1);
+        safeStorageSet('b2b_hidden_expense_categories', hidden);
+        openManageExpenseCategoriesModal();
+        _refreshExpenseCategoryDropdowns(name);
+        return;
+    }
     const allLower = new Set(getFinanceExpenseCategories().map(c => c.toLowerCase()));
     if (allLower.has(name.toLowerCase())) {
         showNotice(`Категория «${name}» уже существует.`, 'Уже есть', '⚠️');
@@ -13046,16 +13090,7 @@ function addCustomExpenseCategory() {
     list.push(name);
     safeStorageSet('b2b_expense_categories', list);
     openManageExpenseCategoriesModal();
-    if (document.getElementById('finExpCat')) {
-        const sel = document.getElementById('finExpCat');
-        const cur = sel.value;
-        sel.innerHTML = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-        sel.value = name || cur;
-    }
-    if (typeof renderBankStatementPreview === 'function' && document.getElementById('finStatementModal')?.style.display === 'flex') {
-        renderBankStatementPreview();
-    }
-    if (_finTab === 'expenses') renderAdminFinancePage();
+    _refreshExpenseCategoryDropdowns(name);
 }
 function removeCustomExpenseCategory(idx) {
     const list = getCustomExpenseCategories();
@@ -13063,11 +13098,23 @@ function removeCustomExpenseCategory(idx) {
     list.splice(idx, 1);
     safeStorageSet('b2b_expense_categories', list);
     openManageExpenseCategoriesModal();
-    if (document.getElementById('finExpCat')) {
-        const sel = document.getElementById('finExpCat');
-        sel.innerHTML = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    _refreshExpenseCategoryDropdowns();
+}
+function hideBaseExpenseCategory(name) {
+    if (!name || name === 'Прочее') return;
+    const hidden = getHiddenExpenseCategories();
+    if (!hidden.some(c => c.toLowerCase() === name.toLowerCase())) {
+        hidden.push(name);
+        safeStorageSet('b2b_hidden_expense_categories', hidden);
     }
-    if (_finTab === 'expenses') renderAdminFinancePage();
+    if (_finFilters.category === name) _finFilters.category = 'all';
+    openManageExpenseCategoriesModal();
+    _refreshExpenseCategoryDropdowns();
+}
+function restoreHiddenExpenseCategories() {
+    localStorage.removeItem('b2b_hidden_expense_categories');
+    openManageExpenseCategoriesModal();
+    _refreshExpenseCategoryDropdowns();
 }
 
 function ensureFinanceState() {
