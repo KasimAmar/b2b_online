@@ -13535,6 +13535,9 @@ function renderAdminFinancePage() {
                     combinedRows.push({
                         id: `ordpay_${o.id}_${idx}`,
                         _src: 'client_pay',
+                        _delKind: 'ord_pay',
+                        _delParentId: o.id,
+                        _delIdx: idx,
                         kind: 'income',
                         date: p.date || o.date || '',
                         accountId: aid,
@@ -13559,6 +13562,9 @@ function renderAdminFinancePage() {
                     combinedRows.push({
                         id: `clidp_${c.id}_${idx}`,
                         _src: 'client_pay',
+                        _delKind: 'cli_dp',
+                        _delParentId: c.id,
+                        _delIdx: idx,
                         kind: 'income',
                         date: dp.date || '',
                         accountId: aid,
@@ -13584,6 +13590,9 @@ function renderAdminFinancePage() {
                     combinedRows.push({
                         id: `suppay_${s.id}_${idx}`,
                         _src: 'sup_pay',
+                        _delKind: 'sup_pay',
+                        _delParentId: s.id,
+                        _delIdx: idx,
                         kind: 'expense',
                         inCostPrice: true,
                         date: p.date || s.date || '',
@@ -13609,6 +13618,9 @@ function renderAdminFinancePage() {
                     combinedRows.push({
                         id: `supdp_${sp.id}_${idx}`,
                         _src: 'sup_pay',
+                        _delKind: 'sup_dp',
+                        _delParentId: sp.id,
+                        _delIdx: idx,
                         kind: 'expense',
                         inCostPrice: true,
                         date: dp.date || '',
@@ -13674,7 +13686,7 @@ function renderAdminFinancePage() {
                 ? ''
                 : (isCost
                     ? `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Вернуть в расходы P&L" onclick="toggleExpenseInCostPrice(${e.id})">В P&L</button>`
-                    : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Отметить как затраты к приходу (не вычитать в P&L)" onclick="toggleExpenseInCostPrice(${e.id})">В приход</button>`);
+                    : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Отметить как затраты к приходу (не вычитать в P&L)" onclick="toggleExpenseInCostPrice(${e.id})">В себест.</button>`);
             const amtHtml = isInc
                 ? `<td class="price-cell crm-text-right" style="color:#065f46; font-weight:700;">+${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>`
                 : `<td class="price-cell crm-text-right" style="color:#991b1b; font-weight:700;">−${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>`;
@@ -13685,7 +13697,7 @@ function renderAdminFinancePage() {
                 `<td>${escapeHtml(e.payee || '—')}</td>` +
                 `<td class="crm-muted-sm">${escapeHtml(e.note || '—')}</td>` +
                 amtHtml +
-                `<td class="crm-text-right" style="white-space:nowrap;">${isLinkedPay ? '<span style="font-size:11px; color:#94a3b8;">из оплат</span>' : `${toggleBtn}<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="deleteExpenseItem(${e.id})">Удалить</button>`}</td>` +
+                `<td class="crm-text-right" style="white-space:nowrap;">${isLinkedPay ? `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="deleteLinkedFinancePayment('${e._delKind}', ${JSON.stringify(String(e._delParentId)).replace(/"/g, '&quot;')}, ${e._delIdx})">Удалить</button>` : `${toggleBtn}<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="deleteExpenseItem(${e.id})">Удалить</button>`}</td>` +
             `</tr>`;
         }).join('');
 
@@ -14023,6 +14035,55 @@ function toggleExpenseInCostPrice(id) {
         item.category = item.prevCategory || 'Доставка / логистика (общая)';
     }
     saveFinanceExpenses(expenses);
+    renderAdminFinancePage();
+}
+
+async function deleteLinkedFinancePayment(kind, parentId, payIdx) {
+    const pass = await showPrompt('Для удаления оплаты введите пароль администратора:', 'Удаление оплаты', 'password', 'Введите пароль администратора');
+    if (pass === null) return;
+    if (!(await isValidAdminPass(pass))) {
+        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+        return;
+    }
+    if (kind === 'ord_pay') {
+        const order = (orders || []).find(o => o && String(o.id) === String(parentId));
+        if (!order) return;
+        const arr = (Array.isArray(order.payments) && order.payments.length > 0) ? order.payments : order.paymentHistory;
+        if (!Array.isArray(arr) || !arr[payIdx]) return;
+        arr.splice(payIdx, 1);
+        const sumPaid = +arr.reduce((s, p) => s + (Number(p.amount) || 0), 0).toFixed(2);
+        order.paidAmount = sumPaid;
+        if (sumPaid + 0.009 < (Number(order.totalWithVat) || 0) && order.status === 'paid') {
+            order.status = order.isShipped ? 'shipped' : 'reserved';
+        }
+        safeStorageSet('b2b_orders', orders);
+        const cl = typeof findClientForOrder === 'function' ? findClientForOrder(order) : null;
+        if (cl && typeof syncClientBalance === 'function') { syncClientBalance(cl); safeStorageSet('b2b_clients', clients); }
+    } else if (kind === 'cli_dp') {
+        const c = (clients || []).find(x => x && String(x.id) === String(parentId));
+        if (!c || !Array.isArray(c.directPayments) || !c.directPayments[payIdx]) return;
+        c.directPayments.splice(payIdx, 1);
+        if (typeof syncClientBalance === 'function') syncClientBalance(c);
+        safeStorageSet('b2b_clients', clients);
+    } else if (kind === 'sup_pay') {
+        const sup = (supplies || []).find(s => s && String(s.id) === String(parentId));
+        if (!sup) return;
+        const arr = (Array.isArray(sup.payments) && sup.payments.length > 0) ? sup.payments : sup.paymentHistory;
+        if (!Array.isArray(arr) || !arr[payIdx]) return;
+        arr.splice(payIdx, 1);
+        sup.paidAmount = +arr.reduce((s, p) => s + (Number(p.amount) || 0), 0).toFixed(2);
+        safeStorageSet('b2b_supplies', supplies);
+    } else if (kind === 'sup_dp') {
+        const sp = (suppliers || []).find(x => x && String(x.id) === String(parentId));
+        if (!sp || !Array.isArray(sp.directPayments) || !sp.directPayments[payIdx]) return;
+        sp.directPayments.splice(payIdx, 1);
+        safeStorageSet('b2b_suppliers', suppliers);
+    }
+    if (typeof renderOrdersTable === 'function') renderOrdersTable();
+    if (typeof renderClientsTable === 'function') renderClientsTable();
+    if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+    if (typeof renderSuppliersTable === 'function') renderSuppliersTable();
+    if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
     renderAdminFinancePage();
 }
 
