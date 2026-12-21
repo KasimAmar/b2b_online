@@ -8149,10 +8149,20 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
 
+    function ensureSupplierContractField() {
+        if (document.getElementById('newSupplierContract')) return;
+        const unpEl = document.getElementById('newSupplierUnp');
+        if (!unpEl || !unpEl.parentNode || !unpEl.parentNode.parentNode) return;
+        const wrap = document.createElement('div');
+        wrap.innerHTML = '<label>Номер договора (для автоподбора из выписки)</label><input type="text" id="newSupplierContract" placeholder="Например: 01/2025 или B/5343">';
+        unpEl.parentNode.parentNode.insertBefore(wrap, unpEl.parentNode.nextSibling);
+    }
+
         function openNewSupplierModal() {
         if (typeof stripUsdFromSupplierCurrencySelect === "function") stripUsdFromSupplierCurrencySelect();
+        ensureSupplierContractField();
         document.getElementById('editSupplierId').value = '';
-        ['newSupplierName', 'newSupplierUnp', 'newSupplierBank', 'newSupplierLegalAddr', 'newSupplierContact', 'newSupplierPhone', 'newSupplierNote'].forEach(id => {
+        ['newSupplierName', 'newSupplierUnp', 'newSupplierContract', 'newSupplierBank', 'newSupplierLegalAddr', 'newSupplierContact', 'newSupplierPhone', 'newSupplierNote'].forEach(id => {
             const el = document.getElementById(id);
             if (el) el.value = '';
         });
@@ -8167,11 +8177,14 @@ async function restoreSupplyToTransit(supplyId) {
 
     function editSupplier(idx) {
         if (typeof stripUsdFromSupplierCurrencySelect === "function") stripUsdFromSupplierCurrencySelect();
+        ensureSupplierContractField();
         const s = suppliers[idx];
         if (!s) return;
         document.getElementById('editSupplierId').value = s.id;
         document.getElementById('newSupplierName').value = s.name || '';
         document.getElementById('newSupplierUnp').value = s.unp || '';
+        const cEl = document.getElementById('newSupplierContract');
+        if (cEl) cEl.value = s.contractNum || '';
         document.getElementById('newSupplierBank').value = s.bankAccount || '';
         document.getElementById('newSupplierLegalAddr').value = s.legalAddress || '';
         document.getElementById('newSupplierContact').value = s.contact || '';
@@ -8208,6 +8221,7 @@ async function restoreSupplyToTransit(supplyId) {
         const data = {
             name,
             unp: document.getElementById('newSupplierUnp').value.trim(),
+            contractNum: (document.getElementById('newSupplierContract')?.value || '').trim(),
             bankAccount: document.getElementById('newSupplierBank').value.trim(),
             legalAddress: document.getElementById('newSupplierLegalAddr').value.trim(),
             contact: document.getElementById('newSupplierContact').value.trim(),
@@ -14097,8 +14111,10 @@ function _parseDocxStatementXml(xmlStr) {
             if (!dateMatch) continue;
             const dateOnly = dateMatch[0];
             const docNum = cells[1] ? getParasText(cells[1]).join(' ').trim() : '';
-            const debit = parseMoney(getParasText(cells[cells.length - 2]).join(' '));
-            const credit = parseMoney(getParasText(cells[cells.length - 1]).join(' '));
+            if (/сальдо|обороты/i.test(docNum) || /сальдо|обороты/i.test(c0)) continue;
+            const isFx9Col = cells.length >= 9;
+            const debit = parseMoney(getParasText(cells[isFx9Col ? 5 : cells.length - 2]).join(' '));
+            const credit = parseMoney(getParasText(cells[isFx9Col ? 6 : cells.length - 1]).join(' '));
             if (debit < 0.01 && credit < 0.01) continue;
 
             // Next 1-cell row holds counterparty + payment description
@@ -14304,6 +14320,17 @@ function _finMatchClientByUnp(payee, note) {
     }
     return null;
 }
+function _finMatchSupplierByContract(payee, note) {
+    const txt = `${payee || ''} ${note || ''}`.toLowerCase();
+    const list = (suppliers || []).filter(s => s && String(s.contractNum || '').trim().length >= 2);
+    // Prefer longest matching contract number first
+    list.sort((a, b) => String(b.contractNum || '').trim().length - String(a.contractNum || '').trim().length);
+    for (const s of list) {
+        const cn = String(s.contractNum || '').trim().toLowerCase();
+        if (cn && txt.includes(cn)) return s;
+    }
+    return null;
+}
 function _finRecomputeStmtDuplicates() {
     if (!Array.isArray(_finStatementDraft) || !_finStatementDraft.length) return;
     const { accounts, expenses } = ensureFinanceState();
@@ -14321,6 +14348,20 @@ function _finRecomputeStmtDuplicates() {
                 r.allocMode = 'fifo';
                 r.orderId = '';
                 r._unpMatched = false;
+            }
+        }
+        if (r.kind === 'expense' && r.supplierId === undefined) {
+            const matchedSup = _finMatchSupplierByContract(r.payee, r.note);
+            if (matchedSup) {
+                r.supplierId = String(matchedSup.id);
+                r.supAllocMode = 'fifo';
+                r.supplyId = '';
+                r._contractMatched = true;
+            } else {
+                r.supplierId = '';
+                r.supAllocMode = 'fifo';
+                r.supplyId = '';
+                r._contractMatched = false;
             }
         }
         const dup = _finIsStmtRowDuplicate(r, accId, expenses);
@@ -14368,7 +14409,33 @@ function renderBankStatementPreview() {
                             : '<span class="badge crm-badge-red">Расход</span>'));
                 const desc = [r.payee, r.note].filter(Boolean).join(' — ') || '—';
                 const rowBg = r.isDup ? 'background:#f6f5f4; color:#888;' : (r.kind === 'income' ? 'background:#fafbfa;' : (r.kind === 'fx' ? 'background:#fdfbf8;' : ''));
-                let midCellHtml = `<select onchange="_finStatementDraft[${i}].category=this.value" style="font-size:12px; padding:4px 6px; min-height:28px;">${catOpts(r.category)}</select>`;
+                let midCellHtml = `<select onchange="_finStatementDraft[${i}].category=this.value" style="font-size:12px; padding:4px 6px; min-height:28px; width:100%;">${catOpts(r.category)}</select>`;
+                if (r.kind === 'expense') {
+                    const supOpts = `<option value="">— Обычный расход —</option>` +
+                        (suppliers || []).map(s => `<option value="${escapeHtml(String(s.id))}" ${String(r.supplierId || '') === String(s.id) ? 'selected' : ''}>🏭 ${escapeHtml(s.name)}${s.contractNum ? ' (дог. ' + escapeHtml(s.contractNum) + ')' : ''}</option>`).join('');
+                    const selSup = r.supplierId ? (suppliers || []).find(s => String(s.id) === String(r.supplierId)) : null;
+                    let supAllocHtml = '';
+                    if (selSup) {
+                        const smode = r.supAllocMode || 'fifo';
+                        let supDocHtml = '';
+                        if (smode === 'supply') {
+                            const unpaidSups = typeof getSupplierUnpaidSuppliesForAllocation === 'function' ? getSupplierUnpaidSuppliesForAllocation(selSup) : [];
+                            const sDocOpts = unpaidSups.length
+                                ? unpaidSups.map(u => `<option value="${u.supply.id}" ${String(r.supplyId || '') === String(u.supply.id) ? 'selected' : ''}>№${escapeHtml(u.supply.docNum || u.supply.id)} от ${escapeHtml(String(u.supply.date || '').split(',')[0])} (долг ${u.left.toFixed(2)})</option>`).join('')
+                                : `<option value="">Нет неоплаченных поставок (в аванс)</option>`;
+                            supDocHtml = `<select onchange="_finStatementDraft[${i}].supplyId=this.value" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; margin-top:3px;">${sDocOpts}</select>`;
+                        }
+                        supAllocHtml =
+                            `<select onchange="_finStatementDraft[${i}].supAllocMode=this.value; renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; margin-top:3px;">` +
+                                `<option value="fifo" ${smode === 'fifo' ? 'selected' : ''}>Автоматически закрывать неоплаченные (FIFO)</option>` +
+                                `<option value="supply" ${smode === 'supply' ? 'selected' : ''}>Конкретная поставка / приход</option>` +
+                                `<option value="direct" ${smode === 'direct' ? 'selected' : ''}>Без привязки (в свободный аванс)</option>` +
+                            `</select>` + supDocHtml;
+                    }
+                    const contractTag = r._contractMatched && selSup ? `<div style="font-size:10.5px; color:#065f46; margin-top:2px;">✓ Поставщик найден по договору</div>` : '';
+                    midCellHtml = (selSup ? '' : midCellHtml) +
+                        `<select onchange="_finStatementDraft[${i}].supplierId=this.value; _finStatementDraft[${i}]._contractMatched=false; if(this.value){_finStatementDraft[${i}].supAllocMode=_finStatementDraft[${i}].supAllocMode||'fifo';} renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; margin-top:${selSup ? '0' : '3px'};">${supOpts}</select>${contractTag}${supAllocHtml}`;
+                }
                 if (r.kind === 'income') {
                     const cliOpts = `<option value="">— Пополнение (без клиента) —</option>` +
                         (clients || []).map(c => `<option value="${escapeHtml(String(c.id))}" ${String(r.clientId || '') === String(c.id) ? 'selected' : ''}>${escapeHtml(c.name)}${c.unp ? ' (' + escapeHtml(c.unp) + ')' : ''}</option>`).join('');
@@ -14427,8 +14494,11 @@ function commitBankStatementImport() {
     const baseId = Date.now();
     let expCount = 0;
     let clientPayCount = 0;
+    let supPayCount = 0;
     let touchedOrders = false;
     let touchedClients = false;
+    let touchedSupplies = false;
+    let touchedSuppliers = false;
     const payMethodLabel = `${acc.name} (${acc.currency})`;
 
     picked.forEach((r, i) => {
@@ -14483,6 +14553,50 @@ function commitBankStatementImport() {
             return;
         }
 
+        const linkedSup = !isIncome && r.supplierId ? (suppliers || []).find(s => s && String(s.id) === String(r.supplierId)) : null;
+        if (linkedSup) {
+            let remaining = +Number(r.amount || 0).toFixed(2);
+            const smode = r.supAllocMode || 'fifo';
+            const docNum = r.docNum || 'п/п';
+            const allocatedParts = [];
+            if (smode === 'fifo' && typeof getSupplierUnpaidSuppliesForAllocation === 'function' && typeof applyPaymentToSupply === 'function') {
+                const unpaidSups = getSupplierUnpaidSuppliesForAllocation(linkedSup);
+                for (const item of unpaidSups) {
+                    if (remaining <= 0.009) break;
+                    const take = +Math.min(remaining, item.left).toFixed(2);
+                    applyPaymentToSupply(item.supply, take, { date: r.date, docNum, method: payMethodLabel, accountId: acc.id, currency: acc.currency, note: `${payMethodLabel}: ${fullNote} (FIFO)` });
+                    allocatedParts.push(`№${item.supply.docNum || item.supply.id}`);
+                    remaining = +(remaining - take).toFixed(2);
+                    touchedSupplies = true;
+                }
+            } else if (smode === 'supply' && r.supplyId && typeof getSupplierUnpaidSuppliesForAllocation === 'function' && typeof applyPaymentToSupply === 'function') {
+                const target = getSupplierUnpaidSuppliesForAllocation(linkedSup).find(u => String(u.supply.id) === String(r.supplyId));
+                if (target && target.left > 0.009) {
+                    const take = +Math.min(remaining, target.left).toFixed(2);
+                    applyPaymentToSupply(target.supply, take, { date: r.date, docNum, method: payMethodLabel, accountId: acc.id, currency: acc.currency, note: `${payMethodLabel}: ${fullNote}` });
+                    allocatedParts.push(`№${target.supply.docNum || target.supply.id}`);
+                    remaining = +(remaining - take).toFixed(2);
+                    touchedSupplies = true;
+                }
+            }
+            if (remaining > 0.009) {
+                if (!Array.isArray(linkedSup.directPayments)) linkedSup.directPayments = [];
+                linkedSup.directPayments.push({
+                    createdAt: baseId + i,
+                    date: r.date,
+                    amount: remaining,
+                    docNum: docNum,
+                    accountId: acc.id,
+                    method: payMethodLabel,
+                    currency: acc.currency,
+                    note: `${payMethodLabel}: ${fullNote}${allocatedParts.length ? ' (остаток в аванс)' : ''}`
+                });
+            }
+            touchedSuppliers = true;
+            supPayCount++;
+            return;
+        }
+
         expenses.push({
             id: baseId + i,
             kind: isIncome ? 'income' : 'expense',
@@ -14502,6 +14616,8 @@ function commitBankStatementImport() {
     if (expCount > 0) saveFinanceExpenses(expenses);
     if (touchedOrders) safeStorageSet('b2b_orders', orders);
     if (touchedClients) safeStorageSet('b2b_clients', clients);
+    if (touchedSupplies) safeStorageSet('b2b_supplies', supplies);
+    if (touchedSuppliers) safeStorageSet('b2b_suppliers', suppliers);
     if (touchedOrders || touchedClients) {
         if (typeof renderOrdersTable === 'function') renderOrdersTable();
         if (typeof renderClientsTable === 'function') renderClientsTable();
@@ -14513,6 +14629,7 @@ function commitBankStatementImport() {
     const parts = [];
     if (expCount > 0) parts.push(`операций: ${expCount}`);
     if (clientPayCount > 0) parts.push(`оплат от клиентов: ${clientPayCount}`);
+    if (supPayCount > 0) parts.push(`оплат поставщикам: ${supPayCount}`);
     showNotice(`Импортировано (${parts.join(', ')}) на счёт «${acc.name}».`, 'Выписка загружена', '✅');
 }
 
