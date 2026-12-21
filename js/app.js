@@ -13066,7 +13066,7 @@ function openManageExpenseCategoriesModal() {
             return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#F7F5F3'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'transparent'}; border-radius:8px; margin-bottom:5px; font-size:13px;">` +
                 `<span style="flex:1 1 auto;">${escapeHtml(c)}</span>` +
                 `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L, показывать в блоке себестоимости/НДС">` +
-                    `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="margin:0; cursor:pointer;">` +
+                    `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
                     `В себест.` +
                 `</label>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
@@ -13096,7 +13096,7 @@ function openManageExpenseCategoriesModal() {
                 `<button type="button" class="btn btn-success" onclick="addCustomExpenseCategory()" style="white-space:nowrap;">+ Добавить</button>` +
             `</div>` +
             `<label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#64748b; margin-bottom:14px; cursor:pointer; user-select:none;">` +
-                `<input type="checkbox" id="finNewCatInCost" style="margin:0; cursor:pointer;">` +
+                `<input type="checkbox" id="finNewCatInCost" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
                 `Сразу отмечать эту категорию «В себестоимость» (не вычитать из P&L)` +
             `</label>` +
             `<div style="font-size:12px; font-weight:700; color:#2C2C2C; margin-bottom:6px;">Ваши категории</div>` +
