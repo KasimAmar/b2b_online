@@ -2,6 +2,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
        let noticeOpenedAt = 0;
     function showNotice(t, title = 'Внимание', icon = '⚠️') {
+        const _top_noticeModal = document.getElementById('noticeModal'); if (_top_noticeModal) _top_noticeModal.style.zIndex = '9990';
         document.getElementById('noticeTitle').textContent = title;
         document.getElementById('noticeText').textContent = t;
         document.getElementById('noticeIcon').textContent = icon;
@@ -83,6 +84,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     let confirmResolver = null;
 
     function showConfirm(t, title = 'Подтвердите действие', icon = '❓', okText = 'Подтвердить', isDanger = false) {
+        const _top_confirmModal = document.getElementById('confirmModal'); if (_top_confirmModal) _top_confirmModal.style.zIndex = '9995';
         document.getElementById('confirmTitle').textContent = title; document.getElementById('confirmText').textContent = t; document.getElementById('confirmIcon').textContent = icon;
         const b = document.getElementById('confirmOkBtn'); b.textContent = okText; b.className = isDanger ? 'btn btn-danger' : 'btn';
         document.getElementById('confirmModal').style.display = 'flex'; return new Promise(r => { confirmResolver = r; });
@@ -90,6 +92,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function closeConfirmModal(res) { document.getElementById('confirmModal').style.display = 'none'; if (confirmResolver) { confirmResolver(res); confirmResolver = null; } }
     let promptResolver = null;
         function showPrompt(t, title = 'Вход для поставщика', inputType = 'password', placeholder = 'Введите пароль', defaultValue = '') {
+        const _top_promptModal = document.getElementById('promptModal'); if (_top_promptModal) _top_promptModal.style.zIndex = '9999';
         document.getElementById('promptTitle').textContent = title;
         document.getElementById('promptText').textContent = t;
         const inp = document.getElementById('promptInput');
