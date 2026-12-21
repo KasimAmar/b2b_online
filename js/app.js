@@ -379,7 +379,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (!prod) return 0;
         const now = Date.now();
         const reservedQty = orders
-            .filter(o => o.status === 'reserved' && !o.isShipped && o.expiresAt > now)
+            .filter(o => o && !o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled' && ((o.status === 'reserved' && o.expiresAt > now) || o.status === 'paid'))
             .reduce((sum, o) => {
                 const item = o.items.find(i => i.sku === sku);
                 if (!item) return sum;
@@ -3937,7 +3937,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
         const _stockStateHtml = (isCancelled || isLocked)
             ? '<strong style="color:#047857;">Вернулся на склад</strong>'
-            : `<strong>${d.isShipped || d.status === 'paid' ? 'Да' : 'Резерв'}</strong>`;
+            : (d.isShipped
+                ? '<strong>Да</strong>'
+                : (d.status === 'paid'
+                    ? '<strong style="color:#065f46;">Резерв (оплачен)</strong>'
+                    : '<strong style="color:#92400e;">Резерв (не оплачен)</strong>'));
 
         document.getElementById('orderSummaryText').innerHTML =
             `<div style="background:#f8fafd; border:1px solid var(--border); border-radius:10px; padding:12px 16px; margin-bottom:12px;">` +
@@ -10360,21 +10364,21 @@ let editingSupplyDraft = null;
 
                 if (!isShipped && isPaid) {
                     group = 'reserve';
-                    badgeText = 'Оплачено';
+                    badgeText = 'Оплачен (рез.)';
                     badgeStyle = 'background:#d1fae5; color:#065f46;';
                     dateStr = o.paidAt || o.date || '';
                     qtyText = `${qty} (рез.)`;
                     qtyColor = '#065f46';
-                    note = 'Ожидает отгрузки';
+                    note = 'Резерв оплачен — ожидает отгрузки';
                     totalReserved += qty;
                 } else if (!isShipped && isActiveRes) {
                     group = 'reserve';
-                    badgeText = isPurePreorderOrder(o) ? 'Под заказ' : 'Резерв';
+                    badgeText = isPurePreorderOrder(o) ? 'Под заказ' : 'Резерв (не опл.)';
                     badgeStyle = 'background:#fef3c7; color:#92400e;';
                     dateStr = o.date || '';
                     qtyText = `${qty} (рез.)`;
                     qtyColor = '#92400e';
-                    note = isPurePreorderOrder(o) ? 'Позиция под заказ' : 'Активный резерв';
+                    note = isPurePreorderOrder(o) ? 'Позиция под заказ (не оплачена)' : 'Резерв не оплачен';
                     totalReserved += qty;
                 } else {
                     totalOut += qty;
