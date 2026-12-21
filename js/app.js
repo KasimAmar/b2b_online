@@ -2493,7 +2493,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             orders,
             suppliers,
             supplies,
-            invoiceNum: parseInt(localStorage.getItem('b2b_invoice_num')) || 32
+            invoiceNum: parseInt(localStorage.getItem('b2b_invoice_num')) || 32,
+            invoiceNumYear: parseInt(localStorage.getItem('b2b_invoice_num_year')) || new Date().getFullYear(),
+            bankAccounts: JSON.parse(localStorage.getItem('b2b_bank_accounts') || 'null'),
+            expenses: JSON.parse(localStorage.getItem('b2b_expenses') || 'null'),
+            accountTransfers: JSON.parse(localStorage.getItem('b2b_account_transfers') || 'null'),
+            expenseCategories: JSON.parse(localStorage.getItem('b2b_expense_categories') || 'null'),
+            hiddenExpenseCategories: JSON.parse(localStorage.getItem('b2b_hidden_expense_categories') || 'null')
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -2548,6 +2554,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     : 0;
                 const nextInv = Math.max(parseInt(data.invoiceNum, 10) || 0, maxInv);
                 if (nextInv > 0) safeStorageSetRaw('b2b_invoice_num', String(nextInv));
+                if (data.invoiceNumYear) safeStorageSetRaw('b2b_invoice_num_year', String(data.invoiceNumYear));
+                if (Array.isArray(data.bankAccounts)) safeStorageSet('b2b_bank_accounts', data.bankAccounts);
+                if (Array.isArray(data.expenses)) safeStorageSet('b2b_expenses', data.expenses);
+                if (Array.isArray(data.accountTransfers)) safeStorageSet('b2b_account_transfers', data.accountTransfers);
+                if (Array.isArray(data.expenseCategories)) safeStorageSet('b2b_expense_categories', data.expenseCategories);
+                if (Array.isArray(data.hiddenExpenseCategories)) safeStorageSet('b2b_hidden_expense_categories', data.hiddenExpenseCategories);
                 location.reload();
             } catch (err) {
                 showNotice('Не удалось прочитать JSON-файл резервной копии.', 'Ошибка чтения', '⚠️');
@@ -2558,7 +2570,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     async function resetDemoData() {
         const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы, прайс, счета, расходы и переводы к исходным значениям?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_hidden_expense_categories', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_hidden_expense_categories', 'b2b_account_transfers', 'b2b_table_page_sizes'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
 
     async function clearPriceList() {
@@ -5425,7 +5437,7 @@ async function restoreSupplyToTransit(supplyId) {
                             '<button type="button" class="crm-report-tile" style="border-color:#c7d2fe; background:#eef2ff; color:#3730a3;" onclick="openSalesAnalyticsModal()"><span class="crm-rt-icon" style="background:#e0e7ff; color:#4338ca;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg></span><span>Аналитика и<br>неликвид</span></button>' +
                             '<button type="button" class="crm-report-tile tile-blue" onclick="openPaymentScheduleModal()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span><span>План оплат<br>и просрочки</span></button>' +
                             '<button type="button" class="crm-report-tile" style="border-color:#fde68a; background:#fffbeb; color:#92400e;" onclick="openReorderSuggestModal()"><span class="crm-rt-icon" style="background:#fef3c7; color:#b45309;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg></span><span>Заказать<br>дефицит</span></button>' +
-                            '<button type="button" class="crm-report-tile" onclick="openAddExpenseModal()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Новый<br>расход</span></button>' +
+                            '<button type="button" class="crm-report-tile" onclick="openAddExpenseModal()"><span class="crm-rt-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></span><span>Приход /<br>Расход</span></button>' +
                         '</div>' +
                     '</div>' +
                 '</div>' +
@@ -13405,7 +13417,7 @@ function exportMonthlyPnlExcel() {
     if (!requireXlsx()) return;
     const months = computeMonthlyPnlData();
     const wb = XLSX.utils.book_new();
-    const rows = [['Месяц', 'Отгрузок', 'Выручка без НДС, BYN', 'Себестоимость, BYN', 'Валовая маржа, BYN', 'Маржа, %', 'Ежедн. расходы, BYN', 'Чистая прибыль, BYN', 'Чистая рентабельность, %']];
+    const rows = [['Месяц', 'Отгрузок', 'Выручка без НДС, BYN', 'Себестоимость, BYN', 'Валовая маржа, BYN', 'Маржа, %', 'Опер. расходы, BYN', 'Чистая прибыль, BYN', 'Чистая рентабельность, %']];
     let tOrd = 0, tRev = 0, tCost = 0, tGross = 0, tOpex = 0, tNet = 0;
     months.forEach(m => {
         tOrd += m.ordersCount; tRev += m.rev; tCost += m.cost; tGross += m.gross; tOpex += m.opex; tNet += m.net;
@@ -13454,7 +13466,7 @@ function renderAdminFinancePage() {
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
                     `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
-                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('expenses')">🧾 Расходы (${expenses.length})</button>` +
+                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('expenses')">🧾 Операции</button>` +
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
                 `</div>` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
@@ -13834,7 +13846,7 @@ function renderAdminFinancePage() {
                 `<span style="font-size:12px; color:#64748b;">Месяцев в учёте: <strong>${monthlyList.length}</strong></span>` +
             `</div>` +
             `<div style="overflow-x:auto;"><table>` +
-                `<thead><tr><th>Месяц</th><th class="crm-text-center">Отгрузок</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себестоимость</th><th class="crm-text-right">Валовая маржа</th><th class="crm-text-right">Ежедн. расходы</th><th class="crm-text-right">Чистая прибыль</th></tr></thead>` +
+                `<thead><tr><th>Месяц</th><th class="crm-text-center">Отгрузок</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себестоимость</th><th class="crm-text-right">Валовая маржа</th><th class="crm-text-right">Опер. расходы</th><th class="crm-text-right">Чистая прибыль</th></tr></thead>` +
                 `<tbody>${monthlyRowsHtml}</tbody>` +
                 `<tfoot><tr style="background:#f8fafd; font-weight:700;"><td>ИТОГО ЗА ВЕСЬ ПЕРИОД</td><td class="crm-text-center">${tOrd}</td><td class="price-cell crm-text-right">${tRev.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right">${tCost.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:#2C2C2C;">${tGross >= 0 ? '+' : ''}${tGross.toFixed(2)}${BYN_ICON} (${totalGrossPct.toFixed(1)}%)</td><td class="price-cell crm-text-right" style="color:#991b1b;">−${tOpex.toFixed(2)}${BYN_ICON}</td><td class="price-cell crm-text-right" style="color:${totalNetCol}; font-size:14px;">${tNet >= 0 ? '+' : ''}${tNet.toFixed(2)}${BYN_ICON} (${totalNetPct.toFixed(1)}%)</td></tr></tfoot>` +
             `</table></div>` +
@@ -14096,71 +14108,6 @@ async function deleteExpenseItem(id) {
     }
     const { expenses } = ensureFinanceState();
     saveFinanceExpenses(expenses.filter(e => e.id !== id));
-    renderAdminFinancePage();
-}
-
-function openAccountTransferModal() {
-    const { accounts } = ensureFinanceState();
-    let modal = document.getElementById('finTransferModal');
-    if (!modal) {
-        modal = document.createElement('div');
-        modal.id = 'finTransferModal';
-        modal.className = 'modal';
-        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2000; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
-        modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
-        document.body.appendChild(modal);
-    }
-    const opts = accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
-    modal.innerHTML =
-        `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:560px; width:94vw; padding:22px 24px;">` +
-            `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h3 style="margin:0;">⇄ Перевод / обмен валюты</h3><button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finTransferModal').style.display='none'">✕</button></div>` +
-            `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
-                `<div><label style="font-size:12px; font-weight:600;">С какого счёта *</label><select id="finTrFrom">${opts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Сумма списания *</label><input type="text" inputmode="decimal" id="finTrFromAmt" placeholder="0.00"></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">На какой счёт *</label><select id="finTrTo">${opts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Сумма зачисления *</label><input type="text" inputmode="decimal" id="finTrToAmt" placeholder="0.00"></div>` +
-            `</div>` +
-            `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">` +
-                `<div><label style="font-size:12px; font-weight:600;">Дата</label><input type="text" id="finTrDate" value="${new Date().toLocaleDateString('ru-RU')}"></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Примечание</label><input type="text" id="finTrNote" placeholder="Например, Покупка EUR"></div>` +
-            `</div>` +
-            `<div style="display:flex; justify-content:flex-end; gap:8px;">` +
-                `<button type="button" class="btn btn-outline" onclick="document.getElementById('finTransferModal').style.display='none'">Отмена</button>` +
-                `<button type="button" class="btn btn-success" onclick="submitAccountTransferModal()">Провести</button>` +
-            `</div>` +
-        `</div>`;
-    if (accounts[1]) modal.querySelector('#finTrTo').value = accounts[1].id;
-    modal.style.display = 'flex';
-}
-
-async function submitAccountTransferModal() {
-    const { transfers } = ensureFinanceState();
-    const fromAccountId = document.getElementById('finTrFrom')?.value;
-    const toAccountId = document.getElementById('finTrTo')?.value;
-    const fromAmount = parseFloat(String(document.getElementById('finTrFromAmt')?.value || '').replace(/\s+/g, '').replace(',', '.')) || 0;
-    const toAmount = parseFloat(String(document.getElementById('finTrToAmt')?.value || '').replace(/\s+/g, '').replace(',', '.')) || 0;
-    if (!fromAccountId || !toAccountId || fromAccountId === toAccountId) {
-        showNotice('Выберите два разных расчётных счёта.', 'Ошибка', '⚠️');
-        return;
-    }
-    if (fromAmount <= 0 || toAmount <= 0) {
-        showNotice('Укажите суммы списания и зачисления больше 0.', 'Ошибка', '⚠️');
-        return;
-    }
-    const okTrBal = await confirmFinanceNegativeBalance(fromAccountId, fromAmount, 'Перевод / обмен');
-    if (!okTrBal) return;
-    transfers.push({
-        id: Date.now(),
-        date: (document.getElementById('finTrDate')?.value || new Date().toLocaleDateString('ru-RU')).trim(),
-        fromAccountId,
-        fromAmount: +fromAmount.toFixed(2),
-        toAccountId,
-        toAmount: +toAmount.toFixed(2),
-        note: (document.getElementById('finTrNote')?.value || '').trim()
-    });
-    saveFinanceTransfers(transfers);
-    document.getElementById('finTransferModal').style.display = 'none';
-    _finTab = 'accounts';
     renderAdminFinancePage();
 }
 
@@ -14464,23 +14411,40 @@ async function handleBankStatementFile(ev) {
 }
 
 function _finIsStmtRowDuplicate(row, accId, existingExpenses) {
-    if (!row || !accId || !Array.isArray(existingExpenses)) return false;
+    if (!row || !accId) return false;
     const rDate = String(row.date || '').trim();
     const rAmt = Number(row.amount) || 0;
     const rDoc = String(row.docNum || '').trim();
     const rPayee = String(row.payee || '').toLowerCase().replace(/\s+/g, ' ').trim();
-    return existingExpenses.some(e => {
-        if (String(e.accountId || '') !== String(accId)) return false;
-        if (String(e.date || '').trim() !== rDate) return false;
-        if (Math.abs((Number(e.amount) || 0) - rAmt) >= 0.01) return false;
-        const eDoc = String(e.docNum || '').trim();
-        const eNote = String(e.note || '');
-        if (rDoc && ((eDoc && eDoc === rDoc) || eNote.includes(`№${rDoc}:`) || eNote.endsWith(`№${rDoc}`))) return true;
-        const ePayee = String(e.payee || '').toLowerCase().replace(/\s+/g, ' ').trim();
-        if (rPayee && ePayee && (ePayee === rPayee || ePayee.includes(rPayee.slice(0, 18)) || rPayee.includes(ePayee.slice(0, 18)))) return true;
+    const matchEntry = (eDate, eAmt, eDoc, eNote, ePayee, eAccId, requireAccMatch) => {
+        if (requireAccMatch && eAccId && String(eAccId) !== String(accId)) return false;
+        if (String(eDate || '').trim() !== rDate) return false;
+        if (Math.abs((Number(eAmt) || 0) - rAmt) >= 0.01) return false;
+        const dStr = String(eDoc || '').trim();
+        const nStr = String(eNote || '');
+        if (rDoc && ((dStr && dStr === rDoc) || nStr.includes(`№${rDoc}:`) || nStr.includes(`№${rDoc} `) || nStr.includes(`№${rDoc}—`) || nStr.endsWith(`№${rDoc}`))) return true;
+        const pStr = String(ePayee || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        if (rPayee && pStr && (pStr === rPayee || (rPayee.length >= 4 && pStr.includes(rPayee.slice(0, 18))) || (pStr.length >= 4 && rPayee.includes(pStr.slice(0, 18))))) return true;
         if (!rDoc && !rPayee) return true;
         return false;
-    });
+    };
+    if (Array.isArray(existingExpenses) && existingExpenses.some(e =>
+        matchEntry(e.date, e.amount, e.docNum, e.note, e.payee, e.accountId, true) && String(e.accountId || '') === String(accId)
+    )) return true;
+    const checkLinked = (arr, getPays, getPayee, kindWanted) => {
+        if (row.kind && row.kind !== kindWanted) return false;
+        return (arr || []).some(parent => {
+            if (!parent || parent.status === 'deleted') return false;
+            const pays = getPays(parent);
+            if (!Array.isArray(pays) || !pays.length) return false;
+            return pays.some(p => p && matchEntry(p.date || parent.date, p.amount, p.docNum, p.note, getPayee(parent), p.accountId, true));
+        });
+    };
+    if (checkLinked(orders, o => (Array.isArray(o.payments) && o.payments.length) ? o.payments : o.paymentHistory, o => o.clientName, 'income')) return true;
+    if (checkLinked(clients, c => c.directPayments, c => c.name, 'income')) return true;
+    if (checkLinked(supplies, s => (Array.isArray(s.payments) && s.payments.length) ? s.payments : s.paymentHistory, s => s.supplierName, 'expense')) return true;
+    if (checkLinked(suppliers, sp => sp.directPayments, sp => sp.name, 'expense')) return true;
+    return false;
 }
 
 function _finMatchClientByUnp(payee, note) {
@@ -14822,14 +14786,111 @@ function commitBankStatementImport() {
 function exportExpensesExcel() {
     if (!requireXlsx()) return;
     const { accounts, expenses } = ensureFinanceState();
-    const rows = [['Дата', 'Категория', 'В P&L', 'Счёт', 'Получатель', 'Примечание', 'Сумма', 'Валюта', 'Эквивалент BYN']];
-    expenses.slice().sort((a, b) => (b.id || 0) - (a.id || 0)).forEach(e => {
-        const acc = accounts.find(a => a.id === e.accountId) || { name: e.currency || '', currency: e.currency || '' };
-        rows.push([e.date || '', e.category || '', _finIsInCostPrice(e) ? 'Нет (в себестоимости)' : 'Да', acc.name, e.payee || '', e.note || '', Number(e.amount || 0), e.currency || acc.currency, +_finToByn(e.amount, e.currency).toFixed(2)]);
+    const ledger = [];
+    expenses.forEach(e => {
+        const isInc = e.kind === 'income';
+        ledger.push({
+            date: e.date || '',
+            type: isInc ? 'Приход' : 'Расход',
+            category: isInc ? 'Приход' : (e.category || ''),
+            inPnl: isInc ? 'Нет (пополнение)' : (_finIsInCostPrice(e) ? 'Нет (в себестоимости)' : 'Да'),
+            accountId: e.accountId,
+            currency: e.currency,
+            payee: e.payee || '',
+            note: e.note || '',
+            amount: isInc ? Math.abs(Number(e.amount || 0)) : -Math.abs(Number(e.amount || 0))
+        });
+    });
+    (orders || []).forEach(o => {
+        if (!o || o.status === 'deleted') return;
+        const linkedClient = (clients || []).find(c => c && ((o.clientId && String(c.id) === String(o.clientId)) || (o.clientName && c.name === o.clientName)));
+        const orderCurr = o.currency || (linkedClient && linkedClient.currency) || 'BYN';
+        const pays = (Array.isArray(o.payments) && o.payments.length > 0) ? o.payments : (Array.isArray(o.paymentHistory) ? o.paymentHistory : []);
+        pays.forEach(p => {
+            const amt = Number(p.amount) || 0;
+            if (amt <= 0) return;
+            const curr = p.currency || orderCurr;
+            ledger.push({
+                date: p.date || o.date || '',
+                type: 'От клиента',
+                category: 'От клиента',
+                inPnl: 'Нет (оплата счёта)',
+                accountId: p.accountId || _finFindAccountIdByCurrency(accounts, curr),
+                currency: curr,
+                payee: o.clientName || (linkedClient ? linkedClient.name : ''),
+                note: `Счёт № ${o.invoiceNum}${p.docNum ? ' • док. №' + p.docNum : ''}${p.note ? ' — ' + p.note : ''}`,
+                amount: amt
+            });
+        });
+    });
+    (clients || []).forEach(c => {
+        if (!c || !Array.isArray(c.directPayments)) return;
+        c.directPayments.forEach(dp => {
+            const amt = Number(dp.amount) || 0;
+            if (amt <= 0) return;
+            const curr = dp.currency || c.currency || 'BYN';
+            ledger.push({
+                date: dp.date || '',
+                type: 'От клиента',
+                category: 'От клиента',
+                inPnl: 'Нет (аванс)',
+                accountId: dp.accountId || _finFindAccountIdByCurrency(accounts, curr),
+                currency: curr,
+                payee: c.name || '',
+                note: `Аванс${dp.docNum ? ' • док. №' + dp.docNum : ''}${dp.note ? ' — ' + dp.note : ''}`,
+                amount: amt
+            });
+        });
+    });
+    (supplies || []).forEach(s => {
+        if (!s) return;
+        const pays = (Array.isArray(s.payments) && s.payments.length > 0) ? s.payments : (Array.isArray(s.paymentHistory) ? s.paymentHistory : []);
+        pays.forEach(p => {
+            const amt = Number(p.amount) || 0;
+            if (amt <= 0) return;
+            const curr = p.currency || s.currency || 'EUR';
+            ledger.push({
+                date: p.date || s.date || '',
+                type: 'Поставщику',
+                category: 'Поставщику',
+                inPnl: 'Нет (в себестоимости)',
+                accountId: p.accountId || _finFindAccountIdByCurrency(accounts, curr),
+                currency: curr,
+                payee: s.supplierName || '',
+                note: `Приход № ${s.docNum || s.id}${p.docNum ? ' • док. №' + p.docNum : ''}${p.note ? ' — ' + p.note : ''}`,
+                amount: -amt
+            });
+        });
+    });
+    (suppliers || []).forEach(sp => {
+        if (!sp || !Array.isArray(sp.directPayments)) return;
+        sp.directPayments.forEach(dp => {
+            const amt = Number(dp.amount) || 0;
+            if (amt <= 0) return;
+            const curr = dp.currency || sp.currency || 'EUR';
+            ledger.push({
+                date: dp.date || '',
+                type: 'Поставщику',
+                category: 'Поставщику',
+                inPnl: 'Нет (аванс поставщику)',
+                accountId: dp.accountId || _finFindAccountIdByCurrency(accounts, curr),
+                currency: curr,
+                payee: sp.name || '',
+                note: `Аванс поставщику${dp.docNum ? ' • док. №' + dp.docNum : ''}${dp.note ? ' — ' + dp.note : ''}`,
+                amount: -amt
+            });
+        });
+    });
+    ledger.sort((a, b) => parseRuDateToTs(b.date) - parseRuDateToTs(a.date));
+    const rows = [['Дата', 'Тип', 'Категория', 'В P&L', 'Счёт', 'Контрагент / Получатель', 'Примечание', 'Сумма', 'Валюта', 'Эквивалент BYN']];
+    ledger.forEach(r => {
+        const acc = accounts.find(a => a.id === r.accountId) || { name: r.currency || '', currency: r.currency || '' };
+        const curr = r.currency || acc.currency;
+        rows.push([r.date, r.type, r.category, r.inPnl, acc.name, r.payee, r.note, +Number(r.amount || 0).toFixed(2), curr, +_finToByn(r.amount, curr).toFixed(2)]);
     });
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Расходы');
-    XLSX.writeFile(wb, `Расходы_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Операции');
+    XLSX.writeFile(wb, `Операции_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
 
 function openBuyerTermsModal() {
