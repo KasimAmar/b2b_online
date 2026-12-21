@@ -12822,6 +12822,7 @@ if (document.readyState === 'loading') {
 /* === МОДУЛЬ «ФИНАНСЫ»: 3 СЧЁТА (BYN/EUR/RUB), ОПЕРАЦИОННЫЕ РАСХОДЫ И P&L === */
 var _finTab = 'accounts';
 var _finFilters = { periodDays: 0, accountId: 'all', category: 'all' };
+var _FIN_COST_CATEGORY = 'В себестоимость (поставка)';
 var _finExpenseCategories = [
     'Аренда склада / офиса',
     'Зарплата и взносы',
@@ -12829,10 +12830,15 @@ var _finExpenseCategories = [
     'Хранение товара',
     'Погрузка / разгрузка',
     'Доставка / логистика (общая)',
+    'В себестоимость (поставка)',
     'Банковские комиссии',
     'Связь и сервисы',
     'Прочее'
 ];
+function _finIsInCostPrice(e) {
+    if (!e) return false;
+    return Boolean(e.inCostPrice) || e.category === _FIN_COST_CATEGORY;
+}
 
 function ensureFinanceState() {
     let accs = null;
@@ -13078,7 +13084,7 @@ function computeMonthlyPnlData() {
     });
 
     expenses.forEach(e => {
-        if (!e) return;
+        if (!e || _finIsInCostPrice(e)) return;
         const ts = _saParseRuDateTs(e.date, e.id > 1000000000000 ? e.id : 0);
         const mk = _finTsToMonthKey(ts || Date.now());
         const m = ensureM(mk);
@@ -13253,19 +13259,28 @@ function renderAdminFinancePage() {
         });
 
         const totalBynEq = filtered.reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
+        const totalInCostByn = filtered.filter(_finIsInCostPrice).reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
+        const totalOpexByn = totalBynEq - totalInCostByn;
         const catOpts = _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         const accOpts = accounts.map(a => `<option value="${a.id}" ${_finFilters.accountId === a.id ? 'selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
 
         const rowsHtml = filtered.map(e => {
             const acc = accounts.find(a => a.id === e.accountId) || { name: e.currency || '?', currency: e.currency || '' };
+            const isCost = _finIsInCostPrice(e);
+            const catBadge = isCost
+                ? `<span class="badge badge-yellow" title="Деньги списаны со счёта, но не вычитаются в P&L (уже в себестоимости прихода)">${escapeHtml(e.category || _FIN_COST_CATEGORY)}</span><div style="font-size:10.5px; color:#856404; margin-top:2px;">не в P&L</div>`
+                : `<span class="badge crm-badge-gray">${escapeHtml(e.category || 'Прочее')}</span>`;
+            const toggleBtn = isCost
+                ? `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Вернуть в расходы P&L" onclick="toggleExpenseInCostPrice(${e.id})">В P&L</button>`
+                : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Отметить как затраты к приходу (не вычитать в P&L)" onclick="toggleExpenseInCostPrice(${e.id})">В приход</button>`;
             return `<tr>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(e.date || '')}</td>` +
-                `<td><span class="badge crm-badge-gray">${escapeHtml(e.category || 'Прочее')}</span></td>` +
+                `<td>${catBadge}</td>` +
                 `<td>${escapeHtml(acc.name)}</td>` +
                 `<td>${escapeHtml(e.payee || '—')}</td>` +
                 `<td class="crm-muted-sm">${escapeHtml(e.note || '—')}</td>` +
                 `<td class="price-cell crm-text-right" style="color:#991b1b; font-weight:700;">−${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>` +
-                `<td class="crm-text-right"><button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="deleteExpenseItem(${e.id})">Удалить</button></td>` +
+                `<td class="crm-text-right" style="white-space:nowrap;">${toggleBtn}<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="deleteExpenseItem(${e.id})">Удалить</button></td>` +
             `</tr>`;
         }).join('');
 
@@ -13297,7 +13312,7 @@ function renderAdminFinancePage() {
                         `</div>` +
                     `</div>` +
                     `<div style="display:flex; gap:8px; align-items:center;">` +
-                        `<span style="font-size:13px; color:#475569;">Итого (~BYN): <strong style="color:#991b1b;">−${totalBynEq.toFixed(2)}${BYN_ICON}</strong></span>` +
+                        `<span style="font-size:13px; color:#475569;">Итого (~BYN): <strong style="color:#991b1b;">−${totalBynEq.toFixed(2)}${BYN_ICON}</strong>${totalInCostByn > 0 ? ` <span style="font-size:11.5px; color:#6F5145;">(в P&L: −${totalOpexByn.toFixed(2)}, в себестоим.: −${totalInCostByn.toFixed(2)})</span>` : ''}</span>` +
                         `<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportExpensesExcel()">📊 Excel</button>` +
                     `</div>` +
                 `</div>` +
@@ -13491,7 +13506,8 @@ function openAddExpenseModal() {
                 `<div><label style="font-size:12px; font-weight:600;">Сумма *</label><input type="number" step="0.01" min="0.01" id="finExpAmount" placeholder="0.00"></div>` +
             `</div>` +
             `<div style="margin-bottom:12px;"><label style="font-size:12px; font-weight:600;">Получатель / контрагент</label><input type="text" id="finExpPayee" placeholder="Например, Арендодатель / Белтелеком"></div>` +
-            `<div style="margin-bottom:16px;"><label style="font-size:12px; font-weight:600;">Примечание</label><input type="text" id="finExpNote" placeholder="Комментарий к платежу"></div>` +
+            `<div style="margin-bottom:12px;"><label style="font-size:12px; font-weight:600;">Примечание</label><input type="text" id="finExpNote" placeholder="Комментарий к платежу"></div>` +
+            `<div style="font-size:11.5px; color:#6F5145; background:#F7F5F3; border-radius:8px; padding:8px 10px; margin-bottom:14px;">Если платёж уже внесён в приход (таможня, брокер, доставка партии), выберите категорию <strong>«В себестоимость (поставка)»</strong> — деньги спишутся со счёта, но не задвоятся в P&L.</div>` +
             `<div style="display:flex; justify-content:flex-end; gap:8px;">` +
                 `<button type="button" class="btn btn-outline" onclick="document.getElementById('finExpenseModal').style.display='none'">Отмена</button>` +
                 `<button type="button" class="btn btn-success" onclick="submitAddExpenseModal()">Сохранить расход</button>` +
@@ -13534,6 +13550,7 @@ async function submitAddExpenseModal() {
         accountId: acc.id,
         currency: acc.currency,
         category: document.getElementById('finExpCat')?.value || 'Прочее',
+        inCostPrice: (document.getElementById('finExpCat')?.value || '') === _FIN_COST_CATEGORY,
         amount: +amt.toFixed(2),
         payee: (document.getElementById('finExpPayee')?.value || '').trim(),
         note: (document.getElementById('finExpNote')?.value || '').trim()
@@ -13541,6 +13558,24 @@ async function submitAddExpenseModal() {
     saveFinanceExpenses(expenses);
     document.getElementById('finExpenseModal').style.display = 'none';
     _finTab = 'expenses';
+    renderAdminFinancePage();
+}
+
+function toggleExpenseInCostPrice(id) {
+    const { expenses } = ensureFinanceState();
+    const item = expenses.find(e => e && e.id === id);
+    if (!item) return;
+    const nowInCost = !_finIsInCostPrice(item);
+    item.inCostPrice = nowInCost;
+    if (nowInCost) {
+        if (item.category !== _FIN_COST_CATEGORY) {
+            item.prevCategory = item.category || 'Прочее';
+            item.category = _FIN_COST_CATEGORY;
+        }
+    } else if (item.category === _FIN_COST_CATEGORY) {
+        item.category = item.prevCategory || 'Доставка / логистика (общая)';
+    }
+    saveFinanceExpenses(expenses);
     renderAdminFinancePage();
 }
 
@@ -13641,6 +13676,7 @@ function _finGuessExpenseCategory(payee, note) {
     if (t.includes('комиссион') || t.includes('абонентск') || t.includes('вознаграждение за зачисление') || t.includes('тариф') && t.includes('банк')) return 'Банковские комиссии';
     if (t.includes('подоходный налог') || t.includes('налог') || t.includes('мнс') || t.includes('белгосстрах') || t.includes('министерства финансов')) return 'Налоги';
     if (t.includes('фсзн') || t.includes('оплата труда') || t.includes('оплаты труда') || t.includes('заработн') || t.includes('зарплат') || t.includes('физических лиц')) return 'Зарплата и взносы';
+    if (t.includes('тамож') || t.includes('белтамож') || t.includes('брокер') || t.includes('свх') || t.includes('декларант') || t.includes('растамож') || t.includes('фрахт') || t.includes('гтд')) return _FIN_COST_CATEGORY;
     if (t.includes('аренд')) return 'Аренда склада / офиса';
     if (t.includes('хранен')) return 'Хранение товара';
     if (t.includes('погруз') || t.includes('разгруз')) return 'Погрузка / разгрузка';
@@ -14037,6 +14073,7 @@ function commitBankStatementImport() {
             accountId: acc.id,
             currency: acc.currency,
             category: r.category || 'Прочее',
+            inCostPrice: (r.category || '') === _FIN_COST_CATEGORY,
             amount: +r.amount.toFixed(2),
             payee: r.payee || '',
             note: r.note ? `${prefix}${r.note}` : (r.docNum ? `Выписка док. №${r.docNum}` : 'Импорт из выписки')
@@ -14052,10 +14089,10 @@ function commitBankStatementImport() {
 function exportExpensesExcel() {
     if (!requireXlsx()) return;
     const { accounts, expenses } = ensureFinanceState();
-    const rows = [['Дата', 'Категория', 'Счёт', 'Получатель', 'Примечание', 'Сумма', 'Валюта', 'Эквивалент BYN']];
+    const rows = [['Дата', 'Категория', 'В P&L', 'Счёт', 'Получатель', 'Примечание', 'Сумма', 'Валюта', 'Эквивалент BYN']];
     expenses.slice().sort((a, b) => (b.id || 0) - (a.id || 0)).forEach(e => {
         const acc = accounts.find(a => a.id === e.accountId) || { name: e.currency || '', currency: e.currency || '' };
-        rows.push([e.date || '', e.category || '', acc.name, e.payee || '', e.note || '', Number(e.amount || 0), e.currency || acc.currency, +_finToByn(e.amount, e.currency).toFixed(2)]);
+        rows.push([e.date || '', e.category || '', _finIsInCostPrice(e) ? 'Нет (в себестоимости)' : 'Да', acc.name, e.payee || '', e.note || '', Number(e.amount || 0), e.currency || acc.currency, +_finToByn(e.amount, e.currency).toFixed(2)]);
     });
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), 'Расходы');
