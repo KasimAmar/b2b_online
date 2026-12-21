@@ -9695,6 +9695,8 @@ let editingSupplyDraft = null;
     function renderSupplyDetailEditor() {
         const d = editingSupplyDraft;
         if (!d) return;
+        const _prevScrollEl = document.getElementById('supplyDetailScrollWrap');
+        const _prevScrollTop = _prevScrollEl ? _prevScrollEl.scrollTop : 0;
 
         const isReceived = d.status === 'received';
         const isLocked = d.status === 'deleted';
@@ -9745,7 +9747,7 @@ let editingSupplyDraft = null;
                 `<td class="crm-text-center"><input type="number" id="draftSupReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${reqStyle}"></td>` +
                 `<td class="crm-text-center"><input type="number" id="draftSupQty_${i}" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${recStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.01" min="0" value="${it.cost.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftSupCost_${i}" step="0.01" min="0" value="${it.cost.toFixed(2)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" onkeydown="handleDraftSupCostKey(event, ${i})" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
                 `<td class="crm-text-center">${!isLocked ? `<button type="button" onclick="removeDraftSupplyItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
             `</tr>`;
@@ -9780,13 +9782,15 @@ let editingSupplyDraft = null;
                 `</div>` +
             `</div>` +
             (!isLocked ? buildProductComboHtml('supplyAddCombo', 'Начните вводить артикул или название...', true) : '') +
-            `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
+            `<div id="supplyDetailScrollWrap" style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                 `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заказ</th><th class="crm-text-center">Приход</th><th class="crm-text-center">На складе</th><th class="crm-text-right">Цена, ${curr}</th><th class="crm-text-right">Сумма, ${curr}</th><th style="width:32px;"></th></tr></thead>` +
                     `<tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в поставке</td></tr>'}</tbody>` +
                 `</table>` +
             `</div>` +
             `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к поставке</label><input type="text" id="draftSupNote" value="${escapeHtml(d.note)}" ${disAttr} placeholder="Комментарий, номер машины, ГТД..." style="min-height:34px; font-size:13px;"></div>`;
+        const _newScrollEl = document.getElementById('supplyDetailScrollWrap');
+        if (_newScrollEl && _prevScrollTop > 0) _newScrollEl.scrollTop = _prevScrollTop;
 
         const footerEl = document.getElementById('supplyDetailFooter');
         if (footerEl) {
@@ -9823,12 +9827,27 @@ let editingSupplyDraft = null;
         renderSupplyDetailEditor();
     }
 
-    function updateDraftSupplyCost(idx, val) {
+    function updateDraftSupplyCost(idx, val, focusNextIdx = null) {
         if (!editingSupplyDraft || !editingSupplyDraft.items[idx]) return;
         syncDraftSupplyMeta();
         const c = Math.max(0, parseFloat(String(val).replace(',', '.')) || 0);
         editingSupplyDraft.items[idx].cost = +c.toFixed(2);
         renderSupplyDetailEditor();
+        if (focusNextIdx !== null) {
+            const nxt = document.getElementById(`draftSupCost_${focusNextIdx}`);
+            if (nxt) { nxt.focus(); nxt.select(); }
+        }
+    }
+
+    function handleDraftSupCostKey(e, idx) {
+        if (!e || !editingSupplyDraft) return;
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            const dir = (e.key === 'Tab' && e.shiftKey) ? -1 : 1;
+            const targetIdx = idx + dir;
+            const hasTarget = targetIdx >= 0 && targetIdx < (editingSupplyDraft.items || []).length;
+            updateDraftSupplyCost(idx, e.target.value, hasTarget ? targetIdx : null);
+        }
     }
 
     function removeDraftSupplyItem(idx) {
