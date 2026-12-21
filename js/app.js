@@ -2536,8 +2536,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
 
     async function resetDemoData() {
-        const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы и прайс к исходным примерам?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_suppliers', 'b2b_supplies'].forEach(k => localStorage.removeItem(k)); location.reload();
+        const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы, прайс, счета, расходы и переводы к исходным значениям?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
 
     async function clearPriceList() {
@@ -13261,8 +13261,12 @@ async function submitAddExpenseModal() {
 }
 
 async function deleteExpenseItem(id) {
-    const ok = await showConfirm('Удалить эту запись о расходе? Остаток по счёту будет пересчитан.', 'Удаление расхода', '🗑️', 'Удалить');
-    if (!ok) return;
+    const pass = await showPrompt('Для удаления записи о расходе введите пароль администратора:', 'Удаление расхода', 'password', 'Введите пароль администратора');
+    if (pass === null) return;
+    if (!(await isValidAdminPass(pass))) {
+        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+        return;
+    }
     const { expenses } = ensureFinanceState();
     saveFinanceExpenses(expenses.filter(e => e.id !== id));
     renderAdminFinancePage();
@@ -13334,8 +13338,12 @@ async function submitAccountTransferModal() {
 }
 
 async function deleteAccountTransfer(id) {
-    const ok = await showConfirm('Удалить эту операцию перевода / обмена? Остатки по счетам пересчитаются.', 'Удаление операции', '🗑️', 'Удалить');
-    if (!ok) return;
+    const pass = await showPrompt('Для удаления операции перевода / обмена введите пароль администратора:', 'Удаление операции', 'password', 'Введите пароль администратора');
+    if (pass === null) return;
+    if (!(await isValidAdminPass(pass))) {
+        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+        return;
+    }
     const { transfers } = ensureFinanceState();
     saveFinanceTransfers(transfers.filter(t => t.id !== id));
     renderAdminFinancePage();
