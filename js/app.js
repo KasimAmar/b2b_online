@@ -1336,6 +1336,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         if (sortMode === 'asc') filtered.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
         else if (sortMode === 'desc') filtered.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
+        else filtered.sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
 
         const catPageSize = (typeof getCrmPageSize === 'function') ? getCrmPageSize('catalog') : 50;
         const totalItems = filtered.length;
@@ -2756,7 +2757,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
         const search = (document.getElementById('adminProductSearch')?.value || '').toLowerCase();
         const matches = products.filter(p => String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search));
-        const filtered = matches;
+        const filtered = matches.slice().sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
         _lastAdminVisibleSkus = filtered.map(p => p.sku);
 
         tbody.innerHTML = filtered.map((p, idx) => {
@@ -6170,6 +6171,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         if (sortMode === 'asc') filtered.sort((a, b) => (parseFloat(a.price) || 0) - (parseFloat(b.price) || 0));
         else if (sortMode === 'desc') filtered.sort((a, b) => (parseFloat(b.price) || 0) - (parseFloat(a.price) || 0));
+        else filtered.sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
 
         const acTbl = tbody.closest('table');
         const acHeadRow = acTbl ? acTbl.querySelector('thead tr') : null;
