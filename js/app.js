@@ -8988,6 +8988,7 @@ async function restoreSupplyToTransit(supplyId) {
                     '<td id="supplyTableTotalSum" style="text-align:right; font-weight:700; font-size:13.5px; color:#2C2C2C; padding:10px 12px; white-space:nowrap; font-variant-numeric:tabular-nums;">0.00 EUR</td>' +
                 '</tr>';
         }
+        if (typeof ensureNewSupplyAddSkuButton === 'function') ensureNewSupplyAddSkuButton();
         const search = (document.getElementById('supplyProdSearch')?.value || '').trim().toLowerCase();
         const _pendingList = Object.values(window._pendingSupplyNewProducts || {});
         const _combinedSupplyProducts = (products || []).concat(_pendingList);
@@ -9006,7 +9007,7 @@ async function restoreSupplyToTransit(supplyId) {
         const filtered = allMatches.slice(0, 60);
         const moreRow = allMatches.length > 60
             ? `<tr><td colspan="7" style="text-align:center; font-size:12px; color:var(--text-muted); background:#f8fafd; padding:10px;">Показано 60 из ${allMatches.length} найденных позиций — уточните поиск, чтобы увидеть остальные.</td></tr>`
-            : (allMatches.length === 0 ? '<tr><td colspan="7" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены</td></tr>' : '');
+            : (allMatches.length === 0 ? `<tr><td colspan="7" style="text-align:center; font-size:13px; color:var(--text-muted); padding:16px;">Товары не найдены <button type="button" class="btn btn-outline crm-btn-xs" style="margin-left:8px;" onclick="openNewSupplySkuModal(document.getElementById('supplyProdSearch')?.value || '')">+ Добавить артикул${search ? ` «${escapeHtml(document.getElementById('supplyProdSearch')?.value.trim() || '')}»` : ''}</button></td></tr>` : '');
 
         tbody.innerHTML = filtered.map(p => {
             const safeSku = escapeJsStr(p.sku);
@@ -9025,6 +9026,105 @@ async function restoreSupplyToTransit(supplyId) {
             '</tr>';
         }).join('') + moreRow;
         updateSupplyTotals();
+    }
+
+    function ensureNewSupplyAddSkuButton() {
+        if (document.getElementById('supplyAddNewSkuBtn')) return;
+        const sInp = document.getElementById('supplyProdSearch');
+        if (!sInp || !sInp.parentElement) return;
+        const lbl = sInp.parentElement.querySelector('label');
+        if (lbl) {
+            lbl.style.display = 'flex';
+            lbl.style.justifyContent = 'space-between';
+            lbl.style.alignItems = 'center';
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'supplyAddNewSkuBtn';
+            btn.className = 'btn btn-outline';
+            btn.style.cssText = 'padding:1px 8px; font-size:11px; min-height:22px; line-height:1.2; font-weight:600;';
+            btn.textContent = '+ Артикул';
+            btn.onclick = () => openNewSupplySkuModal(sInp.value || '');
+            lbl.appendChild(btn);
+        }
+    }
+
+    function openNewSupplySkuModal(prefill) {
+        let modal = document.getElementById('newSupplySkuModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'newSupplySkuModal';
+            modal.className = 'modal';
+            modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2100; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+            modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+            document.body.appendChild(modal);
+        }
+        const idx = parseInt(document.getElementById('supplySupplierSelect')?.value, 10);
+        const curr = (suppliers[idx] && suppliers[idx].currency) ? suppliers[idx].currency : 'EUR';
+        const pf = String(prefill || '').trim();
+        modal.innerHTML =
+            `<div class="modal-content" style="background:#fff; border-radius:12px; max-width:520px; width:95vw; padding:20px 22px;">` +
+                `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">` +
+                    `<h3 style="margin:0; font-size:17px;">+ Новый артикул в поставку</h3>` +
+                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('newSupplySkuModal').style.display='none'">✕</button>` +
+                `</div>` +
+                `<div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">` +
+                    `<div><label style="font-size:12px; font-weight:600;">Артикул *</label><input type="text" id="nssSku" value="${escapeHtml(pf)}" placeholder="например: B01102.50.93"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600;">Ед. изм.</label><input type="text" id="nssUnit" value="шт." placeholder="шт. / компл"></div>` +
+                    `<div style="grid-column:1/-1;"><label style="font-size:12px; font-weight:600;">Наименование *</label><input type="text" id="nssName" placeholder="Название товара"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600;">Закупочная цена (${escapeHtml(curr)})</label><input type="number" step="0.01" min="0" id="nssCost" value="0.00"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600;">Количество *</label><input type="number" step="1" min="1" id="nssQty" value="1"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600;">Норма упаковки</label><input type="number" step="1" min="0" id="nssPackQty" placeholder="0"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600;">Категория</label><input type="text" id="nssCategory" placeholder="Общий каталог"></div>` +
+                `</div>` +
+                `<div style="font-size:11.5px; color:#767676; margin-bottom:14px;">Товар добавится в текущую поставку со значком <b>«Новый»</b>, а в прайс-лист попадёт после нажатия <b>«Провести документ»</b>.</div>` +
+                `<div style="display:flex; justify-content:flex-end; gap:8px;">` +
+                    `<button type="button" class="btn btn-outline" onclick="document.getElementById('newSupplySkuModal').style.display='none'">Отмена</button>` +
+                    `<button type="button" class="btn btn-success" onclick="submitNewSupplySkuModal()">Добавить в поставку</button>` +
+                `</div>` +
+            `</div>`;
+        modal.style.display = 'flex';
+        setTimeout(() => document.getElementById(pf ? 'nssName' : 'nssSku')?.focus(), 50);
+    }
+
+    function submitNewSupplySkuModal() {
+        const sku = (document.getElementById('nssSku')?.value || '').trim();
+        const name = (document.getElementById('nssName')?.value || '').trim();
+        const unit = (document.getElementById('nssUnit')?.value || 'шт.').trim() || 'шт.';
+        const cost = Math.max(0, parseFloat(String(document.getElementById('nssCost')?.value || '0').replace(',', '.')) || 0);
+        const qty = Math.max(1, parseInt(document.getElementById('nssQty')?.value, 10) || 1);
+        const packQty = Math.max(0, parseInt(document.getElementById('nssPackQty')?.value, 10) || 0);
+        const category = (document.getElementById('nssCategory')?.value || '').trim() || 'Общий каталог';
+        if (!sku || !name) {
+            showNotice('Укажите артикул и наименование товара.', 'Заполните поля', '⚠️');
+            return;
+        }
+        const skuKey = sku.toLowerCase();
+        if (!window._pendingSupplyNewProducts) window._pendingSupplyNewProducts = {};
+        const existsInProd = (products || []).some(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+        const existsInDraft = Boolean(window._pendingSupplyNewProducts[skuKey]);
+        if (existsInProd || existsInDraft) {
+            showNotice(`Артикул «${sku}» уже есть в списке. Найдите его через поиск.`, 'Дубликат артикула', '⚠️');
+            return;
+        }
+        window._pendingSupplyNewProducts[skuKey] = {
+            sku,
+            name,
+            unit,
+            price: +cost.toFixed(2),
+            lastCostPrice: +cost.toFixed(2),
+            stock: 0,
+            weight: 0,
+            packQty,
+            category,
+            _isDraftNew: true
+        };
+        adminSupplyCart[sku] = { qty, cost: cost.toFixed(2) };
+        if (!Array.isArray(window._lastSupplyImportOrder)) window._lastSupplyImportOrder = [];
+        window._lastSupplyImportOrder.unshift(sku);
+        document.getElementById('newSupplySkuModal').style.display = 'none';
+        const sInp = document.getElementById('supplyProdSearch');
+        if (sInp) sInp.value = '';
+        renderSupplyProductsList();
     }
 
     function updateSupplyRowTotalCell(sku, inputEl) {
