@@ -2359,12 +2359,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         for (let r = 0; r < Math.min(rows.length, 15); r++) if (rows[r] && rows[r].length > colCount) { colCount = rows[r].length; headerRowIdx = r; }
         const fields = [
             { key: 'sku', label: 'Артикул *' }, { key: 'name', label: 'Наименование *' }, { key: 'price', label: 'Базовая цена *' },
-            { key: 'stock', label: 'Остаток' }, { key: 'unit', label: 'Ед. изм. (шт, компл)' }, { key: 'category', label: 'Категория' }, { key: 'weight', label: 'Вес 1 шт (кг)' }
+            { key: 'stock', label: 'Остаток' }, { key: 'unit', label: 'Ед. изм. (шт, компл)' }, { key: 'category', label: 'Категория' }, { key: 'weight', label: 'Вес 1 шт (кг)' }, { key: 'packQty', label: 'Норма упаковки' }
         ];
         let optionsHtml = '<option value="-1">-- Не использовать --</option>';
         for (let i = 0; i < colCount; i++) optionsHtml += `<option value="${i}">Колонка ${i + 1} (${escapeHtml(rows[headerRowIdx][i] || `Колонка ${i + 1}`)})</option>`;
         document.getElementById('mappingSelectors').innerHTML = fields.map(f => `<div><label>${f.label}</label><select id="map_${f.key}">${optionsHtml}</select></div>`).join('');
-        fields.forEach((f, idx) => { if (idx < colCount) document.getElementById(`map_${f.key}`).value = idx; });
+        fields.forEach((f, idx) => { if (f.key !== 'packQty' && idx < colCount) document.getElementById(`map_${f.key}`).value = idx; });
+        const _hdrLower = (rows[headerRowIdx] || []).map(h => String(h || '').toLowerCase());
+        const _packAutoIdx = _hdrLower.findIndex(h => h.includes('упак') || h.includes('норма') || h.includes('кратн') || h.includes('pack'));
+        if (_packAutoIdx >= 0 && document.getElementById('map_packQty')) document.getElementById('map_packQty').value = _packAutoIdx;
         document.getElementById('previewTable').innerHTML = rows.slice(0, 5).map((r, rIdx) => `<tr>${r.map(cell => `<${rIdx===0?'th':'td'}>${escapeHtml(cell ?? '')}</${rIdx===0?'th':'td'}>`).join('')}</tr>`).join('');
         document.getElementById('mappingArea').classList.remove('hidden');
     }
@@ -2380,7 +2383,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     function applyImportedPrice() {
         const idxSku = parseInt(document.getElementById('map_sku').value), idxName = parseInt(document.getElementById('map_name').value), idxPrice = parseInt(document.getElementById('map_price').value);
-        const idxStock = parseInt(document.getElementById('map_stock').value), idxUnit = parseInt(document.getElementById('map_unit').value), idxCat = parseInt(document.getElementById('map_category').value), idxWeight = parseInt(document.getElementById('map_weight').value);
+        const idxStock = parseInt(document.getElementById('map_stock').value), idxUnit = parseInt(document.getElementById('map_unit').value), idxCat = parseInt(document.getElementById('map_category').value), idxWeight = parseInt(document.getElementById('map_weight').value), idxPackQty = parseInt(document.getElementById('map_packQty')?.value ?? '-1', 10);
         const importMode = document.getElementById('importModeSelect')?.value || 'merge';
         if (idxSku < 0 || idxName < 0 || idxPrice < 0) { showNotice('Обязательно укажите колонки для Артикула, Наименования и Цены!', 'Не выбраны колонки', '⚠️'); return; }
         const imported = [];
@@ -2396,7 +2399,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 stock: idxStock >= 0 ? (parseInt(r[idxStock]) || 0) : null,
                 unit: idxUnit >= 0 ? String(r[idxUnit] || 'шт.').trim() : null,
                 category: idxCat >= 0 ? String(r[idxCat] || 'Общий каталог').trim() : null,
-                weight: idxWeight >= 0 ? (parseFloat(String(r[idxWeight]).replace(',', '.')) || 0) : null
+                weight: idxWeight >= 0 ? (parseFloat(String(r[idxWeight]).replace(',', '.')) || 0) : null,
+                packQty: idxPackQty >= 0 ? Math.max(0, parseInt(String(r[idxPackQty] || '').replace(/[^\d]/g, ''), 10) || 0) : null
             });
         }
         if (imported.length === 0) { showNotice('Не удалось распознать товары. Проверьте колонку с ценой.', 'Ошибка импорта', '⚠️'); return; }
@@ -2414,7 +2418,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     stock: item.stock !== null ? item.stock : (prev ? prev.stock : 0),
                     unit: item.unit || (prev && prev.unit) || 'шт.',
                     category: item.category || (prev && prev.category) || 'Общий каталог',
-                    weight: item.weight !== null ? item.weight : ((prev && prev.weight) || 0)
+                    weight: item.weight !== null ? item.weight : ((prev && prev.weight) || 0),
+                    packQty: item.packQty !== null ? item.packQty : ((prev && prev.packQty) || 0)
                 };
             });
             addedCount = products.length;
@@ -2433,7 +2438,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         stock: item.stock !== null ? item.stock : (prev.stock || 0),
                         unit: item.unit || prev.unit || 'шт.',
                         category: item.category || prev.category || 'Общий каталог',
-                        weight: item.weight !== null ? item.weight : (prev.weight || 0)
+                        weight: item.weight !== null ? item.weight : (prev.weight || 0),
+                        packQty: item.packQty !== null ? item.packQty : (prev.packQty || 0)
                     };
                     updatedCount++;
                 } else {
@@ -2444,7 +2450,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         stock: item.stock !== null ? item.stock : 0,
                         unit: item.unit || 'шт.',
                         category: item.category || 'Общий каталог',
-                        weight: item.weight !== null ? item.weight : 0
+                        weight: item.weight !== null ? item.weight : 0,
+                        packQty: item.packQty !== null ? item.packQty : 0
                     });
                     bySku.set(key, products.length - 1);
                     addedCount++;
