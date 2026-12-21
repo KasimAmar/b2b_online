@@ -13492,7 +13492,7 @@ function openBankStatementImportModal() {
                 `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finStatementModal').style.display='none'">✕</button>` +
             `</div>` +
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
-                `<div><label style="font-size:12px; font-weight:600;">Расчётный счёт *</label><select id="finStmtAccount">${accOpts}</select></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Расчётный счёт *</label><select id="finStmtAccount" onchange="_finRecomputeStmtDuplicates(); renderBankStatementPreview();">${accOpts}</select></div>` +
                 `<div><label style="font-size:12px; font-weight:600;">Файл выписки (.docx / .xlsx / .xls / .csv) *</label><input type="file" id="finStmtFile" accept=".docx,.xlsx,.xls,.csv" onchange="handleBankStatementFile(event)" style="padding:6px 8px;"></div>` +
             `</div>` +
             `<div style="font-size:12px; color:#767676; margin-bottom:10px;">Поддерживается выписка <b>БНБ-Банка (.docx)</b> и таблицы <b>Excel / CSV</b>. Списания (расходы) отмечаются автоматически, поступления и обмены валют — сняты, чтобы не попасть в расходы случайно.</div>` +
@@ -13527,6 +13527,7 @@ async function handleBankStatementFile(ev) {
                 if (matchAcc && accSel) accSel.value = matchAcc.id;
             }
             _finStatementDraft = items;
+            _finRecomputeStmtDuplicates();
             renderBankStatementPreview();
         } catch (err) {
             if (box) box.innerHTML = 'Не удалось разобрать DOCX.';
@@ -13600,6 +13601,7 @@ async function handleBankStatementFile(ev) {
                 });
             }
             _finStatementDraft = parsed;
+            _finRecomputeStmtDuplicates();
             renderBankStatementPreview();
         } catch (err) {
             if (box) box.innerHTML = 'Ошибка чтения файла.';
@@ -13607,6 +13609,39 @@ async function handleBankStatementFile(ev) {
         }
     };
     reader.readAsArrayBuffer(file);
+}
+
+function _finIsStmtRowDuplicate(row, accId, existingExpenses) {
+    if (!row || !accId || !Array.isArray(existingExpenses)) return false;
+    const rDate = String(row.date || '').trim();
+    const rAmt = Number(row.amount) || 0;
+    const rDoc = String(row.docNum || '').trim();
+    const rPayee = String(row.payee || '').toLowerCase().replace(/\s+/g, ' ').trim();
+    return existingExpenses.some(e => {
+        if (String(e.accountId || '') !== String(accId)) return false;
+        if (String(e.date || '').trim() !== rDate) return false;
+        if (Math.abs((Number(e.amount) || 0) - rAmt) >= 0.01) return false;
+        const eDoc = String(e.docNum || '').trim();
+        const eNote = String(e.note || '');
+        if (rDoc && ((eDoc && eDoc === rDoc) || eNote.includes(`№${rDoc}:`) || eNote.endsWith(`№${rDoc}`))) return true;
+        const ePayee = String(e.payee || '').toLowerCase().replace(/\s+/g, ' ').trim();
+        if (rPayee && ePayee && (ePayee === rPayee || ePayee.includes(rPayee.slice(0, 18)) || rPayee.includes(ePayee.slice(0, 18)))) return true;
+        if (!rDoc && !rPayee) return true;
+        return false;
+    });
+}
+
+function _finRecomputeStmtDuplicates() {
+    if (!Array.isArray(_finStatementDraft) || !_finStatementDraft.length) return;
+    const { accounts, expenses } = ensureFinanceState();
+    const accId = document.getElementById('finStmtAccount')?.value || (accounts[0] ? accounts[0].id : '');
+    _finStatementDraft.forEach(r => {
+        const dup = _finIsStmtRowDuplicate(r, accId, expenses);
+        r.isDup = dup;
+        if (dup) r.checked = false;
+        else if (r.kind === 'expense' && r._autoUncheckedByDup) r.checked = true;
+        r._autoUncheckedByDup = dup;
+    });
 }
 
 function renderBankStatementPreview() {
@@ -13637,13 +13672,15 @@ function renderBankStatementPreview() {
                 `<th style="padding:8px;">Контрагент / назначение</th>` +
             `</tr></thead><tbody>` +
             _finStatementDraft.map((r, i) => {
-                const badge = r.kind === 'income'
-                    ? '<span class="badge badge-green">Приход</span>'
-                    : (r.kind === 'fx'
-                        ? '<span class="badge badge-yellow">Обмен валюты</span>'
-                        : '<span class="badge crm-badge-red">Расход</span>');
+                const badge = r.isDup
+                    ? '<span class="badge crm-badge-gray">Уже есть</span>'
+                    : (r.kind === 'income'
+                        ? '<span class="badge badge-green">Приход</span>'
+                        : (r.kind === 'fx'
+                            ? '<span class="badge badge-yellow">Обмен валюты</span>'
+                            : '<span class="badge crm-badge-red">Расход</span>'));
                 const desc = [r.payee, r.note].filter(Boolean).join(' — ') || '—';
-                const rowBg = r.kind === 'income' ? 'background:#fafbfa; color:#666;' : (r.kind === 'fx' ? 'background:#fdfbf8;' : '');
+                const rowBg = r.isDup ? 'background:#f6f5f4; color:#888;' : (r.kind === 'income' ? 'background:#fafbfa; color:#666;' : (r.kind === 'fx' ? 'background:#fdfbf8;' : ''));
                 return `<tr style="border-bottom:1px solid rgba(0,0,0,0.06); ${rowBg}">` +
                     `<td style="padding:6px 8px; text-align:center;"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="_finStatementDraft[${i}].checked=this.checked; updateBankStmtCount();"></td>` +
                     `<td style="padding:6px 8px; white-space:nowrap;">${escapeHtml(r.date)}</td>` +
@@ -13659,10 +13696,12 @@ function renderBankStatementPreview() {
 
 function updateBankStmtCount() {
     const sel = _finStatementDraft.filter(r => r.checked);
+    const dups = _finStatementDraft.filter(r => r.isDup).length;
     const cnt = document.getElementById('finStmtCount');
     const btn = document.getElementById('finStmtImportBtn');
     const total = sel.reduce((s, r) => s + r.amount, 0);
-    if (cnt) cnt.textContent = `Выбрано к импорту: ${sel.length} из ${_finStatementDraft.length} (сумма расходов: ${total.toFixed(2)})`;
+    const dupText = dups > 0 ? ` • Уже есть (пропущено): ${dups}` : '';
+    if (cnt) cnt.textContent = `Выбрано к импорту: ${sel.length} из ${_finStatementDraft.length} (сумма расходов: ${total.toFixed(2)})${dupText}`;
     if (btn) btn.disabled = sel.length === 0;
 }
 
@@ -13678,6 +13717,7 @@ function commitBankStatementImport() {
         expenses.push({
             id: baseId + i,
             date: r.date,
+            docNum: r.docNum || '',
             accountId: acc.id,
             currency: acc.currency,
             category: r.category || 'Прочее',
