@@ -12962,7 +12962,12 @@ var _finExpenseCategories = [
     'Погрузка / разгрузка',
     'Доставка / логистика (общая)',
     'В себестоимость (поставка)',
+    'Сбор за ТО',
+    'НДС',
     'Банковские комиссии',
+    'Комиссии за перевод',
+    'Комиссии за перевод на счета получателей',
+    'Перевод с покупкой валюты',
     'Связь и сервисы',
     'Прочее'
 ];
@@ -13330,7 +13335,7 @@ function renderAdminFinancePage() {
                     `<div style="display:flex; justify-content:space-between;"><span>Нач. остаток:</span><strong>${b.opening.toFixed(2)}</strong></div>` +
                     `<div style="display:flex; justify-content:space-between;"><span>+ От клиентов:</span><strong style="color:#065f46;">+${b.inClients.toFixed(2)}</strong></div>` +
                     `<div style="display:flex; justify-content:space-between;"><span>− Поставщикам:</span><strong style="color:#991b1b;">−${b.outSuppliers.toFixed(2)}</strong></div>` +
-                    `<div style="display:flex; justify-content:space-between;"><span>− Ежедн. расходы:</span><strong style="color:#991b1b;">−${b.outExpenses.toFixed(2)}</strong></div>` +
+                    `<div style="display:flex; justify-content:space-between;"><span>− Все расходы:</span><strong style="color:#991b1b;">−${b.outExpenses.toFixed(2)}</strong></div>` +
                     `<div style="display:flex; justify-content:space-between;"><span>⇄ Переводы / обмен:</span><strong>${b.netTransfers >= 0 ? '+' : ''}${b.netTransfers.toFixed(2)}</strong></div>` +
                 `</div>` +
             `</div>`;
@@ -13804,6 +13809,11 @@ let _finStatementDraft = [];
 
 function _finGuessExpenseCategory(payee, note) {
     const t = `${payee || ''} ${note || ''}`.toLowerCase();
+    if (t.includes('покупкой валюты') || t.includes('покупка валюты')) return 'Перевод с покупкой валюты';
+    if ((t.includes('комисс') || t.includes('вознагражден')) && t.includes('получател')) return 'Комиссии за перевод на счета получателей';
+    if ((t.includes('комисс') || t.includes('вознагражден')) && t.includes('перевод')) return 'Комиссии за перевод';
+    if (t.includes('сбор за то') || t.includes('таможенн') && t.includes('сбор')) return 'Сбор за ТО';
+    if (t.includes('ндс')) return 'НДС';
     if (t.includes('комиссион') || t.includes('абонентск') || t.includes('вознаграждение за зачисление') || t.includes('тариф') && t.includes('банк')) return 'Банковские комиссии';
     if (t.includes('подоходный налог') || t.includes('налог') || t.includes('мнс') || t.includes('белгосстрах') || t.includes('министерства финансов')) return 'Налоги';
     if (t.includes('фсзн') || t.includes('оплата труда') || t.includes('оплаты труда') || t.includes('заработн') || t.includes('зарплат') || t.includes('физических лиц')) return 'Зарплата и взносы';
