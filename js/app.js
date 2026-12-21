@@ -6131,16 +6131,17 @@ async function restoreSupplyToTransit(supplyId) {
         if (!tbody) return;
         const _catTbl = tbody.closest('table');
         const _catHdr = _catTbl ? _catTbl.querySelector('thead tr') : null;
-        if (_catHdr && !_catHdr.querySelector('.crm-th-cost')) {
-            const _ths = Array.from(_catHdr.querySelectorAll('th'));
-            const _priceTh = _ths.length >= 2 ? _ths[_ths.length - 2] : null;
-            const _costTh = document.createElement('th');
-            _costTh.className = 'crm-th-cost';
-            _costTh.style.textAlign = 'right';
-            _costTh.textContent = 'Закуп.';
-            _costTh.title = 'Закупочная цена (из последнего прихода или вручную)';
-            if (_priceTh) _catHdr.insertBefore(_costTh, _priceTh);
-            else _catHdr.appendChild(_costTh);
+        if (_catHdr && _catHdr.dataset.crmColsV2 !== '1') {
+            _catHdr.dataset.crmColsV2 = '1';
+            _catHdr.innerHTML =
+                '<th>Артикул</th>' +
+                '<th>Наименование</th>' +
+                '<th style="text-align:center; line-height:1.25;">Уп.<br>норма</th>' +
+                '<th style="text-align:center; line-height:1.25;">Свободный<br>остаток</th>' +
+                '<th style="text-align:center;">В пути</th>' +
+                '<th style="text-align:right;" title="Закупочная цена (из последнего прихода или в карточке товара)">Закуп.</th>' +
+                '<th style="text-align:right; line-height:1.25;">Базовая цена,<br>EUR (с НДС)</th>' +
+                '<th style="text-align:right; line-height:1.25;">Базовая цена,<br>BYN (без НДС)</th>';
         }
 
         if (catSelect) {
@@ -6211,10 +6212,10 @@ async function restoreSupplyToTransit(supplyId) {
                 <td style="text-align: center;">${formatPackQtyBadge(p)}</td>
                 <td style="text-align: center; cursor: pointer; user-select: none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${stockBadge}${reserveNote}</td>
                 <td style="text-align: center;">${inTransitHtml}</td>
-                <td class="price-cell" style="text-align: right; cursor: pointer; white-space: nowrap;" title="Нажмите, чтобы задать закупочную цену вручную" onclick="editAdminCatCostPrice('${escapeJsStr(p.sku)}')">${(() => {
+                <td class="price-cell" style="text-align: right; white-space: nowrap;">${(() => {
                     const _cp = Number(p.lastCostPrice) || 0;
                     const _pp = Number(p.prevCostPrice) || 0;
-                    if (_cp <= 0) return '<span style="color:#94a3b8; font-size:12px;">+ задать</span>';
+                    if (_cp <= 0) return '<span style="color:#94a3b8;">—</span>';
                     let _diffHtml = '';
                     if (_pp > 0 && Math.abs(_cp - _pp) > 0.009) {
                         const _pct = ((_cp - _pp) / _pp) * 100;
@@ -6222,7 +6223,7 @@ async function restoreSupplyToTransit(supplyId) {
                         const _clr = _up ? (_pct > 5 ? '#b91c1c' : '#8a6a58') : '#4a664d';
                         _diffHtml = `<div style="font-size:10.5px; font-weight:600; color:${_clr}; margin-top:2px;" title="Было: ${_pp.toFixed(2)} → Стало: ${_cp.toFixed(2)}">${_up ? '▲ +' : '▼ '}${_pct.toFixed(1)}%</div>`;
                     }
-                    return `<span style="font-weight:600; color:#2c2c2c; border-bottom:1px dashed rgba(0,0,0,0.22);">${_cp.toFixed(2)}</span>${_diffHtml}`;
+                    return `<span style="font-weight:600; color:#2c2c2c;">${_cp.toFixed(2)}</span>${_diffHtml}`;
                 })()}</td>
                 <td class="price-cell" style="text-align: right; color: var(--text-muted);">${baseEur.toFixed(2)} €</td>
                 <td class="price-cell" style="text-align: right; font-weight: 700; color: var(--primary);">${baseByn}${BYN_ICON}</td>
