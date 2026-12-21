@@ -13197,8 +13197,9 @@ function computeFinanceAccountBalances() {
         );
         const orderCurr = o.currency || (linkedClient && linkedClient.currency) || 'BYN';
         const accId = _finFindAccountIdByCurrency(accounts, orderCurr);
-        if (Array.isArray(o.paymentHistory) && o.paymentHistory.length > 0) {
-            o.paymentHistory.forEach(p => {
+        const _oPays = (Array.isArray(o.payments) && o.payments.length > 0) ? o.payments : (Array.isArray(o.paymentHistory) ? o.paymentHistory : []);
+        if (_oPays.length > 0) {
+            _oPays.forEach(p => {
                 const amt = Number(p.amount) || 0;
                 if (amt > 0) {
                     const tid = (p.accountId && map[p.accountId])
@@ -13247,8 +13248,9 @@ function computeFinanceAccountBalances() {
         );
         const supCurr = s.currency || (linkedSup && linkedSup.currency) || 'EUR';
         const accId = _finFindAccountIdByCurrency(accounts, supCurr);
-        if (Array.isArray(s.paymentHistory) && s.paymentHistory.length > 0) {
-            s.paymentHistory.forEach(p => {
+        const _sPays = (Array.isArray(s.payments) && s.payments.length > 0) ? s.payments : (Array.isArray(s.paymentHistory) ? s.paymentHistory : []);
+        if (_sPays.length > 0) {
+            _sPays.forEach(p => {
                 const amt = Number(p.amount) || 0;
                 if (amt > 0) {
                     const tid = (p.accountId && map[p.accountId])
@@ -13523,8 +13525,9 @@ function renderAdminFinancePage() {
                 c && ((o.clientId && String(c.id) === String(o.clientId)) || (o.clientName && c.name === o.clientName))
             );
             const orderCurr = o.currency || (linkedClient && linkedClient.currency) || 'BYN';
-            if (Array.isArray(o.paymentHistory)) {
-                o.paymentHistory.forEach((p, idx) => {
+            const _oLedPays = (Array.isArray(o.payments) && o.payments.length > 0) ? o.payments : (Array.isArray(o.paymentHistory) ? o.paymentHistory : []);
+            if (_oLedPays.length > 0) {
+                _oLedPays.forEach((p, idx) => {
                     const amt = Number(p.amount) || 0;
                     if (amt <= 0) return;
                     const curr = p.currency || orderCurr;
@@ -13571,8 +13574,9 @@ function renderAdminFinancePage() {
         (supplies || []).forEach(s => {
             if (!s) return;
             const currFallback = s.currency || 'EUR';
-            if (Array.isArray(s.paymentHistory)) {
-                s.paymentHistory.forEach((p, idx) => {
+            const _sLedPays = (Array.isArray(s.payments) && s.payments.length > 0) ? s.payments : (Array.isArray(s.paymentHistory) ? s.paymentHistory : []);
+            if (_sLedPays.length > 0) {
+                _sLedPays.forEach((p, idx) => {
                     const amt = Number(p.amount) || 0;
                     if (amt <= 0) return;
                     const curr = p.currency || currFallback;
