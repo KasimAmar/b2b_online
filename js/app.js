@@ -1593,15 +1593,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const isPrepay = document.getElementById('paymentTerm').value === 'prepay';
         const delivery = document.getElementById('deliveryTerm').value === 'pickup' ? 'Самовывоз' : 'Доставка поставщиком';
         const payText = isPrepay ? 'Предоплата 100%' : `Отсрочка ${currentClient.delayDays} дн.`;
-        const curAutoNum = parseInt(localStorage.getItem('b2b_invoice_num')) || 32;
-        const manualInvRaw = String(document.getElementById('adminNewInvNum')?.value || '').trim();
-        let invoiceNum = manualInvRaw || String(curAutoNum + 1);
-        if (/^\d+$/.test(invoiceNum)) {
-            const numVal = parseInt(invoiceNum, 10);
-            invoiceNum = numVal;
-            if (numVal > curAutoNum) safeStorageSetRaw('b2b_invoice_num', numVal);
-        }
-        const manualInvDate = _isoDateToRu(document.getElementById('adminNewInvDate')?.value || '');
+        const _curYear = new Date().getFullYear();
+        let invoiceNum = getNextInvoiceNumForDate(_todayIsoDate());
+        safeStorageSetRaw('b2b_invoice_num', String(invoiceNum));
+        safeStorageSetRaw('b2b_invoice_num_year', String(_curYear));
 
         const orderItems = [];
         let sumNoVat = 0, totalStockUnits = 0, totalPreorderUnits = 0;
@@ -2559,7 +2554,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     async function resetDemoData() {
         const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы, прайс, счета, расходы и переводы к исходным значениям?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
 
     async function clearPriceList() {
@@ -3787,6 +3782,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             discount: docDiscount,
             rate: docRate,
             ttnNumber: order.ttnNumber || '',
+            shippedAt: order.shippedAt || '',
             note: order.adminNote || '',
             isShipped: Boolean(order.isShipped),
             wasShipped: Boolean(order.wasShipped),
@@ -3971,10 +3967,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `</table>` +
 
             `</div>` +
-            `<div style="display:grid; grid-template-columns: 1fr 2fr; gap:10px;">` +
+            `<div style="display:grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap:10px; margin-bottom:8px;">` +
+                `<div><label style="font-size:11px; margin-bottom:2px;">Номер счёта</label><input type="text" id="draftInvNumInput" value="${escapeHtml(String(d.invoiceNum ?? ''))}" ${disAttr} placeholder="№ счёта" style="min-height:34px; font-size:13px;"></div>` +
+                `<div><label style="font-size:11px; margin-bottom:2px;">Дата счёта</label><input type="date" id="draftDateInput" value="${escapeHtml(_ruDateToIso(d.date || ''))}" ${disAttr} style="min-height:34px; font-size:13px;"></div>` +
                 `<div><label style="font-size:11px; margin-bottom:2px;">Номер ТТН / Накладной</label><input type="text" id="draftTtnInput" value="${escapeHtml(d.ttnNumber)}" ${disAttr} placeholder="№ ТТН" style="min-height:34px; font-size:13px;"></div>` +
-                `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к документу</label><input type="text" id="draftNoteInput" value="${escapeHtml(d.note)}" ${disAttr} placeholder="Комментарий, кто получил и т.д." style="min-height:34px; font-size:13px;"></div>` +
-            `</div>`;
+                `<div><label style="font-size:11px; margin-bottom:2px;">Дата отгрузки</label><input type="date" id="draftShipDateInput" value="${escapeHtml(_ruDateToIso(d.shippedAt || ''))}" ${disAttr} style="min-height:34px; font-size:13px;"></div>` +
+            `</div>` +
+            `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к документу</label><input type="text" id="draftNoteInput" value="${escapeHtml(d.note)}" ${disAttr} placeholder="Комментарий, кто получил и т.д." style="min-height:34px; font-size:13px; width:100%;"></div>`;
 
                 const isPendingWaybill = d.isShipped && origOrder && !origOrder.isShipped;
         const saveBtnLabel = isPendingWaybill ? '🚚 Провести накладную' : '💾 Сохранить изменения';
@@ -4123,10 +4122,24 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function syncDraftMetaFromInputs() {
         if (!editingOrderDraft) return;
         const rateEl = document.getElementById('draftDocRateInput');
+        const invNumEl = document.getElementById('draftInvNumInput');
+        const dateEl = document.getElementById('draftDateInput');
         const ttnEl = document.getElementById('draftTtnInput');
+        const shipDateEl = document.getElementById('draftShipDateInput');
         const noteEl = document.getElementById('draftNoteInput');
         if (rateEl && parseFloat(rateEl.value) > 0) editingOrderDraft.rate = parseFloat(rateEl.value);
+        if (invNumEl) {
+            const v = invNumEl.value.trim();
+            if (v) editingOrderDraft.invoiceNum = /^\d+$/.test(v) ? parseInt(v, 10) : v;
+        }
+        if (dateEl && dateEl.value) {
+            const ru = _isoDateToRu(dateEl.value);
+            if (ru) editingOrderDraft.date = ru;
+        }
         if (ttnEl) editingOrderDraft.ttnNumber = ttnEl.value.trim();
+        if (shipDateEl) {
+            editingOrderDraft.shippedAt = shipDateEl.value ? (_isoDateToRu(shipDateEl.value) || editingOrderDraft.shippedAt) : '';
+        }
         if (noteEl) editingOrderDraft.note = noteEl.value.trim();
     }
 
@@ -4576,15 +4589,26 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         order.totalWithVat = +((+sumNoVat.toFixed(2)) * 1.20).toFixed(2);
         order.hasPreorder = hasPre;
+        if (d.invoiceNum !== undefined && String(d.invoiceNum).trim() !== '') {
+            order.invoiceNum = d.invoiceNum;
+        }
+        if (d.date) {
+            order.date = d.date;
+        }
         order.docRate = d.rate;
         order.docDiscount = d.discount;
         order.ttnNumber = d.ttnNumber;
         order.adminNote = d.note;
+        if (d.shippedAt) {
+            order.shippedAt = d.shippedAt;
+        }
 
         if (justConvertedToWaybill) {
             order.isShipped = true;
             order.stockDeducted = true;
-            order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            if (!order.shippedAt) {
+                order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+            }
         } else if (shouldDeductNow) {
             order.stockDeducted = true;
         }
@@ -6600,6 +6624,39 @@ async function restoreSupplyToTransit(supplyId) {
         const m = String(ru || '').trim().match(/(\d{2})\.(\d{2})\.(\d{4})/);
         return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
     }
+    function getInvoiceYearFromDate(dateStr) {
+        const s = String(dateStr || '').trim();
+        let m = s.match(/^(\d{4})-\d{2}-\d{2}/);
+        if (m) return parseInt(m[1], 10);
+        m = s.match(/\d{2}\.\d{2}\.(\d{4})/);
+        if (m) return parseInt(m[1], 10);
+        return new Date().getFullYear();
+    }
+    function getNextInvoiceNumForDate(dateStr) {
+        const targetYear = getInvoiceYearFromDate(dateStr);
+        let maxNum = 0;
+        (orders || []).forEach(o => {
+            if (!o || o.status === 'deleted') return;
+            const y = getInvoiceYearFromDate(o.date || '');
+            if (y !== targetYear) return;
+            const n = parseInt(String(o.invoiceNum || '').trim(), 10);
+            if (!isNaN(n) && n > maxNum && /^\d+$/.test(String(o.invoiceNum || '').trim())) {
+                maxNum = n;
+            }
+        });
+        const storedYear = parseInt(localStorage.getItem('b2b_invoice_num_year') || '', 10);
+        const storedNum = parseInt(localStorage.getItem('b2b_invoice_num') || '', 10) || 0;
+        if (storedYear === targetYear && storedNum > maxNum) {
+            maxNum = storedNum;
+        }
+        return maxNum + 1;
+    }
+    function onAdminNewInvDateChange() {
+        const dateInp = document.getElementById('adminNewInvDate');
+        const numInp = document.getElementById('adminNewInvNum');
+        if (!dateInp || !numInp) return;
+        numInp.value = String(getNextInvoiceNumForDate(dateInp.value));
+    }
     function ensureAdminNewOrderMetaFields() {
         const sel = document.getElementById('adminOrderClientSelect');
         if (!sel) return;
@@ -6610,7 +6667,7 @@ async function restoreSupplyToTransit(supplyId) {
         row.style.cssText = 'display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 12px;';
         row.innerHTML =
             `<div><label>Номер счёта *</label><input type="text" id="adminNewInvNum" placeholder="Автономер"></div>` +
-            `<div><label>Дата счёта *</label><input type="date" id="adminNewInvDate"></div>`;
+            `<div><label>Дата счёта *</label><input type="date" id="adminNewInvDate" onchange="onAdminNewInvDateChange()"></div>`;
         grid.parentNode.insertBefore(row, grid);
     }
 
@@ -6639,10 +6696,11 @@ async function restoreSupplyToTransit(supplyId) {
         if (noteInp) noteInp.value = '';
 
         ensureAdminNewOrderMetaFields();
-        const invNumInp = document.getElementById('adminNewInvNum');
-        if (invNumInp) invNumInp.value = String((parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1);
         const invDateInp = document.getElementById('adminNewInvDate');
-        if (invDateInp) invDateInp.value = _todayIsoDate();
+        const todayIso = _todayIsoDate();
+        if (invDateInp) invDateInp.value = todayIso;
+        const invNumInp = document.getElementById('adminNewInvNum');
+        if (invNumInp) invNumInp.value = String(getNextInvoiceNumForDate(todayIso));
 
         onAdminOrderClientChange();
     }
@@ -6899,8 +6957,22 @@ async function restoreSupplyToTransit(supplyId) {
         const adminNote = (document.getElementById('adminOrderNoteInput')?.value || '').trim();
         const customRate = getAdminOrderCustomRate();
 
-        let invoiceNum = (parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1;
-        safeStorageSetRaw('b2b_invoice_num', invoiceNum);
+        const manualInvDateIso = String(document.getElementById('adminNewInvDate')?.value || _todayIsoDate()).trim();
+        const manualInvDate = _isoDateToRu(manualInvDateIso);
+        const targetInvYear = getInvoiceYearFromDate(manualInvDateIso);
+        const manualInvRaw = String(document.getElementById('adminNewInvNum')?.value || '').trim();
+        let invoiceNum = manualInvRaw || String(getNextInvoiceNumForDate(manualInvDateIso));
+        if (/^\d+$/.test(invoiceNum)) {
+            const numVal = parseInt(invoiceNum, 10);
+            invoiceNum = numVal;
+            const curYear = new Date().getFullYear();
+            const storedYear = parseInt(localStorage.getItem('b2b_invoice_num_year') || '', 10);
+            const storedNum = parseInt(localStorage.getItem('b2b_invoice_num') || '', 10) || 0;
+            if (targetInvYear === curYear && (storedYear !== curYear || numVal > storedNum)) {
+                safeStorageSetRaw('b2b_invoice_num', String(numVal));
+                safeStorageSetRaw('b2b_invoice_num_year', String(curYear));
+            }
+        }
 
         const orderItems = new Array();
         let sumNoVat = 0, totalPreorderUnits = 0;
