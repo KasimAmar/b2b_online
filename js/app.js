@@ -12962,8 +12962,9 @@ var _finExpenseCategories = [
     'Погрузка / разгрузка',
     'Доставка / логистика (общая)',
     'В себестоимость (поставка)',
-    'Сбор за ТО',
-    'НДС',
+    'Сбор за ТО 02202',
+    'НДС 01002',
+    'Имп. там. пошлина 02601',
     'Банковские комиссии',
     'Комиссии за перевод',
     'Комиссии за перевод на счета получателей',
@@ -13812,8 +13813,9 @@ function _finGuessExpenseCategory(payee, note) {
     if (t.includes('покупкой валюты') || t.includes('покупка валюты')) return 'Перевод с покупкой валюты';
     if ((t.includes('комисс') || t.includes('вознагражден')) && t.includes('получател')) return 'Комиссии за перевод на счета получателей';
     if ((t.includes('комисс') || t.includes('вознагражден')) && t.includes('перевод')) return 'Комиссии за перевод';
-    if (t.includes('сбор за то') || t.includes('таможенн') && t.includes('сбор')) return 'Сбор за ТО';
-    if (t.includes('ндс')) return 'НДС';
+    if (t.includes('02202')) return 'Сбор за ТО 02202';
+    if (t.includes('01002')) return 'НДС 01002';
+    if (t.includes('02601')) return 'Имп. там. пошлина 02601';
     if (t.includes('комиссион') || t.includes('абонентск') || t.includes('вознаграждение за зачисление') || t.includes('тариф') && t.includes('банк')) return 'Банковские комиссии';
     if (t.includes('подоходный налог') || t.includes('налог') || t.includes('мнс') || t.includes('белгосстрах') || t.includes('министерства финансов')) return 'Налоги';
     if (t.includes('фсзн') || t.includes('оплата труда') || t.includes('оплаты труда') || t.includes('заработн') || t.includes('зарплат') || t.includes('физических лиц')) return 'Зарплата и взносы';
