@@ -9370,7 +9370,7 @@ async function restoreSupplyToTransit(supplyId) {
 
         tbody.innerHTML = filtered.map(p => {
             const safeSku = escapeJsStr(p.sku);
-            const entry = adminSupplyCart[p.sku] || { qty: '', cost: Number(p.lastCostPrice ?? p.price ?? 0).toFixed(2) };
+            const entry = adminSupplyCart[p.sku] || { qty: '', cost: Number(p.lastCostPrice ?? 0).toFixed(2) };
             const qtyNum = parseInt(entry.qty, 10) || 0;
             const costNum = parseFloat(entry.cost) || 0;
             const rowSum = qtyNum > 0 ? qtyNum * costNum : 0;
@@ -9520,7 +9520,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (finalize && inputEl) inputEl.value = '';
         } else {
             const p = products.find(x => x.sku === sku) || (window._pendingSupplyNewProducts && window._pendingSupplyNewProducts[String(sku).toLowerCase()]);
-            const prevCost = adminSupplyCart[sku]?.cost ?? Number(p?.lastCostPrice ?? p?.price ?? 0).toFixed(2);
+            const prevCost = adminSupplyCart[sku]?.cost ?? Number(p?.lastCostPrice ?? 0).toFixed(2);
             adminSupplyCart[sku] = { qty, cost: prevCost };
         }
         updateSupplyRowTotalCell(sku, inputEl);
@@ -9854,7 +9854,7 @@ let editingSupplyDraft = null;
                 unit: prod.unit || 'шт.',
                 reqQty: 0,
                 qty: 0,
-                cost: +(Number(prod.lastCostPrice ?? prod.price ?? 0)).toFixed(2)
+                cost: +(Number(prod.lastCostPrice ?? 0)).toFixed(2)
             });
         }
         renderSupplyDetailEditor();
@@ -11926,7 +11926,7 @@ let editingSupplyDraft = null;
                     }
 
                     const realSku = prod.sku;
-                    const finalCost = cost > 0 ? cost : (Number(prod.lastCostPrice ?? prod.price ?? 0) || 0);
+                    const finalCost = cost > 0 ? cost : (Number(prod.lastCostPrice ?? 0) || 0);
                     if (adminSupplyCart[realSku]) {
                         adminSupplyCart[realSku].qty += qty;
                         if (cost > 0) adminSupplyCart[realSku].cost = finalCost.toFixed(2);
