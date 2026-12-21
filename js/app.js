@@ -13063,8 +13063,8 @@ function openManageExpenseCategoriesModal() {
         ? customList.map((c, idx) => {
             const isCostCat = costSet.has(c.toLowerCase());
             const safeC = escapeHtml(c).replace(/'/g, '&#39;');
-            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#F7F5F3'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'transparent'}; border-radius:8px; margin-bottom:5px; font-size:13px;">` +
-                `<span style="flex:1 1 auto;">${escapeHtml(c)}</span>` +
+            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#F7F5F3'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'transparent'}; border-radius:8px; font-size:13px;">` +
+                `<span style="flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(c)}">${escapeHtml(c)}</span>` +
                 `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L, показывать в блоке себестоимости/НДС">` +
                     `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
                     `В себест.` +
@@ -13078,7 +13078,7 @@ function openManageExpenseCategoriesModal() {
         const delBtn = c === 'Прочее'
             ? `<span style="font-size:11px; color:var(--text-muted);">системная</span>`
             : `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="hideBaseExpenseCategory('${safeC}')">✕</button>`;
-        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#fff; border:1px solid rgba(0,0,0,0.08); border-radius:8px; margin-bottom:5px; font-size:13px;">` +
+        return `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#fff; border:1px solid rgba(0,0,0,0.08); border-radius:8px; font-size:13px;">` +
             `<span>${escapeHtml(c)}</span>${delBtn}` +
         `</div>`;
     }).join('');
@@ -13086,7 +13086,7 @@ function openManageExpenseCategoriesModal() {
         ? `<div style="margin-top:10px; text-align:right;"><button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreHiddenExpenseCategories()">↺ Вернуть удалённые базовые (${hiddenCount})</button></div>`
         : '';
     modal.innerHTML =
-        `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:500px; width:94vw; padding:20px 22px; max-height:86vh; overflow-y:auto;">` +
+        `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:820px; width:94vw; padding:22px 24px; max-height:86vh; overflow-y:auto;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">` +
                 `<h3 style="margin:0; font-size:17px;">Категории расходов</h3>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finCategoriesModal').style.display='none'">✕</button>` +
@@ -13100,9 +13100,9 @@ function openManageExpenseCategoriesModal() {
                 `Сразу отмечать эту категорию «В себестоимость» (не вычитать из P&L)` +
             `</label>` +
             `<div style="font-size:12px; font-weight:700; color:#2C2C2C; margin-bottom:6px;">Ваши категории</div>` +
-            `<div style="margin-bottom:12px;">${customHtml}</div>` +
+            `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:8px; margin-bottom:14px;">${customHtml}</div>` +
             `<div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Базовые категории</div>` +
-            `<div>${baseHtml}</div>` +
+            `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:8px;">${baseHtml}</div>` +
             restoreHtml +
         `</div>`;
     modal.style.display = 'flex';
