@@ -12856,9 +12856,11 @@ function onFinanceFilterChange() {
     const pEl = document.getElementById('finPeriodSelect');
     const aEl = document.getElementById('finAccFilterSelect');
     const cEl = document.getElementById('finCatFilterSelect');
+    const sEl = document.getElementById('finSortSelect');
     if (pEl) _finFilters.periodDays = parseInt(pEl.value, 10) || 0;
     if (aEl) _finFilters.accountId = aEl.value || 'all';
     if (cEl) _finFilters.category = cEl.value || 'all';
+    if (sEl) _finFilters.sort = sEl.value || 'date_desc';
     renderAdminFinancePage();
 }
 
@@ -12950,7 +12952,15 @@ function renderAdminFinancePage() {
                 if (!hay.includes(qExp)) return false;
             }
             return true;
-        }).sort((a, b) => (b.id || 0) - (a.id || 0));
+        }).sort((a, b) => {
+            const mode = _finFilters.sort || 'date_desc';
+            if (mode === 'amount_desc') return _finToByn(b.amount, b.currency) - _finToByn(a.amount, a.currency);
+            if (mode === 'amount_asc') return _finToByn(a.amount, a.currency) - _finToByn(b.amount, b.currency);
+            const tsA = _saParseRuDateTs(a.date, 0) || (a.id > 1000000000000 ? a.id : 0);
+            const tsB = _saParseRuDateTs(b.date, 0) || (b.id > 1000000000000 ? b.id : 0);
+            if (tsA !== tsB) return mode === 'date_asc' ? (tsA - tsB) : (tsB - tsA);
+            return mode === 'date_asc' ? ((a.id || 0) - (b.id || 0)) : ((b.id || 0) - (a.id || 0));
+        });
 
         const totalBynEq = filtered.reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
         const catOpts = _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
@@ -12987,6 +12997,12 @@ function renderAdminFinancePage() {
                             `</select>` +
                             `<select id="finAccFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все счета</option>${accOpts}</select>` +
                             `<select id="finCatFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все категории</option>${catOpts}</select>` +
+                            `<select id="finSortSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
+                                `<option value="date_desc" ${(!_finFilters.sort || _finFilters.sort === 'date_desc') ? 'selected' : ''}>Сначала новые ↓</option>` +
+                                `<option value="date_asc" ${_finFilters.sort === 'date_asc' ? 'selected' : ''}>Сначала старые ↑</option>` +
+                                `<option value="amount_desc" ${_finFilters.sort === 'amount_desc' ? 'selected' : ''}>Сначала крупные ↓</option>` +
+                                `<option value="amount_asc" ${_finFilters.sort === 'amount_asc' ? 'selected' : ''}>Сначала мелкие ↑</option>` +
+                            `</select>` +
                             `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceExpenseFilters()">↺ Сбросить фильтр</button>` +
                         `</div>` +
                     `</div>` +
@@ -13526,6 +13542,7 @@ async function handleBankStatementFile(ev) {
                 const accSel = document.getElementById('finStmtAccount');
                 if (matchAcc && accSel) accSel.value = matchAcc.id;
             }
+            items.sort((a, b) => (_saParseRuDateTs(b.date, 0) || 0) - (_saParseRuDateTs(a.date, 0) || 0));
             _finStatementDraft = items;
             _finRecomputeStmtDuplicates();
             renderBankStatementPreview();
@@ -13600,6 +13617,7 @@ async function handleBankStatementFile(ev) {
                     category: isDebit ? _finGuessExpenseCategory(payeeVal, noteVal) : 'Прочее'
                 });
             }
+            parsed.sort((a, b) => (_saParseRuDateTs(b.date, 0) || 0) - (_saParseRuDateTs(a.date, 0) || 0));
             _finStatementDraft = parsed;
             _finRecomputeStmtDuplicates();
             renderBankStatementPreview();
@@ -14020,7 +14038,8 @@ function resetFinanceExpenseFilters() {
         _finFilters.category = 'all';
         _finFilters.search = '';
     }
-    if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
+    if (typeof renderAdminFinancePage === 'function')     _finFilters.sort = 'date_desc';
+    renderAdminFinancePage();
 }
 
 function onFinancePnlSearch(inp) {
