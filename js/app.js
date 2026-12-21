@@ -3284,7 +3284,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         let deductedNow = false;
         if (isNowFull) {
-            deductedNow = deductOrderStockOnce(order);
+            if (order.isShipped) deductedNow = deductOrderStockOnce(order);
             order.status = 'paid';
         }
 
@@ -4869,7 +4869,7 @@ async function restoreOrderToInvoice(orderId) {
 
     const { isFull } = getOrderPaidInfo(order);
 
-    if (order.stockDeducted && !isFull && Array.isArray(order.items)) {
+    if (order.stockDeducted && Array.isArray(order.items)) {
         order.items.forEach(item => {
             const prod = products.find(p => String(p.sku).trim() === String(item.sku).trim());
             if (prod) {
@@ -4901,7 +4901,6 @@ async function restoreOrderToInvoice(orderId) {
     delete order.deletedAt;
 
     if (isFull) {
-        deductOrderStockOnce(order);
         order.status = 'paid';
     } else {
         order.status = 'reserved';
@@ -7207,7 +7206,7 @@ async function restoreSupplyToTransit(supplyId) {
         let becameFull = false;
         if (info.isFull) {
             becameFull = order.status !== 'paid';
-            deductOrderStockOnce(order);
+            if (order.isShipped) deductOrderStockOnce(order);
             order.status = 'paid';
             if (!order.isShipped) order.paidAt = meta.date;
         }
@@ -10337,14 +10336,14 @@ let editingSupplyDraft = null;
                 let note = o.ttnNumber ? `ТТН: ${o.ttnNumber}` : 'Отгружено клиенту';
 
                 if (!isShipped && isPaid) {
-                    group = 'out';
+                    group = 'reserve';
                     badgeText = 'Оплачено';
                     badgeStyle = 'background:#d1fae5; color:#065f46;';
                     dateStr = o.paidAt || o.date || '';
-                    qtyText = `-${qty}`;
+                    qtyText = `${qty} (рез.)`;
                     qtyColor = '#065f46';
                     note = 'Ожидает отгрузки';
-                    totalOut += qty;
+                    totalReserved += qty;
                 } else if (!isShipped && isActiveRes) {
                     group = 'reserve';
                     badgeText = isPurePreorderOrder(o) ? 'Под заказ' : 'Резерв';
