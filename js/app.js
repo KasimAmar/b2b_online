@@ -13246,7 +13246,11 @@ function computeFinanceAccountBalances() {
     expenses.forEach(e => {
         if (!e) return;
         const tid = e.accountId && map[e.accountId] ? e.accountId : _finFindAccountIdByCurrency(accounts, e.currency || 'BYN');
-        map[tid].outExpenses += Number(e.amount) || 0;
+        if (e.kind === 'income') {
+            map[tid].netTransfers += Number(e.amount) || 0;
+        } else {
+            map[tid].outExpenses += Number(e.amount) || 0;
+        }
     });
 
     // Переводы и конвертации между счетами
@@ -13314,7 +13318,7 @@ function computeMonthlyPnlData() {
     });
 
     expenses.forEach(e => {
-        if (!e || _finIsInCostPrice(e)) return;
+        if (!e || e.kind === 'income' || _finIsInCostPrice(e)) return;
         const ts = _saParseRuDateTs(e.date, e.id > 1000000000000 ? e.id : 0);
         const mk = _finTsToMonthKey(ts || Date.now());
         const m = ensureM(mk);
@@ -13488,28 +13492,36 @@ function renderAdminFinancePage() {
             return mode === 'date_asc' ? ((a.id || 0) - (b.id || 0)) : ((b.id || 0) - (a.id || 0));
         });
 
-        const totalBynEq = filtered.reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
-        const totalInCostByn = filtered.filter(_finIsInCostPrice).reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
+        const totalBynEq = filtered.filter(e => e.kind !== 'income').reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
+        const totalInCostByn = filtered.filter(e => e.kind !== 'income' && _finIsInCostPrice(e)).reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
         const totalOpexByn = totalBynEq - totalInCostByn;
         const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         const accOpts = accounts.map(a => `<option value="${a.id}" ${_finFilters.accountId === a.id ? 'selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
 
         const rowsHtml = filtered.map(e => {
             const acc = accounts.find(a => a.id === e.accountId) || { name: e.currency || '?', currency: e.currency || '' };
-            const isCost = _finIsInCostPrice(e);
-            const catBadge = isCost
-                ? `<span class="badge badge-yellow" title="Деньги списаны со счёта, но не вычитаются в P&L (уже в себестоимости прихода)">${escapeHtml(e.category || _FIN_COST_CATEGORY)}</span><div style="font-size:10.5px; color:#856404; margin-top:2px;">не в P&L</div>`
-                : `<span class="badge crm-badge-gray">${escapeHtml(e.category || 'Прочее')}</span>`;
-            const toggleBtn = isCost
-                ? `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Вернуть в расходы P&L" onclick="toggleExpenseInCostPrice(${e.id})">В P&L</button>`
-                : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Отметить как затраты к приходу (не вычитать в P&L)" onclick="toggleExpenseInCostPrice(${e.id})">В приход</button>`;
+            const isInc = e.kind === 'income';
+            const isCost = !isInc && _finIsInCostPrice(e);
+            const catBadge = isInc
+                ? `<span class="badge badge-green">Приход</span>`
+                : (isCost
+                    ? `<span class="badge badge-yellow" title="Деньги списаны со счёта, но не вычитаются в P&L (уже в себестоимости прихода)">${escapeHtml(e.category || _FIN_COST_CATEGORY)}</span><div style="font-size:10.5px; color:#856404; margin-top:2px;">не в P&L</div>`
+                    : `<span class="badge crm-badge-gray">${escapeHtml(e.category || 'Прочее')}</span>`);
+            const toggleBtn = isInc
+                ? ''
+                : (isCost
+                    ? `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Вернуть в расходы P&L" onclick="toggleExpenseInCostPrice(${e.id})">В P&L</button>`
+                    : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Отметить как затраты к приходу (не вычитать в P&L)" onclick="toggleExpenseInCostPrice(${e.id})">В приход</button>`);
+            const amtHtml = isInc
+                ? `<td class="price-cell crm-text-right" style="color:#065f46; font-weight:700;">+${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>`
+                : `<td class="price-cell crm-text-right" style="color:#991b1b; font-weight:700;">−${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>`;
             return `<tr>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(e.date || '')}</td>` +
                 `<td>${catBadge}</td>` +
                 `<td>${escapeHtml(acc.name)}</td>` +
                 `<td>${escapeHtml(e.payee || '—')}</td>` +
                 `<td class="crm-muted-sm">${escapeHtml(e.note || '—')}</td>` +
-                `<td class="price-cell crm-text-right" style="color:#991b1b; font-weight:700;">−${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>` +
+                amtHtml +
                 `<td class="crm-text-right" style="white-space:nowrap;">${toggleBtn}<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="deleteExpenseItem(${e.id})">Удалить</button></td>` +
             `</tr>`;
         }).join('');
@@ -14303,14 +14315,16 @@ function commitBankStatementImport() {
     const baseId = Date.now();
     picked.forEach((r, i) => {
         const prefix = r.docNum ? `Выписка док. №${r.docNum}: ` : 'Выписка: ';
+        const isIncome = r.kind === 'income';
         expenses.push({
             id: baseId + i,
+            kind: isIncome ? 'income' : 'expense',
             date: r.date,
             docNum: r.docNum || '',
             accountId: acc.id,
             currency: acc.currency,
-            category: r.category || 'Прочее',
-            inCostPrice: (r.category || '') === _FIN_COST_CATEGORY,
+            category: isIncome ? 'Пополнение счёта' : (r.category || 'Прочее'),
+            inCostPrice: isIncome || (r.category || '') === _FIN_COST_CATEGORY,
             amount: +r.amount.toFixed(2),
             payee: r.payee || '',
             note: r.note ? `${prefix}${r.note}` : (r.docNum ? `Выписка док. №${r.docNum}` : 'Импорт из выписки')
