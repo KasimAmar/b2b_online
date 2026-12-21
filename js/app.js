@@ -1628,7 +1628,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const hasPreorder = totalPreorderUnits > 0;
         const newOrder = {
             id: Date.now(), invoiceNum,
-            date: manualInvDate || new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             clientId: currentClient.id,
             clientName: currentClient.name, items: orderItems, totalWithVat,
             paymentTermText: payText, deliveryTermText: delivery,
