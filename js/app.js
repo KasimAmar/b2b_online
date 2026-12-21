@@ -14436,8 +14436,9 @@ function renderBankStatementPreview() {
                             `</select>` + supDocHtml;
                     }
                     const contractTag = r._contractMatched && selSup ? `<div style="font-size:10.5px; color:#065f46; margin-top:2px;">✓ Поставщик найден по договору</div>` : '';
-                    midCellHtml = (selSup ? '' : midCellHtml) +
-                        `<select onchange="_finStatementDraft[${i}].supplierId=this.value; _finStatementDraft[${i}]._contractMatched=false; if(this.value){_finStatementDraft[${i}].supAllocMode=_finStatementDraft[${i}].supAllocMode||'fifo';} renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; margin-top:${selSup ? '0' : '3px'};">${supOpts}</select>${contractTag}${supAllocHtml}`;
+                    if (selSup) {
+                        midCellHtml = `<select onchange="_finStatementDraft[${i}].supplierId=this.value; _finStatementDraft[${i}]._contractMatched=false; renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%;">${supOpts}</select>${contractTag}${supAllocHtml}`;
+                    }
                 }
                 if (r.kind === 'income') {
                     const cliOpts = `<option value="">— Пополнение (без клиента) —</option>` +
@@ -14465,7 +14466,9 @@ function renderBankStatementPreview() {
                             `</select>` + ordHtml;
                     }
                     const unpTag = r._unpMatched && selCli ? `<div style="font-size:10.5px; color:#065f46; margin-top:2px;">✓ Клиент найден по УНП</div>` : '';
-                    midCellHtml = `<select onchange="_finStatementDraft[${i}].clientId=this.value; _finStatementDraft[${i}]._unpMatched=false; if(this.value){_finStatementDraft[${i}].allocMode=_finStatementDraft[${i}].allocMode||'fifo';} renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; min-width:190px;">${cliOpts}</select>${unpTag}${allocHtml}`;
+                    midCellHtml = selCli
+                        ? `<select onchange="_finStatementDraft[${i}].clientId=this.value; _finStatementDraft[${i}]._unpMatched=false; renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; min-width:190px;">${cliOpts}</select>${unpTag}${allocHtml}`
+                        : `<span style="font-size:12px; color:#64748b;">Пополнение счёта</span>`;
                 }
                 return `<tr style="border-bottom:1px solid rgba(0,0,0,0.06); ${rowBg}">` +
                     `<td style="padding:6px 8px; text-align:center;"><input type="checkbox" ${r.checked ? 'checked' : ''} onchange="_finStatementDraft[${i}].checked=this.checked; updateBankStmtCount();"></td>` +
