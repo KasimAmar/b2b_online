@@ -5986,6 +5986,119 @@ async function restoreSupplyToTransit(supplyId) {
     }
 
 
+    function openAdminProductCardModal(sku) {
+        const prod = (products || []).find(p => String(p.sku).trim() === String(sku).trim());
+        if (!prod) return;
+        let modal = document.getElementById('adminProductCardModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'adminProductCardModal';
+            modal.className = 'modal';
+            modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2060; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+            modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+            document.body.appendChild(modal);
+        }
+
+        const totalStock = Number(prod.stock) || 0;
+        const avail = Number(getAvailableStock(prod.sku)) || 0;
+        const reserved = Math.max(0, totalStock - avail);
+        const inTransitQty = (supplies || [])
+            .filter(s => s.status === 'in_transit')
+            .reduce((sum, s) => {
+                const it = (s.items || []).find(i => String(i.sku).trim() === String(prod.sku).trim());
+                return sum + (it ? (Number(it.qty) || 0) : 0);
+            }, 0);
+        const u = escapeHtml(prod.unit || 'шт.');
+        const cp = Number(prod.lastCostPrice) || 0;
+        const pp = Number(prod.prevCostPrice) || 0;
+        let deltaBadge = '';
+        if (cp > 0 && pp > 0 && Math.abs(cp - pp) > 0.009) {
+            const pct = ((cp - pp) / pp) * 100;
+            const up = pct > 0;
+            const bg = up ? (pct > 5 ? '#FAF2F2; color:#9E3A3A' : '#F8F3EF; color:#8A6A58') : '#F3F6F3; color:#4A664D';
+            deltaBadge = `<span class="badge" style="background:${bg}; margin-left:6px; font-size:11px;">Было ${pp.toFixed(2)} → ${up ? '▲ +' : '▼ '}${pct.toFixed(1)}%</span>`;
+        }
+
+        const baseEur = Number(prod.price) || 0;
+        const marginPct = (cp > 0 && baseEur > 0) ? (((baseEur - cp) / baseEur) * 100) : null;
+        const safeSkuJs = escapeJsStr(prod.sku);
+
+        modal.innerHTML =
+            `<div class="modal-content" style="background:#fff; border-radius:12px; max-width:660px; width:96vw; padding:24px 26px; max-height:90vh; overflow-y:auto; box-shadow:0 16px 48px rgba(0,0,0,0.14);">` +
+                `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding-bottom:14px; border-bottom:1px solid rgba(0,0,0,0.08); margin-bottom:16px;">` +
+                    `<div>` +
+                        `<div style="font-size:11.5px; color:#767676; margin-bottom:3px; text-transform:uppercase; letter-spacing:0.04em;">Карточка товара</div>` +
+                        `<h3 style="margin:0; font-size:20px; color:#111;">${escapeHtml(prod.sku)}</h3>` +
+                    `</div>` +
+                    `<button type="button" onclick="document.getElementById('adminProductCardModal').style.display='none'" style="background:none; border:0; font-size:20px; color:#767676; cursor:pointer; line-height:1;">✕</button>` +
+                `</div>` +
+
+                `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; background:#F7F5F3; border:1px solid rgba(0,0,0,0.06); border-radius:10px; padding:12px 14px; margin-bottom:16px; font-size:12.5px;">` +
+                    `<div><div style="color:#767676; font-size:11px;">На складе</div><strong style="color:#111;">${totalStock} ${u}</strong></div>` +
+                    `<div><div style="color:#767676; font-size:11px;">Доступно</div><strong style="color:${avail > 0 ? '#4A664D' : '#8A6A58'};">${avail} ${u}</strong></div>` +
+                    `<div><div style="color:#767676; font-size:11px;">В резерве</div><strong style="color:#2C2C2C;">${reserved} ${u}</strong></div>` +
+                    `<div><div style="color:#767676; font-size:11px;">В пути</div><strong style="color:#2C2C2C;">${inTransitQty} ${u}</strong></div>` +
+                `</div>` +
+
+                `<input type="hidden" id="apcOrigSku" value="${escapeHtml(prod.sku)}">` +
+                `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px;">` +
+                    `<div style="grid-column:1/-1;"><label style="font-size:12px; font-weight:600; color:#444;">Наименование *</label><input type="text" id="apcName" value="${escapeHtml(prod.name || '')}"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Категория</label><input type="text" id="apcCategory" value="${escapeHtml(prod.category || '')}" placeholder="Общий каталог"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Ед. изм.</label><input type="text" id="apcUnit" value="${escapeHtml(prod.unit || 'шт.')}" placeholder="шт. / компл"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Норма упаковки</label><input type="number" min="0" step="1" id="apcPackQty" value="${Number(prod.packQty) || ''}" placeholder="0"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Вес 1 шт (кг)</label><input type="number" min="0" step="0.01" id="apcWeight" value="${Number(prod.weight) || ''}" placeholder="0"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Закупочная цена${deltaBadge}</label><input type="number" min="0" step="0.01" id="apcCostPrice" value="${cp > 0 ? cp.toFixed(2) : ''}" placeholder="0.00"></div>` +
+                    `<div><label style="font-size:12px; font-weight:600; color:#444;">Базовая цена продажи (EUR)${marginPct !== null ? ` <span style="color:#767676; font-weight:500;">• маржа ${marginPct.toFixed(1)}%</span>` : ''}</label><input type="number" min="0" step="0.01" id="apcPrice" value="${baseEur.toFixed(2)}" placeholder="0.00"></div>` +
+                `</div>` +
+
+                `<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; padding-top:14px; border-top:1px solid rgba(0,0,0,0.08); flex-wrap:wrap;">` +
+                    `<button type="button" class="btn btn-outline crm-btn-sm" onclick="document.getElementById('adminProductCardModal').style.display='none'; openSkuMovementModal('${safeSkuJs}');">📊 Движение по артикулу</button>` +
+                    `<div style="display:flex; gap:8px;">` +
+                        `<button type="button" class="btn btn-outline" onclick="document.getElementById('adminProductCardModal').style.display='none'">Отмена</button>` +
+                        `<button type="button" class="btn btn-success" onclick="saveAdminProductCardModal()">Сохранить</button>` +
+                    `</div>` +
+                `</div>` +
+            `</div>`;
+        modal.style.display = 'flex';
+    }
+
+    function saveAdminProductCardModal() {
+        const origSku = (document.getElementById('apcOrigSku')?.value || '').trim();
+        const prod = (products || []).find(p => String(p.sku).trim() === origSku);
+        if (!prod) return;
+        const name = (document.getElementById('apcName')?.value || '').trim();
+        if (!name) {
+            showNotice('Укажите наименование товара.', 'Заполните поле', '⚠️');
+            return;
+        }
+        const category = (document.getElementById('apcCategory')?.value || '').trim() || 'Общий каталог';
+        const unit = (document.getElementById('apcUnit')?.value || 'шт.').trim() || 'шт.';
+        const packQty = Math.max(0, parseInt(document.getElementById('apcPackQty')?.value, 10) || 0);
+        const weight = Math.max(0, parseFloat(String(document.getElementById('apcWeight')?.value || '0').replace(',', '.')) || 0);
+        const newCostRaw = String(document.getElementById('apcCostPrice')?.value || '').trim();
+        const newCost = newCostRaw === '' ? 0 : Math.max(0, parseFloat(newCostRaw.replace(',', '.')) || 0);
+        const newPrice = Math.max(0, parseFloat(String(document.getElementById('apcPrice')?.value || '0').replace(',', '.')) || 0);
+
+        const prevCost = Number(prod.lastCostPrice) || 0;
+        if (newCost > 0 && prevCost > 0 && Math.abs(prevCost - newCost) > 0.009) {
+            prod.prevCostPrice = +prevCost.toFixed(2);
+        }
+        prod.name = name;
+        prod.category = category;
+        prod.unit = unit;
+        prod.packQty = packQty;
+        prod.weight = +weight.toFixed(3);
+        prod.lastCostPrice = +newCost.toFixed(2);
+        prod.price = +newPrice.toFixed(2);
+
+        safeStorageSet('b2b_products', products);
+        document.getElementById('adminProductCardModal').style.display = 'none';
+        if (typeof populateCategories === 'function') populateCategories();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (currentClient && typeof renderCatalog === 'function') renderCatalog(false);
+    }
+
     async function editAdminCatCostPrice(sku) {
         const prod = (products || []).find(p => String(p.sku).trim() === String(sku).trim());
         if (!prod) return;
@@ -6093,7 +6206,7 @@ async function restoreSupplyToTransit(supplyId) {
             const reserveNote = reserved > 0 ? `<div style="font-size:11px; color:#92400e; margin-top:3px;">Всего: ${totalStock} (в резерве: ${reserved})</div>` : '';
 
             return `<tr>
-                <td><strong>${escapeHtml(p.sku)}</strong></td>
+                <td><button type="button" class="crm-link-btn" onclick="openAdminProductCardModal('${escapeJsStr(p.sku)}')" style="font-weight:700; text-align:left; font-size:13.5px;" title="Открыть и редактировать карточку товара">${escapeHtml(p.sku)}</button></td>
                 <td>${escapeHtml(p.name)}<br><small style="color:var(--text-muted)">${escapeHtml(p.category || '')}</small></td>
                 <td style="text-align: center;">${formatPackQtyBadge(p)}</td>
                 <td style="text-align: center; cursor: pointer; user-select: none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(p.sku)}')">${stockBadge}${reserveNote}</td>
