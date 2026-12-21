@@ -2499,7 +2499,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             expenses: JSON.parse(localStorage.getItem('b2b_expenses') || 'null'),
             accountTransfers: JSON.parse(localStorage.getItem('b2b_account_transfers') || 'null'),
             expenseCategories: JSON.parse(localStorage.getItem('b2b_expense_categories') || 'null'),
-            hiddenExpenseCategories: JSON.parse(localStorage.getItem('b2b_hidden_expense_categories') || 'null')
+            hiddenExpenseCategories: JSON.parse(localStorage.getItem('b2b_hidden_expense_categories') || 'null'),
+            costPriceCategories: JSON.parse(localStorage.getItem('b2b_cost_price_categories') || 'null')
         };
         const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
         const url = URL.createObjectURL(blob);
@@ -2560,6 +2561,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 if (Array.isArray(data.accountTransfers)) safeStorageSet('b2b_account_transfers', data.accountTransfers);
                 if (Array.isArray(data.expenseCategories)) safeStorageSet('b2b_expense_categories', data.expenseCategories);
                 if (Array.isArray(data.hiddenExpenseCategories)) safeStorageSet('b2b_hidden_expense_categories', data.hiddenExpenseCategories);
+                if (Array.isArray(data.costPriceCategories)) safeStorageSet('b2b_cost_price_categories', data.costPriceCategories);
                 location.reload();
             } catch (err) {
                 showNotice('Не удалось прочитать JSON-файл резервной копии.', 'Ошибка чтения', '⚠️');
@@ -2570,7 +2572,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     async function resetDemoData() {
         const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы, прайс, счета, расходы и переводы к исходным значениям?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_hidden_expense_categories', 'b2b_account_transfers', 'b2b_table_page_sizes'].forEach(k => localStorage.removeItem(k)); location.reload();
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_hidden_expense_categories', 'b2b_cost_price_categories', 'b2b_account_transfers', 'b2b_table_page_sizes'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
 
     async function clearPriceList() {
@@ -12983,9 +12985,27 @@ var _finExpenseCategories = [
     'В себестоимость (поставка)',
     'Прочее'
 ];
+function getCostPriceExpenseCategories() {
+    try {
+        const arr = JSON.parse(localStorage.getItem('b2b_cost_price_categories') || '[]');
+        return Array.isArray(arr) ? arr.map(x => String(x || '').trim().toLowerCase()).filter(Boolean) : [];
+    } catch (e) { return []; }
+}
+function toggleExpenseCategoryCostPrice(name, checked) {
+    const key = String(name || '').trim().toLowerCase();
+    if (!key) return;
+    const set = new Set(getCostPriceExpenseCategories());
+    if (checked) set.add(key);
+    else set.delete(key);
+    safeStorageSet('b2b_cost_price_categories', Array.from(set));
+    openManageExpenseCategoriesModal();
+    if (_finTab === 'expenses' || _finTab === 'pnl' || _finTab === 'accounts') renderAdminFinancePage();
+}
 function _finIsInCostPrice(e) {
     if (!e) return false;
-    return Boolean(e.inCostPrice) || e.category === _FIN_COST_CATEGORY;
+    if (Boolean(e.inCostPrice) || e.category === _FIN_COST_CATEGORY) return true;
+    const c = String(e.category || '').trim().toLowerCase();
+    return Boolean(c && getCostPriceExpenseCategories().includes(c));
 }
 function getCustomExpenseCategories() {
     try {
@@ -13036,15 +13056,22 @@ function openManageExpenseCategoriesModal() {
     }
     const hiddenLower = new Set(getHiddenExpenseCategories().map(c => c.toLowerCase()));
     const customList = getCustomExpenseCategories();
+    const costSet = new Set(getCostPriceExpenseCategories());
     const visibleBase = _finExpenseCategories.filter(c => c === 'Прочее' || !hiddenLower.has(c.toLowerCase()));
     const hiddenCount = _finExpenseCategories.length - visibleBase.length;
     const customHtml = customList.length
-        ? customList.map((c, idx) =>
-            `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#F7F5F3; border-radius:8px; margin-bottom:5px; font-size:13px;">` +
-                `<span>${escapeHtml(c)}</span>` +
+        ? customList.map((c, idx) => {
+            const isCostCat = costSet.has(c.toLowerCase());
+            const safeC = escapeHtml(c).replace(/'/g, '&#39;');
+            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#F7F5F3'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'transparent'}; border-radius:8px; margin-bottom:5px; font-size:13px;">` +
+                `<span style="flex:1 1 auto;">${escapeHtml(c)}</span>` +
+                `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L, показывать в блоке себестоимости/НДС">` +
+                    `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="margin:0; cursor:pointer;">` +
+                    `В себест.` +
+                `</label>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
-            `</div>`
-        ).join('')
+            `</div>`;
+        }).join('')
         : `<div style="font-size:12.5px; color:var(--text-muted); padding:6px 0;">Своих категорий пока нет.</div>`;
     const baseHtml = visibleBase.map((c) => {
         const safeC = escapeHtml(c).replace(/'/g, '&#39;');
@@ -13064,10 +13091,14 @@ function openManageExpenseCategoriesModal() {
                 `<h3 style="margin:0; font-size:17px;">Категории расходов</h3>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finCategoriesModal').style.display='none'">✕</button>` +
             `</div>` +
-            `<div style="display:flex; gap:8px; margin-bottom:14px;">` +
+            `<div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">` +
                 `<input type="text" id="finNewCatInput" placeholder="Название новой категории..." style="flex:1 1 auto; min-height:36px; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomExpenseCategory();}">` +
                 `<button type="button" class="btn btn-success" onclick="addCustomExpenseCategory()" style="white-space:nowrap;">+ Добавить</button>` +
             `</div>` +
+            `<label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#64748b; margin-bottom:14px; cursor:pointer; user-select:none;">` +
+                `<input type="checkbox" id="finNewCatInCost" style="margin:0; cursor:pointer;">` +
+                `Сразу отмечать эту категорию «В себестоимость» (не вычитать из P&L)` +
+            `</label>` +
             `<div style="font-size:12px; font-weight:700; color:#2C2C2C; margin-bottom:6px;">Ваши категории</div>` +
             `<div style="margin-bottom:12px;">${customHtml}</div>` +
             `<div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Базовые категории</div>` +
@@ -13100,6 +13131,11 @@ function addCustomExpenseCategory() {
     const list = getCustomExpenseCategories();
     list.push(name);
     safeStorageSet('b2b_expense_categories', list);
+    if (document.getElementById('finNewCatInCost')?.checked) {
+        const cSet = new Set(getCostPriceExpenseCategories());
+        cSet.add(name.toLowerCase());
+        safeStorageSet('b2b_cost_price_categories', Array.from(cSet));
+    }
     openManageExpenseCategoriesModal();
     _refreshExpenseCategoryDropdowns(name);
 }
