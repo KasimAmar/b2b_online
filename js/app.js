@@ -14420,6 +14420,9 @@ function renderBankStatementPreview() {
                         let supDocHtml = '';
                         if (smode === 'supply') {
                             const unpaidSups = typeof getSupplierUnpaidSuppliesForAllocation === 'function' ? getSupplierUnpaidSuppliesForAllocation(selSup) : [];
+                            if (unpaidSups.length && !unpaidSups.some(u => String(u.supply.id) === String(r.supplyId || ''))) {
+                                r.supplyId = String(unpaidSups[0].supply.id);
+                            }
                             const sDocOpts = unpaidSups.length
                                 ? unpaidSups.map(u => `<option value="${u.supply.id}" ${String(r.supplyId || '') === String(u.supply.id) ? 'selected' : ''}>№${escapeHtml(u.supply.docNum || u.supply.id)} от ${escapeHtml(String(u.supply.date || '').split(',')[0])} (долг ${u.left.toFixed(2)})</option>`).join('')
                                 : `<option value="">Нет неоплаченных поставок (в аванс)</option>`;
@@ -14446,6 +14449,9 @@ function renderBankStatementPreview() {
                         let ordHtml = '';
                         if (mode === 'order') {
                             const unpaid = typeof getClientUnpaidOrdersForAllocation === 'function' ? getClientUnpaidOrdersForAllocation(selCli) : [];
+                            if (unpaid.length && !unpaid.some(u => String(u.order.id) === String(r.orderId || ''))) {
+                                r.orderId = String(unpaid[0].order.id);
+                            }
                             const ordOpts = unpaid.length
                                 ? unpaid.map(u => `<option value="${u.order.id}" ${String(r.orderId || '') === String(u.order.id) ? 'selected' : ''}>№${escapeHtml(u.order.invoiceNum)} от ${escapeHtml(String(u.order.date || '').split(',')[0])} (долг ${u.left.toFixed(2)})</option>`).join('')
                                 : `<option value="">Нет неоплаченных счетов (пойдёт в аванс)</option>`;
@@ -14523,8 +14529,9 @@ function commitBankStatementImport() {
                     remaining = +(remaining - take).toFixed(2);
                     touchedOrders = true;
                 }
-            } else if (mode === 'order' && r.orderId && typeof getClientUnpaidOrdersForAllocation === 'function' && typeof applyPaymentToOrder === 'function') {
-                const target = getClientUnpaidOrdersForAllocation(linkedClient).find(u => String(u.order.id) === String(r.orderId));
+            } else if (mode === 'order' && typeof getClientUnpaidOrdersForAllocation === 'function' && typeof applyPaymentToOrder === 'function') {
+                const unpaidList = getClientUnpaidOrdersForAllocation(linkedClient);
+                const target = unpaidList.find(u => String(u.order.id) === String(r.orderId || '')) || unpaidList[0];
                 if (target && target.left > 0.009) {
                     const take = +Math.min(remaining, target.left).toFixed(2);
                     applyPaymentToOrder(target.order, take, { date: r.date, docNum, method: payMethodLabel, accountId: acc.id, currency: acc.currency, note: `${payMethodLabel}: ${fullNote}` });
@@ -14569,8 +14576,9 @@ function commitBankStatementImport() {
                     remaining = +(remaining - take).toFixed(2);
                     touchedSupplies = true;
                 }
-            } else if (smode === 'supply' && r.supplyId && typeof getSupplierUnpaidSuppliesForAllocation === 'function' && typeof applyPaymentToSupply === 'function') {
-                const target = getSupplierUnpaidSuppliesForAllocation(linkedSup).find(u => String(u.supply.id) === String(r.supplyId));
+            } else if (smode === 'supply' && typeof getSupplierUnpaidSuppliesForAllocation === 'function' && typeof applyPaymentToSupply === 'function') {
+                const unpaidSupList = getSupplierUnpaidSuppliesForAllocation(linkedSup);
+                const target = unpaidSupList.find(u => String(u.supply.id) === String(r.supplyId || '')) || unpaidSupList[0];
                 if (target && target.left > 0.009) {
                     const take = +Math.min(remaining, target.left).toFixed(2);
                     applyPaymentToSupply(target.supply, take, { date: r.date, docNum, method: payMethodLabel, accountId: acc.id, currency: acc.currency, note: `${payMethodLabel}: ${fullNote}` });
