@@ -12955,21 +12955,7 @@ var _finTab = 'accounts';
 var _finFilters = { periodDays: 0, accountId: 'all', category: 'all' };
 var _FIN_COST_CATEGORY = 'В себестоимость (поставка)';
 var _finExpenseCategories = [
-    'Аренда склада / офиса',
-    'Зарплата и взносы',
-    'Налоги',
-    'Хранение товара',
-    'Погрузка / разгрузка',
-    'Доставка / логистика (общая)',
     'В себестоимость (поставка)',
-    'Сбор за ТО 02202',
-    'НДС 01002',
-    'Имп. там. пошлина 02601',
-    'Банковские комиссии',
-    'Комиссии за перевод',
-    'Комиссии за перевод на счета получателей',
-    'Перевод с покупкой валюты',
-    'Связь и сервисы',
     'Прочее'
 ];
 function _finIsInCostPrice(e) {
@@ -13962,22 +13948,6 @@ async function deleteAccountTransfer(id) {
 let _finStatementDraft = [];
 
 function _finGuessExpenseCategory(payee, note) {
-    const t = `${payee || ''} ${note || ''}`.toLowerCase();
-    if (t.includes('покупкой валюты') || t.includes('покупка валюты')) return 'Перевод с покупкой валюты';
-    if ((t.includes('комисс') || t.includes('вознагражден')) && t.includes('получател')) return 'Комиссии за перевод на счета получателей';
-    if ((t.includes('комисс') || t.includes('вознагражден')) && t.includes('перевод')) return 'Комиссии за перевод';
-    if (t.includes('02202')) return 'Сбор за ТО 02202';
-    if (t.includes('01002')) return 'НДС 01002';
-    if (t.includes('02601')) return 'Имп. там. пошлина 02601';
-    if (t.includes('комиссион') || t.includes('абонентск') || t.includes('вознаграждение за зачисление') || t.includes('тариф') && t.includes('банк')) return 'Банковские комиссии';
-    if (t.includes('подоходный налог') || t.includes('налог') || t.includes('мнс') || t.includes('белгосстрах') || t.includes('министерства финансов')) return 'Налоги';
-    if (t.includes('фсзн') || t.includes('оплата труда') || t.includes('оплаты труда') || t.includes('заработн') || t.includes('зарплат') || t.includes('физических лиц')) return 'Зарплата и взносы';
-    if (t.includes('тамож') || t.includes('белтамож') || t.includes('брокер') || t.includes('свх') || t.includes('декларант') || t.includes('растамож') || t.includes('фрахт') || t.includes('гтд')) return _FIN_COST_CATEGORY;
-    if (t.includes('аренд')) return 'Аренда склада / офиса';
-    if (t.includes('хранен')) return 'Хранение товара';
-    if (t.includes('погруз') || t.includes('разгруз')) return 'Погрузка / разгрузка';
-    if (t.includes('доставк') || t.includes('транспорт') || t.includes('перевозк') || t.includes('логист')) return 'Доставка / логистика (общая)';
-    if (t.includes('сертификат') || t.includes('электронных услуг') || t.includes('белтелеком') || t.includes('интернет') || t.includes('связь') || t.includes('мтс') || t.includes('а1') || t.includes('a1') || t.includes('хостинг') || t.includes('подписк') || t.includes('белбланкавыд')) return 'Связь и сервисы';
     return 'Прочее';
 }
 
