@@ -390,7 +390,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
 
         function deductOrderStockOnce(order) {
-        if (!order || order.stockDeducted || order.status === 'paid') return false;
+        if (!order || order.stockDeducted) return false;
         order.items.forEach(item => {
             const prod = products.find(p => p.sku === item.sku);
             if (prod) {
@@ -3860,7 +3860,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
 
         const origOrder = orders.find(o => o.id === d.orderId);
-        const origWasDeducted = origOrder && (Boolean(origOrder.stockDeducted) || origOrder.status === 'paid' || Boolean(origOrder.isShipped));
+        const origWasDeducted = origOrder && Boolean(origOrder.stockDeducted);
         const origIsReserved = origOrder && origOrder.status === 'reserved' && !origOrder.isShipped && origOrder.expiresAt > Date.now();
         const showWaybillQty = d.isShipped || (isLocked && d.wasShipped);
 
@@ -4560,7 +4560,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             showNotice('Чтобы провести накладную и списать товар со склада, укажите «№ ТТН / Накладной» и «Дата отгрузки» в шапке документа.', 'Укажите номер и дату накладной', '⚠️');
             return;
         }
-        const wasDeducted = Boolean(order.stockDeducted) || order.status === 'paid' || Boolean(order.isShipped);
+        const wasDeducted = Boolean(order.stockDeducted);
         const origIsReserved = !wasDeducted && order.status === 'reserved' && !order.isShipped && order.expiresAt > Date.now();
         const shouldDeductNow = wasDeducted || d.isShipped;
 
@@ -4720,7 +4720,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
 
-        const wasDeducted = Boolean(order.stockDeducted) || order.status === 'paid' || Boolean(order.isShipped);
+        const wasDeducted = Boolean(order.stockDeducted);
         const warningText = wasDeducted
             ? `По заказу № ${order.invoiceNum} товары уже были списаны со склада. При аннулировании они автоматически вернутся в остаток, а статус сменится на «Аннулирован».`
             : `Заказ № ${order.invoiceNum} будет аннулирован, но останется в журнале с пометкой об удалении.`;
