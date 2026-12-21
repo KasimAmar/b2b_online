@@ -2558,7 +2558,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     async function resetDemoData() {
         const ok = await showConfirm('Сбросить все настройки, клиентов, поставщиков, поставки, заказы, прайс, счета, расходы и переводы к исходным значениям?', 'Полный сброс данных', '⚠️', 'Сбросить всё', true);
-        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
+        if (!ok) return; ['b2b_settings', 'b2b_clients', 'b2b_products', 'b2b_orders', 'b2b_invoice_num', 'b2b_invoice_num_year', 'b2b_suppliers', 'b2b_supplies', 'b2b_bank_accounts', 'b2b_expenses', 'b2b_expense_categories', 'b2b_account_transfers'].forEach(k => localStorage.removeItem(k)); location.reload();
     }
 
     async function clearPriceList() {
@@ -12976,6 +12976,99 @@ function _finIsInCostPrice(e) {
     if (!e) return false;
     return Boolean(e.inCostPrice) || e.category === _FIN_COST_CATEGORY;
 }
+function getCustomExpenseCategories() {
+    try {
+        const arr = JSON.parse(localStorage.getItem('b2b_expense_categories') || '[]');
+        return Array.isArray(arr) ? arr.map(x => String(x || '').trim()).filter(Boolean) : [];
+    } catch (e) { return []; }
+}
+function getFinanceExpenseCategories() {
+    const base = _finExpenseCategories.slice();
+    const seen = new Set(base.map(c => c.toLowerCase()));
+    getCustomExpenseCategories().forEach(c => {
+        if (!seen.has(c.toLowerCase())) {
+            seen.add(c.toLowerCase());
+            base.splice(Math.max(0, base.length - 1), 0, c);
+        }
+    });
+    return base;
+}
+function openManageExpenseCategoriesModal() {
+    let modal = document.getElementById('finCategoriesModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'finCategoriesModal';
+        modal.className = 'modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2060; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+        modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+        document.body.appendChild(modal);
+    }
+    const baseSet = new Set(_finExpenseCategories.map(c => c.toLowerCase()));
+    const customList = getCustomExpenseCategories();
+    const customHtml = customList.length
+        ? customList.map((c, idx) =>
+            `<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 10px; background:#F7F5F3; border-radius:8px; margin-bottom:6px; font-size:13px;">` +
+                `<span>${escapeHtml(c)}</span>` +
+                `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
+            `</div>`
+        ).join('')
+        : `<div style="font-size:12.5px; color:var(--text-muted); padding:8px 0;">Своих категорий пока нет.</div>`;
+    const baseHtml = _finExpenseCategories.map(c => `<span class="badge crm-badge-gray" style="font-size:11.5px;">${escapeHtml(c)}</span>`).join(' ');
+    modal.innerHTML =
+        `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:500px; width:94vw; padding:20px 22px; max-height:86vh; overflow-y:auto;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">` +
+                `<h3 style="margin:0; font-size:17px;">Категории расходов</h3>` +
+                `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finCategoriesModal').style.display='none'">✕</button>` +
+            `</div>` +
+            `<div style="display:flex; gap:8px; margin-bottom:14px;">` +
+                `<input type="text" id="finNewCatInput" placeholder="Название новой категории..." style="flex:1 1 auto; min-height:36px; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomExpenseCategory();}">` +
+                `<button type="button" class="btn btn-success" onclick="addCustomExpenseCategory()" style="white-space:nowrap;">+ Добавить</button>` +
+            `</div>` +
+            `<div style="font-size:12px; font-weight:700; color:#2C2C2C; margin-bottom:6px;">Ваши категории</div>` +
+            `<div style="margin-bottom:14px;">${customHtml}</div>` +
+            `<div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Базовые категории</div>` +
+            `<div style="display:flex; flex-wrap:wrap; gap:5px;">${baseHtml}</div>` +
+        `</div>`;
+    modal.style.display = 'flex';
+    const inp = document.getElementById('finNewCatInput');
+    if (inp) setTimeout(() => inp.focus(), 50);
+}
+function addCustomExpenseCategory() {
+    const inp = document.getElementById('finNewCatInput');
+    const name = String(inp?.value || '').trim();
+    if (!name) return;
+    const allLower = new Set(getFinanceExpenseCategories().map(c => c.toLowerCase()));
+    if (allLower.has(name.toLowerCase())) {
+        showNotice(`Категория «${name}» уже существует.`, 'Уже есть', '⚠️');
+        return;
+    }
+    const list = getCustomExpenseCategories();
+    list.push(name);
+    safeStorageSet('b2b_expense_categories', list);
+    openManageExpenseCategoriesModal();
+    if (document.getElementById('finExpCat')) {
+        const sel = document.getElementById('finExpCat');
+        const cur = sel.value;
+        sel.innerHTML = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.value = name || cur;
+    }
+    if (typeof renderBankStatementPreview === 'function' && document.getElementById('finStatementModal')?.style.display === 'flex') {
+        renderBankStatementPreview();
+    }
+    if (_finTab === 'expenses') renderAdminFinancePage();
+}
+function removeCustomExpenseCategory(idx) {
+    const list = getCustomExpenseCategories();
+    if (idx < 0 || idx >= list.length) return;
+    list.splice(idx, 1);
+    safeStorageSet('b2b_expense_categories', list);
+    openManageExpenseCategoriesModal();
+    if (document.getElementById('finExpCat')) {
+        const sel = document.getElementById('finExpCat');
+        sel.innerHTML = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    }
+    if (_finTab === 'expenses') renderAdminFinancePage();
+}
 
 function ensureFinanceState() {
     let accs = null;
@@ -13398,7 +13491,7 @@ function renderAdminFinancePage() {
         const totalBynEq = filtered.reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
         const totalInCostByn = filtered.filter(_finIsInCostPrice).reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
         const totalOpexByn = totalBynEq - totalInCostByn;
-        const catOpts = _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+        const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
         const accOpts = accounts.map(a => `<option value="${a.id}" ${_finFilters.accountId === a.id ? 'selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
 
         const rowsHtml = filtered.map(e => {
@@ -13446,6 +13539,7 @@ function renderAdminFinancePage() {
                                 `<option value="amount_asc" ${_finFilters.sort === 'amount_asc' ? 'selected' : ''}>Сначала мелкие ↑</option>` +
                             `</select>` +
                             `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceExpenseFilters()">↺ Сбросить фильтр</button>` +
+                            `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openManageExpenseCategoriesModal()" title="Добавить или удалить свои категории расходов">+ Категория</button>` +
                         `</div>` +
                     `</div>` +
                     `<div style="display:flex; gap:8px; align-items:center;">` +
@@ -13632,14 +13726,14 @@ function openAddExpenseModal() {
     }
     const todayStr = new Date().toLocaleDateString('ru-RU');
     const accOpts = accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
-    const catOpts = _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     modal.innerHTML =
         `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:560px; width:94vw; padding:22px 24px;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h3 style="margin:0;">🧾 Новый расход</h3><button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finExpenseModal').style.display='none'">✕</button></div>` +
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
                 `<div><label style="font-size:12px; font-weight:600;">Дата *</label><input type="text" id="finExpDate" value="${todayStr}"></div>` +
                 `<div><label style="font-size:12px; font-weight:600;">Счёт списания *</label><select id="finExpAcc">${accOpts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Категория *</label><select id="finExpCat">${catOpts}</select></div>` +
+                `<div><div style="display:flex; justify-content:space-between; align-items:center;"><label style="font-size:12px; font-weight:600; margin:0;">Категория *</label><button type="button" onclick="openManageExpenseCategoriesModal()" style="background:none; border:none; color:#6F5145; font-size:11.5px; font-weight:600; cursor:pointer; padding:0;">+ Категория</button></div><select id="finExpCat" style="margin-top:4px;">${catOpts}</select></div>` +
                 `<div><label style="font-size:12px; font-weight:600;">Сумма *</label><input type="number" step="0.01" min="0.01" id="finExpAmount" placeholder="0.00"></div>` +
             `</div>` +
             `<div style="margin-bottom:12px;"><label style="font-size:12px; font-weight:600;">Получатель / контрагент</label><input type="text" id="finExpPayee" placeholder="Например, Арендодатель / Белтелеком"></div>` +
@@ -14152,7 +14246,7 @@ function renderBankStatementPreview() {
         if (btn) btn.disabled = true;
         return;
     }
-    const catOpts = (curr) => _finExpenseCategories.map(c => `<option value="${escapeHtml(c)}" ${c === curr ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+    const catOpts = (curr) => getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${c === curr ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
     box.style.padding = '0';
     box.style.textAlign = 'left';
     box.style.overflowX = 'auto';
