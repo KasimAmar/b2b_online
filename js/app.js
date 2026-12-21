@@ -13355,7 +13355,7 @@ function computeMonthlyPnlData() {
 
     const ensureM = (k) => {
         if (!months[k]) {
-            months[k] = { key: k, ordersCount: 0, rev: 0, cost: 0, opex: 0, catTotals: {} };
+            months[k] = { key: k, ordersCount: 0, rev: 0, cost: 0, opex: 0, catTotals: {}, inCostTotal: 0, costCatTotals: {} };
         }
         return months[k];
     };
@@ -13378,11 +13378,19 @@ function computeMonthlyPnlData() {
     });
 
     expenses.forEach(e => {
-        if (!e || e.kind === 'income' || _finIsInCostPrice(e)) return;
+        if (!e || e.kind === 'income') return;
         const ts = _saParseRuDateTs(e.date, e.id > 1000000000000 ? e.id : 0);
         const mk = _finTsToMonthKey(ts || Date.now());
         const m = ensureM(mk);
         const byn = _finToByn(e.amount, e.currency);
+        if (_finIsInCostPrice(e)) {
+            m.inCostTotal += byn;
+            const hay = `${e.payee || ''} ${e.note || ''} ${e.category || ''}`.toLowerCase();
+            const isTaxOrVat = /\bндс\b|01002|02202|сбор за то|тамож|министерство финансов/i.test(hay);
+            const cLabel = isTaxOrVat ? 'НДС и таможенные сборы' : (e.category || 'В себестоимость (поставка)');
+            m.costCatTotals[cLabel] = (m.costCatTotals[cLabel] || 0) + byn;
+            return;
+        }
         m.opex += byn;
         const cat = e.category || 'Прочее';
         m.catTotals[cat] = (m.catTotals[cat] || 0) + byn;
@@ -13430,8 +13438,14 @@ function exportMonthlyPnlExcel() {
         if (_finSelectedMonth !== 'all' && m.key !== _finSelectedMonth) return;
         Object.entries(m.catTotals).forEach(([c, v]) => { catAgg[c] = (catAgg[c] || 0) + v; });
     });
-    const cRows = [['Категория расходов', 'Сумма (~BYN)']];
-    Object.entries(catAgg).sort((a, b) => b[1] - a[1]).forEach(([c, v]) => cRows.push([c, +v.toFixed(2)]));
+    const costAgg = {};
+    months.forEach(m => {
+        if (_finSelectedMonth !== 'all' && m.key !== _finSelectedMonth) return;
+        Object.entries(m.costCatTotals || {}).forEach(([c, v]) => { costAgg[c] = (costAgg[c] || 0) + v; });
+    });
+    const cRows = [['Категория расходов', 'В P&L', 'Сумма (~BYN)']];
+    Object.entries(catAgg).sort((a, b) => b[1] - a[1]).forEach(([c, v]) => cRows.push([c, 'Да', +v.toFixed(2)]));
+    Object.entries(costAgg).sort((a, b) => b[1] - a[1]).forEach(([c, v]) => cRows.push([c, 'Нет (справочно)', +v.toFixed(2)]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cRows), 'Расходы по категориям');
 
     XLSX.writeFile(wb, `Отчет_PnL_помесячно_${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -13759,8 +13773,9 @@ function renderAdminFinancePage() {
     const minTs = (_finSelectedMonth === 'all' && _finFilters.periodDays > 0) ? (now - _finFilters.periodDays * 86400000) : 0;
     const minKey = minTs > 0 ? _finTsToMonthKey(minTs) : '';
 
-    let fOrders = 0, fRev = 0, fCost = 0, fOpex = 0;
+    let fOrders = 0, fRev = 0, fCost = 0, fOpex = 0, fInCost = 0;
     const catTotals = {};
+    const costCatTotals = {};
     monthlyList.forEach(m => {
         if (_finSelectedMonth !== 'all' && m.key !== _finSelectedMonth) return;
         if (minKey && m.key < minKey) return;
@@ -13768,8 +13783,12 @@ function renderAdminFinancePage() {
         fRev += m.rev;
         fCost += m.cost;
         fOpex += m.opex;
+        fInCost += (m.inCostTotal || 0);
         Object.entries(m.catTotals).forEach(([cat, val]) => {
             catTotals[cat] = (catTotals[cat] || 0) + val;
+        });
+        Object.entries(m.costCatTotals || {}).forEach(([cat, val]) => {
+            costCatTotals[cat] = (costCatTotals[cat] || 0) + val;
         });
     });
     const fGross = +(fRev - fCost).toFixed(2);
@@ -13802,6 +13821,15 @@ function renderAdminFinancePage() {
         return `<div style="margin-bottom:8px;">` +
             `<div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;"><span>${escapeHtml(cat)}</span><strong>−${sum.toFixed(2)}${BYN_ICON} (${pct.toFixed(1)}%)</strong></div>` +
             `<div style="height:6px; background:#f1f5f9; border-radius:99px; overflow:hidden;"><div style="height:100%; width:${Math.min(100, pct).toFixed(1)}%; background:#ef4444;"></div></div>` +
+        `</div>`;
+    }).join('');
+
+    const costCatRows = Object.entries(costCatTotals).sort((a, b) => b[1] - a[1]).map(([cat, sum]) => {
+        const pct = fInCost > 0 ? (sum / fInCost) * 100 : 0;
+        const barCol = cat === 'НДС и таможенные сборы' ? '#d97706' : '#64748b';
+        return `<div style="margin-bottom:8px;">` +
+            `<div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;"><span>${escapeHtml(cat)}</span><strong>−${sum.toFixed(2)}${BYN_ICON} (${pct.toFixed(1)}%)</strong></div>` +
+            `<div style="height:6px; background:#f1f5f9; border-radius:99px; overflow:hidden;"><div style="height:100%; width:${Math.min(100, pct).toFixed(1)}%; background:${barCol};"></div></div>` +
         `</div>`;
     }).join('');
 
@@ -13838,6 +13866,9 @@ function renderAdminFinancePage() {
                 `<div style="background:${netProfit >= 0 ? '#f0fdf4' : '#fef2f2'}; border:1px solid ${netProfit >= 0 ? '#bbf7d0' : '#fecaca'}; border-radius:10px; padding:12px;"><div style="font-size:11px; color:${netProfit >= 0 ? '#166534' : '#991b1b'}; font-weight:600;">Чистая прибыль</div><div style="font-size:19px; font-weight:800; color:${netProfit >= 0 ? '#065f46' : '#991b1b'}; margin-top:3px;">${netProfit >= 0 ? '+' : ''}${netProfit.toFixed(2)}${BYN_ICON} <span style="font-size:12px;">(${netMarginPct.toFixed(1)}%)</span></div></div>` +
             `</div>` +
             `<div><h4 style="margin:0 0 10px; font-size:14px; color:#334155;">Структура операционных расходов</h4>${catRows || '<div style="font-size:13px; color:#64748b;">Расходов за выбранный период нет.</div>'}</div>` +
+            (fInCost > 0
+                ? `<div style="margin-top:16px; padding-top:14px; border-top:1px dashed #e2e8f0;"><div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:10px;"><h4 style="margin:0; font-size:14px; color:#475569;">НДС, таможня и расходы в себестоимости <span style="font-size:11.5px; font-weight:400; color:#64748b;">(справочно — не вычитаются из прибыли повторно)</span></h4><strong style="font-size:13px; color:#92400e;">−${fInCost.toFixed(2)}${BYN_ICON}</strong></div>${costCatRows}</div>`
+                : '') +
         `</div>` +
         `<div class="card">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">` +
