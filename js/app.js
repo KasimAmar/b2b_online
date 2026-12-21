@@ -13782,7 +13782,7 @@ function openAddExpenseModal() {
                 `<div><label style="font-size:12px; font-weight:600;">Дата *</label><input type="text" id="finExpDate" value="${todayStr}"></div>` +
                 `<div><label style="font-size:12px; font-weight:600;">Счёт списания *</label><select id="finExpAcc">${accOpts}</select></div>` +
                 `<div><div style="display:flex; justify-content:space-between; align-items:center;"><label style="font-size:12px; font-weight:600; margin:0;">Категория *</label><button type="button" onclick="openManageExpenseCategoriesModal()" style="background:none; border:none; color:#6F5145; font-size:11.5px; font-weight:600; cursor:pointer; padding:0;">+ Категория</button></div><select id="finExpCat" style="margin-top:4px;">${catOpts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Сумма *</label><input type="number" step="0.01" min="0.01" id="finExpAmount" placeholder="0.00"></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Сумма *</label><input type="text" inputmode="decimal" id="finExpAmount" placeholder="0.00"></div>` +
             `</div>` +
             `<div style="margin-bottom:12px;"><label style="font-size:12px; font-weight:600;">Получатель / контрагент</label><input type="text" id="finExpPayee" placeholder="Например, Арендодатель / Белтелеком"></div>` +
             `<div style="margin-bottom:12px;"><label style="font-size:12px; font-weight:600;">Примечание</label><input type="text" id="finExpNote" placeholder="Комментарий к платежу"></div>` +
@@ -13797,7 +13797,8 @@ function openAddExpenseModal() {
 
 async function confirmFinanceNegativeBalance(accountId, amount, actionLabel) {
     if (!accountId || !(Number(amount) > 0)) return true;
-    const { balances } = computeFinanceAccountBalances();
+    const balances = computeFinanceAccountBalances();
+    if (!Array.isArray(balances)) return true;
     const b = balances.find(x => x.id === accountId);
     if (!b) return true;
     const after = +(Number(b.current || 0) - Number(amount || 0)).toFixed(2);
@@ -13816,7 +13817,7 @@ async function submitAddExpenseModal() {
     const { accounts, expenses } = ensureFinanceState();
     const accId = document.getElementById('finExpAcc')?.value || accounts[0].id;
     const acc = accounts.find(a => a.id === accId) || accounts[0];
-    const amt = parseFloat(String(document.getElementById('finExpAmount')?.value || '').replace(',', '.')) || 0;
+    const amt = parseFloat(String(document.getElementById('finExpAmount')?.value || '').replace(/\s+/g, '').replace(',', '.')) || 0;
     if (amt <= 0) {
         showNotice('Укажите корректную сумму расхода больше 0.', 'Ошибка', '⚠️');
         return;
@@ -13898,9 +13899,9 @@ function openAccountTransferModal() {
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h3 style="margin:0;">⇄ Перевод / обмен валюты</h3><button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finTransferModal').style.display='none'">✕</button></div>` +
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
                 `<div><label style="font-size:12px; font-weight:600;">С какого счёта *</label><select id="finTrFrom">${opts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Сумма списания *</label><input type="number" step="0.01" min="0.01" id="finTrFromAmt" placeholder="0.00"></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Сумма списания *</label><input type="text" inputmode="decimal" id="finTrFromAmt" placeholder="0.00"></div>` +
                 `<div><label style="font-size:12px; font-weight:600;">На какой счёт *</label><select id="finTrTo">${opts}</select></div>` +
-                `<div><label style="font-size:12px; font-weight:600;">Сумма зачисления *</label><input type="number" step="0.01" min="0.01" id="finTrToAmt" placeholder="0.00"></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Сумма зачисления *</label><input type="text" inputmode="decimal" id="finTrToAmt" placeholder="0.00"></div>` +
             `</div>` +
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px;">` +
                 `<div><label style="font-size:12px; font-weight:600;">Дата</label><input type="text" id="finTrDate" value="${new Date().toLocaleDateString('ru-RU')}"></div>` +
@@ -13919,8 +13920,8 @@ async function submitAccountTransferModal() {
     const { transfers } = ensureFinanceState();
     const fromAccountId = document.getElementById('finTrFrom')?.value;
     const toAccountId = document.getElementById('finTrTo')?.value;
-    const fromAmount = parseFloat(String(document.getElementById('finTrFromAmt')?.value || '').replace(',', '.')) || 0;
-    const toAmount = parseFloat(String(document.getElementById('finTrToAmt')?.value || '').replace(',', '.')) || 0;
+    const fromAmount = parseFloat(String(document.getElementById('finTrFromAmt')?.value || '').replace(/\s+/g, '').replace(',', '.')) || 0;
+    const toAmount = parseFloat(String(document.getElementById('finTrToAmt')?.value || '').replace(/\s+/g, '').replace(',', '.')) || 0;
     if (!fromAccountId || !toAccountId || fromAccountId === toAccountId) {
         showNotice('Выберите два разных расчётных счёта.', 'Ошибка', '⚠️');
         return;
