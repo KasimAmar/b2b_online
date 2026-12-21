@@ -585,9 +585,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         `<span style="display:inline-flex; align-items:center; gap:6px; font-size:12.5px; background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:5px 10px;">` +
                             `<span style="color:#2C2C2C; font-weight:600;">Курс EUR/BYN:</span> <strong>${_rate.toFixed(4)}</strong>` +
                         `</span>` +
-                        `<div style="display:flex; align-items:center; gap:8px; flex:1 1 260px;">` +
-                            `<label for="shipOrderTtnInput" style="font-size:12.5px; font-weight:600; color:#334155; white-space:nowrap;">№ ТТН / накладной:</label>` +
-                            `<input type="text" id="shipOrderTtnInput" value="${escapeHtml(st.ttn || '')}" oninput="if(_shipOrderModalState)_shipOrderModalState.ttn=this.value;" placeholder="Например: ТТН №123456" style="flex:1 1 auto; max-width:280px; padding:5px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; background:#fff;">` +
+                        `<div style="display:flex; align-items:center; gap:8px; flex:1 1 220px;">` +
+                            `<label for="shipOrderTtnInput" style="font-size:12.5px; font-weight:600; color:#334155; white-space:nowrap;">№ отгрузки / ТТН:</label>` +
+                            `<input type="text" id="shipOrderTtnInput" value="${escapeHtml(st.ttn || '')}" oninput="if(_shipOrderModalState)_shipOrderModalState.ttn=this.value;" placeholder="Например: ТТН №123456" style="flex:1 1 auto; max-width:240px; padding:5px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; background:#fff;">` +
+                        `</div>` +
+                        `<div style="display:flex; align-items:center; gap:8px;">` +
+                            `<label for="shipOrderDateInput" style="font-size:12.5px; font-weight:600; color:#334155; white-space:nowrap;">Дата отгрузки:</label>` +
+                            `<input type="date" id="shipOrderDateInput" value="${escapeHtml(st.shipDate || _todayIsoDate())}" oninput="if(_shipOrderModalState)_shipOrderModalState.shipDate=this.value;" style="padding:5px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; background:#fff;">` +
                         `</div>` +
                     `</div>` +
                 `</div>` +
@@ -733,9 +737,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         order.gtdSummary = Array.from(gtdSet).join(', ');
 
         const ttnVal = String(document.getElementById('shipOrderTtnInput')?.value ?? st.ttn ?? '').trim();
+        const shipDateIso = String(document.getElementById('shipOrderDateInput')?.value ?? st.shipDate ?? '').trim();
+        const shipDateRu = _isoDateToRu(shipDateIso);
         const deductedNow = deductOrderStockOnce(order);
         order.isShipped = true;
-        order.shippedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        order.shippedAt = shipDateRu || new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         if (ttnVal) order.ttnNumber = ttnVal;
 
         safeStorageSet('b2b_orders', orders);
@@ -802,6 +808,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         _shipOrderModalState = {
             orderId: order.id,
             ttn: order.ttnNumber || '',
+            shipDate: _ruDateToIso(order.shippedAt || order.date || '') || _todayIsoDate(),
             rows
         };
 
@@ -1586,8 +1593,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const isPrepay = document.getElementById('paymentTerm').value === 'prepay';
         const delivery = document.getElementById('deliveryTerm').value === 'pickup' ? 'Самовывоз' : 'Доставка поставщиком';
         const payText = isPrepay ? 'Предоплата 100%' : `Отсрочка ${currentClient.delayDays} дн.`;
-        let invoiceNum = (parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1;
-        safeStorageSetRaw('b2b_invoice_num', invoiceNum);
+        const curAutoNum = parseInt(localStorage.getItem('b2b_invoice_num')) || 32;
+        const manualInvRaw = String(document.getElementById('adminNewInvNum')?.value || '').trim();
+        let invoiceNum = manualInvRaw || String(curAutoNum + 1);
+        if (/^\d+$/.test(invoiceNum)) {
+            const numVal = parseInt(invoiceNum, 10);
+            invoiceNum = numVal;
+            if (numVal > curAutoNum) safeStorageSetRaw('b2b_invoice_num', numVal);
+        }
+        const manualInvDate = _isoDateToRu(document.getElementById('adminNewInvDate')?.value || '');
 
         const orderItems = [];
         let sumNoVat = 0, totalStockUnits = 0, totalPreorderUnits = 0;
@@ -1615,7 +1629,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const hasPreorder = totalPreorderUnits > 0;
         const newOrder = {
             id: Date.now(), invoiceNum,
-            date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            date: manualInvDate || new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             clientId: currentClient.id,
             clientName: currentClient.name, items: orderItems, totalWithVat,
             paymentTermText: payText, deliveryTermText: delivery,
@@ -6573,6 +6587,33 @@ async function restoreSupplyToTransit(supplyId) {
             '</div>';
     }
 
+    function _todayIsoDate() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+    function _isoDateToRu(iso) {
+        const m = String(iso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
+    }
+    function _ruDateToIso(ru) {
+        const m = String(ru || '').trim().match(/(\d{2})\.(\d{2})\.(\d{4})/);
+        return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+    }
+    function ensureAdminNewOrderMetaFields() {
+        const sel = document.getElementById('adminOrderClientSelect');
+        if (!sel) return;
+        const grid = sel.closest('.grid-3');
+        if (!grid || document.getElementById('adminNewOrderMetaRow')) return;
+        const row = document.createElement('div');
+        row.id = 'adminNewOrderMetaRow';
+        row.style.cssText = 'display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0 0 12px;';
+        row.innerHTML =
+            `<div><label>Номер счёта *</label><input type="text" id="adminNewInvNum" placeholder="Автономер"></div>` +
+            `<div><label>Дата счёта *</label><input type="date" id="adminNewInvDate"></div>`;
+        grid.parentNode.insertBefore(row, grid);
+    }
+
     function initAdminNewOrderPanel(clientIdx = null) {
         if (!clients || clients.length === 0) return;
         const sel = document.getElementById('adminOrderClientSelect');
@@ -6596,6 +6637,12 @@ async function restoreSupplyToTransit(supplyId) {
         if (searchInp) searchInp.value = '';
         const noteInp = document.getElementById('adminOrderNoteInput');
         if (noteInp) noteInp.value = '';
+
+        ensureAdminNewOrderMetaFields();
+        const invNumInp = document.getElementById('adminNewInvNum');
+        if (invNumInp) invNumInp.value = String((parseInt(localStorage.getItem('b2b_invoice_num')) || 32) + 1);
+        const invDateInp = document.getElementById('adminNewInvDate');
+        if (invDateInp) invDateInp.value = _todayIsoDate();
 
         onAdminOrderClientChange();
     }
