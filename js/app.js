@@ -3205,7 +3205,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     '</div>' +
                     '<div>' +
                         '<label style="display:block; font-size:12.5px; font-weight:600; color:#334155; margin-bottom:5px;">Дата и время платежа *</label>' +
-                        '<input type="text" id="orderPayDateInput" style="width:100%; padding:9px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px;">' +
+                        '<input type="date" id="orderPayDateInput" style="width:100%; padding:9px 12px; font-size:13.5px; border:1px solid #cbd5e1; border-radius:9px;">' +
                     '</div>' +
                 '</div>' +
                 '<div style="display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px;">' +
@@ -3254,7 +3254,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             return;
         }
 
-        const dateVal = (document.getElementById('orderPayDateInput')?.value || '').trim() ||
+        const dateVal = _anyDateToRu(document.getElementById('orderPayDateInput')?.value || '') ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         const docVal = (document.getElementById('orderPayDocInput')?.value || '').trim() || 'п/п';
         const _opClientSub = findClientForOrder(order);
@@ -3344,7 +3344,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         const amtInp = document.getElementById('orderPayAmountInput');
         amtInp.value = left.toFixed(2);
-        document.getElementById('orderPayDateInput').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        document.getElementById('orderPayDateInput').value = _todayIsoDate();
         document.getElementById('orderPayDocInput').value = 'п/п';
         document.getElementById('orderPayNoteInput').value = '';
         document.getElementById('orderPayQuickFullBtn').onclick = () => { amtInp.value = left.toFixed(2); amtInp.focus(); };
@@ -6646,8 +6646,29 @@ async function restoreSupplyToTransit(supplyId) {
         return m ? `${m[3]}.${m[2]}.${m[1]}` : '';
     }
     function _ruDateToIso(ru) {
-        const m = String(ru || '').trim().match(/(\d{2})\.(\d{2})\.(\d{4})/);
+        const s = String(ru || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+        const m = s.match(/(\d{2})\.(\d{2})\.(\d{4})/);
         return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
+    }
+    function _anyDateToRu(val) {
+        const s = String(val || '').trim();
+        return _isoDateToRu(s) || s;
+    }
+    function _upgradeDateInputsToCalendar() {
+        ['adminPayDate', 'supplyDateInput', 'supPayDate', 'editPayDate', 'orderPayDateInput', 'draftSupDate', 'finExpDate'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el && el.type !== 'date') {
+                const iso = _ruDateToIso(el.value);
+                el.type = 'date';
+                if (iso) el.value = iso;
+            }
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', _upgradeDateInputsToCalendar);
+    } else {
+        setTimeout(_upgradeDateInputsToCalendar, 0);
     }
     function getInvoiceYearFromDate(dateStr) {
         const s = String(dateStr || '').trim();
@@ -7121,7 +7142,7 @@ async function restoreSupplyToTransit(supplyId) {
         }
 
         const nowStr = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-        document.getElementById('adminPayDate').value = nowStr;
+        _upgradeDateInputsToCalendar(); document.getElementById('adminPayDate').value = _todayIsoDate();
         const _admPayMethodEl = document.getElementById('adminPayMethod');
         if (_admPayMethodEl) _admPayMethodEl.dataset.pendingReset = '1';
         document.getElementById('adminPayDocNum').value = '';
@@ -7373,7 +7394,7 @@ async function restoreSupplyToTransit(supplyId) {
         const rawDocNum = (document.getElementById('adminPayDocNum').value || '').trim();
         const docNum = rawDocNum || (payMethodRaw === 'Взаимозачёт' ? 'Акт' : 'п/п');
         const customNote = (document.getElementById('adminPayNote').value || '').trim();
-        const dateStr = (document.getElementById('adminPayDate').value || '').trim() ||
+        const dateStr = _anyDateToRu(document.getElementById('adminPayDate').value || '') ||
             new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
         const allocMode = document.getElementById('adminPayAllocMode')?.value || 'fifo';
 
@@ -7579,7 +7600,7 @@ async function restoreSupplyToTransit(supplyId) {
         editingPaymentCtx = { mode: 'order', orderId: order.id, paymentIdx };
         document.getElementById('editPayOrderTitle').textContent = `по счёту № ${order.invoiceNum}`;
         document.getElementById('editPayAmount').value = Number(p.amount).toFixed(2);
-        document.getElementById('editPayDate').value = p.date || '';
+        _upgradeDateInputsToCalendar(); document.getElementById('editPayDate').value = _ruDateToIso(p.date || '') || _todayIsoDate();
         document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
         document.getElementById('editPayNote').value = p.note || '';
         const _epClient = findClientForOrder(order);
@@ -7638,7 +7659,7 @@ async function restoreSupplyToTransit(supplyId) {
         editingPaymentCtx = { mode: 'direct', clientIdx: window.activeClientCardIdx, directIdx };
         document.getElementById('editPayOrderTitle').textContent = '(аванс клиента)';
         document.getElementById('editPayAmount').value = Number(dp.amount).toFixed(2);
-        document.getElementById('editPayDate').value = dp.date || '';
+        _upgradeDateInputsToCalendar(); document.getElementById('editPayDate').value = _ruDateToIso(dp.date || '') || _todayIsoDate();
         document.getElementById('editPayDocNum').value = dp.docNum || 'п/п';
         document.getElementById('editPayNote').value = dp.note || '';
         const _dcCurr = dp.currency || (c.currency && ['BYN', 'RUB', 'EUR'].includes(c.currency) ? c.currency : 'BYN');
@@ -7678,7 +7699,7 @@ async function restoreSupplyToTransit(supplyId) {
     function saveEditedPayment() {
         if (!editingPaymentCtx) return;
         const newAmt = parseFloat(String(document.getElementById('editPayAmount').value).replace(',', '.'));
-        const newDate = document.getElementById('editPayDate').value.trim();
+        const newDate = _anyDateToRu(document.getElementById('editPayDate').value);
         const newDoc = document.getElementById('editPayDocNum').value.trim() || 'п/п';
         const newNote = document.getElementById('editPayNote').value.trim();
         const _epAccRaw = document.getElementById('editPayAccountSelect')?.value || '';
@@ -8809,7 +8830,7 @@ async function restoreSupplyToTransit(supplyId) {
         else if (window.activeSupplierCardIdx !== null && window.activeSupplierCardIdx !== undefined) sel.value = String(window.activeSupplierCardIdx);
         else sel.value = '0';
 
-        document.getElementById('supPayDate').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        _upgradeDateInputsToCalendar(); document.getElementById('supPayDate').value = _todayIsoDate();
         const _supMethodEl = document.getElementById('supPayMethod');
         if (_supMethodEl) _supMethodEl.dataset.pendingReset = '1';
         document.getElementById('supPayDocNum').value = '';
@@ -9022,7 +9043,7 @@ async function restoreSupplyToTransit(supplyId) {
         }
         const docNum = (document.getElementById('supPayDocNum').value || '').trim() || (methodRaw === 'Взаимозачёт' ? 'Акт' : 'п/п');
         const customNote = (document.getElementById('supPayNote').value || '').trim();
-        const dateStr = (document.getElementById('supPayDate').value || '').trim() || new Date().toLocaleString('ru-RU');
+        const dateStr = _anyDateToRu(document.getElementById('supPayDate').value || '') || new Date().toLocaleDateString('ru-RU');
         const allocMode = document.getElementById('supPayAllocMode')?.value || 'fifo';
 
         let remaining = paySum;
@@ -9268,7 +9289,7 @@ async function restoreSupplyToTransit(supplyId) {
         window._pendingSupplyProductUpdates = {};
         document.getElementById('supplyStatusSelect').value = 'in_transit';
         document.getElementById('supplyDocNumInput').value = '';
-        document.getElementById('supplyDateInput').value = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        _upgradeDateInputsToCalendar(); document.getElementById('supplyDateInput').value = _todayIsoDate();
         document.getElementById('supplyNoteInput').value = '';
         document.getElementById('supplyProdSearch').value = '';
         onSupplySupplierChange();
@@ -9529,7 +9550,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (!s) return;
         const status = document.getElementById('supplyStatusSelect').value || 'in_transit';
         const docNum = (document.getElementById('supplyDocNumInput').value || '').trim() || String((supplies.length || 0) + 1);
-        const dateStr = (document.getElementById('supplyDateInput').value || '').trim() || new Date().toLocaleString('ru-RU');
+        const dateStr = _anyDateToRu(document.getElementById('supplyDateInput').value || '') || new Date().toLocaleDateString('ru-RU');
         const note = (document.getElementById('supplyNoteInput').value || '').trim();
         const curr = s.currency || 'EUR';
 
@@ -9740,7 +9761,7 @@ let editingSupplyDraft = null;
                             `<div><span class="crm-muted">Поставщик:</span> <strong>${escapeHtml(d.supplierName)}</strong></div>` +
                             `<div style="grid-column: 2 / 4;"><span class="crm-muted">Получатель:</span> <strong>${escapeHtml(settings.companyName || '')}</strong></div>` +
                             `<div><label style="font-size:11px; margin-bottom:2px;">№ Накладной / инвойса</label><input type="text" id="draftSupDocNum" value="${escapeHtml(d.docNum)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
-                            `<div><label style="font-size:11px; margin-bottom:2px;">Дата документа</label><input type="text" id="draftSupDate" value="${escapeHtml(d.date)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
+                            `<div><label style="font-size:11px; margin-bottom:2px;">Дата документа</label><input type="date" id="draftSupDate" value="${escapeHtml(_ruDateToIso(d.date))}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
                             `<div><label style="font-size:11px; margin-bottom:2px;">№ ГТД</label><input type="text" id="draftSupGtdNum" value="${escapeHtml(d.gtdNum || '')}" ${disAttr} placeholder="14325/301126/0011779" style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
                         `</div>` +
                     `</div>` +
@@ -9780,7 +9801,7 @@ let editingSupplyDraft = null;
         if (gtdEl) editingSupplyDraft.gtdNum = gtdEl.value.trim();
         const noteEl = document.getElementById('draftSupNote');
         if (docEl) editingSupplyDraft.docNum = docEl.value.trim();
-        if (dateEl) editingSupplyDraft.date = dateEl.value.trim();
+        if (dateEl) editingSupplyDraft.date = _anyDateToRu(dateEl.value);
         if (noteEl) editingSupplyDraft.note = noteEl.value.trim();
     }
 
@@ -9960,7 +9981,7 @@ let editingSupplyDraft = null;
         editingPaymentCtx = { mode: 'sup_order', supplyId: sup.id, paymentIdx };
         document.getElementById('editPayOrderTitle').textContent = `по поставке № ${sup.docNum || sup.id} (${curr})`;
         document.getElementById('editPayAmount').value = Number(p.amount).toFixed(2);
-        document.getElementById('editPayDate').value = p.date || '';
+        _upgradeDateInputsToCalendar(); document.getElementById('editPayDate').value = _ruDateToIso(p.date || '') || _todayIsoDate();
         document.getElementById('editPayDocNum').value = p.docNum || 'п/п';
         document.getElementById('editPayNote').value = p.note || '';
         const _supInfo = typeof getSupplierPaidInfo === 'function' ? getSupplierPaidInfo(sup) : { total: Number(sup.totalAmount) || 0, paid: Number(sup.paidAmount) || 0, left: 0 };
@@ -9987,7 +10008,7 @@ let editingSupplyDraft = null;
         editingPaymentCtx = { mode: 'sup_direct', supplierIdx: window.activeSupplierCardIdx, directIdx };
         document.getElementById('editPayOrderTitle').textContent = `(предоплата поставщику, ${curr})`;
         document.getElementById('editPayAmount').value = Number(dp.amount).toFixed(2);
-        document.getElementById('editPayDate').value = dp.date || '';
+        _upgradeDateInputsToCalendar(); document.getElementById('editPayDate').value = _ruDateToIso(dp.date || '') || _todayIsoDate();
         document.getElementById('editPayDocNum').value = dp.docNum || 'п/п';
         document.getElementById('editPayNote').value = dp.note || '';
         const _sdCurr = dp.currency || curr;
@@ -14027,7 +14048,7 @@ function openAddExpenseModal() {
                 `</select>` +
             `</div>` +
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">` +
-                `<div><label style="font-size:12px; font-weight:600;">Дата *</label><input type="text" id="finExpDate" value="${todayStr}"></div>` +
+                `<div><label style="font-size:12px; font-weight:600;">Дата *</label><input type="date" id="finExpDate" value="${_todayIsoDate()}"></div>` +
                 `<div><label id="finExpAccLbl" style="font-size:12px; font-weight:600;">Счёт списания *</label><select id="finExpAcc">${accOpts}</select></div>` +
                 `<div id="finExpCatWrap"><div style="display:flex; justify-content:space-between; align-items:center;"><label style="font-size:12px; font-weight:600; margin:0;">Категория *</label><button type="button" onclick="openManageExpenseCategoriesModal()" style="background:none; border:none; color:#6F5145; font-size:11.5px; font-weight:600; cursor:pointer; padding:0;">+ Категория</button></div><select id="finExpCat" style="margin-top:4px;">${catOpts}</select></div>` +
                 `<div><label style="font-size:12px; font-weight:600;">Сумма *</label><input type="text" inputmode="decimal" id="finExpAmount" placeholder="0.00"></div>` +
@@ -14080,7 +14101,7 @@ async function submitAddExpenseModal() {
     expenses.push({
         id: Date.now(),
         kind: kind,
-        date: (document.getElementById('finExpDate')?.value || new Date().toLocaleDateString('ru-RU')).trim(),
+        date: _anyDateToRu(document.getElementById('finExpDate')?.value) || new Date().toLocaleDateString('ru-RU'),
         accountId: acc.id,
         currency: acc.currency,
         category: cat,
