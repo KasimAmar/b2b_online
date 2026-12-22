@@ -14508,7 +14508,20 @@ function computeMonthlyPnlData() {
             }
             m.rev += unitPriceByn * qty;
             const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(it.sku) : 0;
-            if (unitCostEur > 0) m.cost += unitCostEur * eurToBynRate * qty;
+            if (unitCostEur > 0) {
+                let skuGtdRate = 0;
+                const _skuKey = String(it.sku || '').trim().toLowerCase();
+                if (_skuKey && typeof supplies !== 'undefined' && Array.isArray(supplies)) {
+                    const _supMatch = supplies
+                        .filter(s => s && s.status !== 'deleted' && Number(s.costs && s.costs.gtdRate) > 1 && Number(s.costs && s.costs.gtdRate) < 20)
+                        .slice()
+                        .sort((a, b) => (b.id || 0) - (a.id || 0))
+                        .find(s => (s.items || []).some(si => String(si.sku || '').trim().toLowerCase() === _skuKey));
+                    if (_supMatch) skuGtdRate = Number(_supMatch.costs.gtdRate);
+                }
+                const costRateByn = skuGtdRate > 0 ? skuGtdRate : eurToBynRate;
+                m.cost += unitCostEur * costRateByn * qty;
+            }
         });
     });
 
