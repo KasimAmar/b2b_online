@@ -13321,7 +13321,18 @@ function computeSalesAnalyticsData(periodDays, deadDays) {
     const shippedOrders = (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled');
     shippedOrders.forEach(o => {
         const ordTs = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : 0);
-        const ordRate = Number(o.rate) || eurRate;
+        const oCurr = (typeof getOrderCurrency === 'function') ? getOrderCurrency(o) : (o.currency || 'BYN');
+        const rawOrdRate = Number(o.docRate || o.rate) || 0;
+        const fixedPnlRate = Number(o.pnlRateToByn) > 0 ? Number(o.pnlRateToByn) : 0;
+        let eurToBynRate = eurRate;
+        if (oCurr === 'BYN' && rawOrdRate > 0 && rawOrdRate < 20) {
+            eurToBynRate = rawOrdRate;
+        } else if (oCurr === 'EUR' && fixedPnlRate > 0 && fixedPnlRate < 20) {
+            eurToBynRate = fixedPnlRate;
+        } else if (oCurr === 'RUB' && fixedPnlRate > 0 && rawOrdRate > 1) {
+            const derived = rawOrdRate * fixedPnlRate;
+            if (derived > 1 && derived < 20) eurToBynRate = derived;
+        }
 
         (o.items || []).forEach(it => {
             const sku = String(it.sku || '').trim();
@@ -13344,14 +13355,31 @@ function computeSalesAnalyticsData(periodDays, deadDays) {
             const qty = Number(it.qty) > 0 ? Number(it.qty) : 0;
             if (qty <= 0) return;
 
-            // В сохранённых заказах it.price уже в BYN без НДС (со скидкой)
-            const unitPriceByn = Number(it.priceByn) > 0
+            // Конвертируем валютные накладные (RUB/EUR) в BYN так же, как в P&L
+            const unitPriceRaw = Number(it.priceByn) > 0
                 ? Number(it.priceByn)
                 : (Number(it.price) > 0 ? Number(it.price) : 0);
+            let unitPriceByn = unitPriceRaw;
+            if (oCurr !== 'BYN') {
+                if (fixedPnlRate > 0) {
+                    unitPriceByn = unitPriceRaw * fixedPnlRate;
+                } else {
+                    unitPriceByn = (typeof _finToByn === 'function') ? _finToByn(unitPriceRaw, oCurr) : unitPriceRaw;
+                }
+            }
             const rev = unitPriceByn * qty;
             const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(sku) : 0;
             const hasCost = unitCostEur > 0;
-            const cost = hasCost ? (unitCostEur * ordRate * qty) : 0;
+            let costRateByn = eurToBynRate;
+            if (hasCost && typeof supplies !== 'undefined' && Array.isArray(supplies)) {
+                const _supMatch = supplies
+                    .filter(s => s && s.status !== 'deleted' && Number(s.costs && s.costs.gtdRate) > 1 && Number(s.costs && s.costs.gtdRate) < 20)
+                    .slice()
+                    .sort((a, b) => (b.id || 0) - (a.id || 0))
+                    .find(s => (s.items || []).some(si => String(si.sku || '').trim().toLowerCase() === key));
+                if (_supMatch) costRateByn = Number(_supMatch.costs.gtdRate);
+            }
+            const cost = hasCost ? (unitCostEur * costRateByn * qty) : 0;
 
             if (!skuStats[key]) {
                 const prod = (products || []).find(p => String(p.sku || '').trim().toLowerCase() === key);
