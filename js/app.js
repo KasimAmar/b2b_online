@@ -6172,12 +6172,22 @@ async function restoreSupplyToTransit(supplyId) {
                     : 'Нет активных переплат';
             }
 
-            const shippedOrders = orders.filter(o => o.isShipped && o.status !== 'deleted');
-            const totalRev = shippedOrders.reduce((s, o) => s + (Number(o.totalWithVat) || 0), 0);
+            const _kpiOrderTotalByn = (o) => {
+                if (!o) return 0;
+                const val = Number(o.totalWithVat) || 0;
+                if (val === 0) return 0;
+                const oCurr = (typeof getOrderCurrency === 'function') ? getOrderCurrency(o) : (o.currency || 'BYN');
+                if (oCurr === 'BYN') return val;
+                const fixedRate = Number(o.pnlRateToByn) > 0 ? Number(o.pnlRateToByn) : 0;
+                if (fixedRate > 0) return val * fixedRate;
+                return (typeof _finToByn === 'function') ? _finToByn(val, oCurr) : val;
+            };
+            const shippedOrders = orders.filter(o => o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled');
+            const totalRev = shippedOrders.reduce((s, o) => s + _kpiOrderTotalByn(o), 0);
             const curMonthPrefix = new Date().toLocaleDateString('ru-RU', { month: '2-digit', year: 'numeric' });
             const monthRev = shippedOrders
                 .filter(o => String(o.shippedAt || o.date || '').includes(curMonthPrefix))
-                .reduce((s, o) => s + (Number(o.totalWithVat) || 0), 0);
+                .reduce((s, o) => s + _kpiOrderTotalByn(o), 0);
             const revEl = document.getElementById('crmAdminRevenueSum');
             const revSubEl = document.getElementById('crmAdminRevenueSub');
             if (revEl) revEl.innerHTML = `${totalRev.toFixed(2)}${BYN_ICON}`;
@@ -6230,9 +6240,9 @@ async function restoreSupplyToTransit(supplyId) {
                         // Живые мини-подписи для 6 KPI-карточек главной
                         const setSub = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
                         const nowTs = Date.now();
-                        const paidSumAll = (orders || []).filter(o => o && o.status === 'paid').reduce((s, o) => s + (Number(o.totalWithVat) || 0), 0);
+                        const paidSumAll = (orders || []).filter(o => o && o.status === 'paid').reduce((s, o) => s + _kpiOrderTotalByn(o), 0);
                         setSub('crmAdminPaidSub', paidSumAll > 0 ? `на ${paidSumAll.toFixed(2)} BYN` : 'Нет оплаченных');
-                        const resSumAll = (orders || []).filter(o => o && o.status === 'reserved' && !o.isShipped && o.expiresAt > nowTs).reduce((s, o) => s + (Number(o.totalWithVat) || 0), 0);
+                        const resSumAll = (orders || []).filter(o => o && o.status === 'reserved' && !o.isShipped && o.expiresAt > nowTs).reduce((s, o) => s + _kpiOrderTotalByn(o), 0);
                         setSub('crmAdminReserveSub', resSumAll > 0 ? `на ${resSumAll.toFixed(2)} BYN` : 'Резервов нет');
                         const lowCntKpi = (products || []).filter(p => {
                             const av = typeof getAvailableStock === 'function' ? (Number(getAvailableStock(p.sku)) || 0) : (Number(p.stock) || 0);
@@ -11852,7 +11862,36 @@ let editingSupplyDraft = null;
 
     function getOrderMarginInfo(orderOrDraft, netRevenueBynOverride = null) {
         const items = (orderOrDraft && Array.isArray(orderOrDraft.items)) ? orderOrDraft.items : [];
-        const rate = Number(orderOrDraft && orderOrDraft.rate) || Number(settings.eurRate) || 3.5;
+        const oCurr = (typeof getOrderCurrency === 'function')
+            ? getOrderCurrency(orderOrDraft)
+            : ((orderOrDraft && orderOrDraft.currency) || 'BYN');
+        const rawOrdRate = Number(orderOrDraft && (orderOrDraft.docRate || orderOrDraft.rate)) || 0;
+        const fixedPnlRate = Number(orderOrDraft && orderOrDraft.pnlRateToByn) > 0
+            ? Number(orderOrDraft.pnlRateToByn)
+            : 0;
+        let eurToBynRate = Number(settings.eurRate) || 3.5;
+        if (oCurr === 'BYN' && rawOrdRate > 0 && rawOrdRate < 20) {
+            eurToBynRate = rawOrdRate;
+        } else if (oCurr === 'EUR' && fixedPnlRate > 0 && fixedPnlRate < 20) {
+            eurToBynRate = fixedPnlRate;
+        } else if (oCurr === 'RUB' && fixedPnlRate > 0 && rawOrdRate > 1) {
+            const derived = rawOrdRate * fixedPnlRate;
+            if (derived > 1 && derived < 20) eurToBynRate = derived;
+        }
+        const toByn = (val) => {
+            const v = Number(val) || 0;
+            if (oCurr === 'BYN' || v === 0) return v;
+            if (fixedPnlRate > 0) return v * fixedPnlRate;
+            return (typeof _finToByn === 'function') ? _finToByn(v, oCurr) : v;
+        };
+
+        const sortedSuppliesForRate = (typeof supplies !== 'undefined' && Array.isArray(supplies))
+            ? supplies
+                .filter(s => s && s.status !== 'deleted' && Number(s.costs && s.costs.gtdRate) > 1 && Number(s.costs && s.costs.gtdRate) < 20)
+                .slice()
+                .sort((a, b) => (b.id || 0) - (a.id || 0))
+            : [];
+
         let costBynTotal = 0;
         let matchedRevByn = 0;
         let matchedCount = 0;
@@ -11865,18 +11904,25 @@ let editingSupplyDraft = null;
             const unitCostEur = getSkuLatestLandedCostEur(it.sku);
             if (unitCostEur <= 0) return;
             matchedCount++;
-            costBynTotal += unitCostEur * rate * qty;
-            // В черновике цена хранится в it.priceByn, а в сохранённом заказе — уже в it.price (BYN без НДС и со скидкой)
-            const unitPriceByn = Number(it.priceByn) > 0
+            const skuKey = String(it.sku || '').trim().toLowerCase();
+            let costRateByn = eurToBynRate;
+            if (skuKey && sortedSuppliesForRate.length > 0) {
+                const supMatch = sortedSuppliesForRate.find(s => (s.items || []).some(si => String(si.sku || '').trim().toLowerCase() === skuKey));
+                if (supMatch) costRateByn = Number(supMatch.costs.gtdRate);
+            }
+            costBynTotal += unitCostEur * costRateByn * qty;
+            // В черновике цена хранится в it.priceByn, а в сохранённом заказе — в it.price (в валюте заказа, без НДС)
+            const unitPriceRaw = Number(it.priceByn) > 0
                 ? Number(it.priceByn)
                 : (Number(it.price) > 0 ? Number(it.price) : 0);
+            const unitPriceByn = toByn(unitPriceRaw);
             if (unitPriceByn > 0) {
                 matchedRevByn += unitPriceByn * qty;
             }
         });
 
         const netRev = (matchedCount === totalCount && netRevenueBynOverride !== null)
-            ? Number(netRevenueBynOverride)
+            ? toByn(netRevenueBynOverride)
             : matchedRevByn;
         const profitByn = +(netRev - costBynTotal).toFixed(2);
         const marginPct = netRev > 0 ? ((profitByn / netRev) * 100) : 0;
