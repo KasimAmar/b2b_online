@@ -91,44 +91,80 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
     function closeConfirmModal(res) { document.getElementById('confirmModal').style.display = 'none'; if (confirmResolver) { confirmResolver(res); confirmResolver = null; } }
     let promptResolver = null;
+    let _textPromptResolver = null;
+    function _closeTextPromptModal(sub) {
+        const modal = document.getElementById('textPromptModal');
+        const inp = document.getElementById('textPromptInput');
+        const v = inp ? inp.value : '';
+        if (inp) inp.blur();
+        if (modal) modal.style.display = 'none';
+        if (_textPromptResolver) {
+            const r = _textPromptResolver;
+            _textPromptResolver = null;
+            r(sub ? v : null);
+        }
+    }
+    function _showTextPromptModal(t, title, inputType, placeholder, defaultValue) {
+        let modal = document.getElementById('textPromptModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'textPromptModal';
+            modal.className = 'modal';
+            modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:10000; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
+            modal.innerHTML =
+                '<div class="modal-content" style="background:#fff; border-radius:20px; max-width:440px; width:94vw; padding:26px 26px 22px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.22);">' +
+                    '<h3 id="textPromptTitle" style="margin:0 0 8px; font-size:20px; font-weight:700; color:#111;"></h3>' +
+                    '<p id="textPromptText" style="margin:0 0 16px; font-size:13.5px; color:#64748b; line-height:1.45;"></p>' +
+                    '<input id="textPromptInput" type="text" autocomplete="off" spellcheck="false" style="width:100%; height:44px; padding:0 14px; font-size:15px; border:1.5px solid #9b6f5c; border-radius:12px; outline:none; box-sizing:border-box; margin-bottom:16px; text-align:center; color:#111;">' +
+                    '<div style="display:flex; gap:10px; justify-content:center;">' +
+                        '<button type="button" class="btn btn-outline" style="flex:1; height:42px; border-radius:12px; font-weight:600;" onclick="_closeTextPromptModal(false)">Отмена</button>' +
+                        '<button type="button" class="btn" style="flex:1; height:42px; border-radius:12px; font-weight:600; background:#111; color:#fff; border-color:#111;" onclick="_closeTextPromptModal(true)">Подтвердить</button>' +
+                    '</div>' +
+                '</div>';
+            modal.addEventListener('click', (e) => { if (e.target === modal) _closeTextPromptModal(false); });
+            document.body.appendChild(modal);
+            const inpEl = document.getElementById('textPromptInput');
+            if (inpEl) {
+                inpEl.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') { e.preventDefault(); _closeTextPromptModal(true); }
+                    else if (e.key === 'Escape') { e.preventDefault(); _closeTextPromptModal(false); }
+                });
+            }
+        }
+        document.getElementById('textPromptTitle').textContent = title || 'Введите значение';
+        document.getElementById('textPromptText').textContent = t || '';
+        const inp = document.getElementById('textPromptInput');
+        if (inp) {
+            inp.type = (inputType === 'number') ? 'number' : 'text';
+            if (inputType === 'number') inp.setAttribute('step', 'any');
+            else inp.removeAttribute('step');
+            inp.placeholder = placeholder || '';
+            inp.value = defaultValue ?? '';
+        }
+        modal.style.display = 'flex';
+        if (inp) {
+            setTimeout(() => { inp.focus(); if (defaultValue) inp.select(); }, 120);
+        }
+        return new Promise(r => { _textPromptResolver = r; });
+    }
+
     function showPrompt(t, title = 'Вход для поставщика', inputType = 'password', placeholder = 'Введите пароль', defaultValue = '') {
+        // Для НЕ-парольных полей (причина аннулирования, суммы, коды) используем отдельное чистое окно без type="password",
+        // чтобы macOS никогда не оставлял раскладку заблокированной на английском (Secure Input).
+        if (inputType !== 'password') {
+            return _showTextPromptModal(t, title, inputType, placeholder, defaultValue);
+        }
         const modal = document.getElementById('promptModal');
         if (modal) modal.style.zIndex = '9999';
         document.getElementById('promptTitle').textContent = title;
         document.getElementById('promptText').textContent = t;
-
-        // Пересоздаём поле при смене type (например, password → text), чтобы macOS/браузер
-        // гарантированно снимал блокировку раскладки (Secure Input) и можно было писать по-русски.
-        let inp = document.getElementById('promptInput');
+        const inp = document.getElementById('promptInput');
         if (inp) {
-            if (inp.type !== inputType) {
-                const fresh = inp.cloneNode(false);
-                fresh.type = inputType;
-                fresh.setAttribute('autocomplete', inputType === 'password' ? 'current-password' : 'off');
-                fresh.setAttribute('inputmode', inputType === 'number' ? 'decimal' : 'text');
-                inp.replaceWith(fresh);
-                inp = fresh;
-            }
+            inp.type = 'password';
             inp.placeholder = placeholder;
             inp.value = defaultValue;
         }
-
-        // Обновляем подпись кнопки подтверждения (чтобы не было «Войти» при вводе текста)
-        if (modal) {
-            const btns = modal.querySelectorAll('button');
-            btns.forEach(b => {
-                const txt = String(b.textContent || '').trim();
-                if (txt === 'Войти' || txt === 'Подтвердить' || txt === 'ОК') {
-                    b.textContent = inputType === 'password' ? 'Войти' : 'Подтвердить';
-                }
-            });
-            // Прячем иконку замка для обычного текстового/числового ввода
-            const iconSvg = modal.querySelector('svg');
-            if (iconSvg && iconSvg.parentElement && iconSvg.parentElement.tagName === 'DIV') {
-                iconSvg.parentElement.style.display = inputType === 'password' ? '' : 'none';
-            }
-            modal.style.display = 'flex';
-        }
+        if (modal) modal.style.display = 'flex';
         if (inp) {
             setTimeout(() => { inp.focus(); if (defaultValue) inp.select(); }, 60);
         }
