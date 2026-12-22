@@ -391,7 +391,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (!order || order.stockDeducted) return false;
         order.items.forEach(item => {
             const prod = products.find(p => p.sku === item.sku);
-            if (prod) {
+            if (prod && !isServiceProduct(prod)) {
                 const toDeduct = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty);
                 prod.stock = Math.max(0, prod.stock - toDeduct);
             }
@@ -4810,7 +4810,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const preorderQty = d.isShipped ? 0 : Math.max(0, finalQty - avail);
             if (preorderQty > 0) hasPre = true;
 
-            if (shouldDeductNow && prod) {
+            if (shouldDeductNow && prod && !isServiceProduct(prod)) {
                 prod.stock = Math.max(0, (Number(prod.stock) || 0) - stockQty);
             }
             sumNoVat += it.priceByn * finalQty;
@@ -8900,7 +8900,7 @@ async function restoreSupplyToTransit(supplyId) {
         (sup.items || []).forEach(it => {
             const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
             if (prod) {
-                prod.stock = (Number(prod.stock) || 0) + (Number(it.qty) || 0);
+                if (!isServiceProduct(prod)) prod.stock = (Number(prod.stock) || 0) + (Number(it.qty) || 0);
                 if (it.cost > 0) { const _nc = +Number(it.cost).toFixed(3); if (Number(prod.lastCostPrice) > 0 && Math.abs(Number(prod.lastCostPrice) - _nc) > 0.009) prod.prevCostPrice = +Number(prod.lastCostPrice).toFixed(2); prod.lastCostPrice = _nc; }
             }
         });
@@ -10181,7 +10181,7 @@ let editingSupplyDraft = null;
         if (sup.status === 'received') {
             (sup.items || []).forEach(oldIt => {
                 const prod = products.find(p => String(p.sku).trim() === String(oldIt.sku).trim());
-                if (prod) {
+                if (prod && !isServiceProduct(prod)) {
                     prod.stock = Math.max(0, (Number(prod.stock) || 0) - (Number(oldIt.qty) || 0));
                 }
             });
@@ -10196,7 +10196,7 @@ let editingSupplyDraft = null;
             if (sup.status === 'received') {
                 const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
                 if (prod) {
-                    prod.stock = (Number(prod.stock) || 0) + finalQty;
+                    if (!isServiceProduct(prod)) prod.stock = (Number(prod.stock) || 0) + finalQty;
                     if (cost > 0) prod.lastCostPrice = cost;
                 }
             }
@@ -12045,6 +12045,16 @@ let editingSupplyDraft = null;
     })();
 
     /* === Загрузка поставки из Excel (Артикул | Кол-во | Цена или полный шаблон 6 колонок) + поле Уп. норма === */
+    function isServiceProduct(prodOrSku) {
+        const skuRaw = (prodOrSku && typeof prodOrSku === 'object') ? prodOrSku.sku : prodOrSku;
+        const skuKey = String(skuRaw || '').trim().toLowerCase();
+        if (skuKey === 'z99999ex00') return true;
+        const p = (prodOrSku && typeof prodOrSku === 'object')
+            ? prodOrSku
+            : (products || []).find(x => String(x.sku || '').trim().toLowerCase() === skuKey);
+        return Boolean(p && p.isService === true);
+    }
+
     async function recalculateAllStock() {
         const ok = await showConfirm(
             'Пересчитать остаток «На складе» по ВСЕМ товарам строго по документам?\n\nФормула: Приходы (статус «Приход на склад») − Отгрузки (проведённые накладные).',
@@ -12078,6 +12088,13 @@ let editingSupplyDraft = null;
         (products || []).forEach(p => {
             const k = String(p.sku || '').trim().toLowerCase();
             if (!k) return;
+            if (isServiceProduct(p)) {
+                if ((Number(p.stock) || 0) !== 0) {
+                    changed.push(`${p.sku}: ${Number(p.stock) || 0} → 0 (услуга)`);
+                    p.stock = 0;
+                }
+                return;
+            }
             const inc = incomingMap[k] || 0;
             const out = outgoingMap[k] || 0;
             const rawBal = inc - out;
