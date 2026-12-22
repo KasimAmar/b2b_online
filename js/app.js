@@ -1504,7 +1504,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 for (let r = 0; r < Math.min(rows.length, 5); r++) {
                     const row = rows[r] || [];
                     const idxS = row.findIndex(c => /артикул|sku|код/i.test(String(c || '')));
-                    const idxQ = row.findIndex(c => /кол|qty|заказ|шт/i.test(String(c || '')));
+                    const idxQ = row.findIndex(c => /кол|заяв|накл|приход|qty|quant|заказ|шт/i.test(String(c || '')));
                     if (idxS >= 0 && idxQ >= 0) { skuCol = idxS; qtyCol = idxQ; startRow = r + 1; break; }
                 }
                 const prodBySku = new Map((products || []).map(p => [String(p.sku || '').trim().toLowerCase(), p]));
@@ -11405,41 +11405,21 @@ let editingSupplyDraft = null;
     }
     function downloadOrderTemplateExcel() {
         if (!requireXlsx()) return;
-        const rows = [
-            ['Артикул', 'Количество', 'Наименование (необязательно)', 'Комментарий'],
-        ];
+        const rows = [['Артикул', 'Количество']];
         const sampleProds = (products || []).slice(0, 3);
         if (sampleProds.length > 0) {
-            sampleProds.forEach((p, idx) => {
-                rows.push([
-                    p.sku || '',
-                    0,
-                    p.name || '',
-                    idx === 0 ? 'Пример: укажите нужное количество (> 0)' : 'Строки с количеством 0 игнорируются'
-                ]);
+            sampleProds.forEach(p => {
+                rows.push([p.sku, 0]);
             });
         } else {
-            rows.push(['ART-001', 0, 'Название товара', 'Пример: укажите нужное количество (> 0)']);
+            rows.push(['ART-001', 0]);
         }
 
         const ws = XLSX.utils.aoa_to_sheet(rows);
-        ws['!cols'] = [{ wch: 24 }, { wch: 14 }, { wch: 42 }, { wch: 38 }];
+        ws['!cols'] = [{ wch: 24 }, { wch: 14 }];
 
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Заявка');
-
-        // Второй лист — актуальный справочник артикулов для удобного копирования
-        if (Array.isArray(products) && products.length > 0) {
-            const refRows = [['Артикул', 'Наименование', 'Ед.', 'Доступно на складе']];
-            products.forEach(p => {
-                const avail = typeof getAvailableStock === 'function' ? (Number(getAvailableStock(p.sku)) || 0) : (Number(p.stock) || 0);
-                refRows.push([p.sku || '', p.name || '', p.unit || 'шт.', avail]);
-            });
-            const wsRef = XLSX.utils.aoa_to_sheet(refRows);
-            wsRef['!cols'] = [{ wch: 24 }, { wch: 46 }, { wch: 8 }, { wch: 20 }];
-            XLSX.utils.book_append_sheet(wb, wsRef, 'Справочник артикулов');
-        }
-
         XLSX.writeFile(wb, 'Shablon_zakaza.xlsx');
     }
 
@@ -12059,7 +12039,7 @@ let editingSupplyDraft = null;
                 colSku = foundSku;
                 colName = row.findIndex((c, idx) => idx !== colSku && /наимен|назв|товар|описан|name|desc/i.test(String(c || '').trim()));
                 colUnit = row.findIndex((c, idx) => idx !== colSku && /^(ед\.?|единиц|unit|uom)/i.test(String(c || '').trim()));
-                colQty = row.findIndex((c, idx) => idx !== colSku && /кол|qty|quant|приход|заказ|шт/i.test(String(c || '').trim()));
+                colQty = row.findIndex((c, idx) => idx !== colSku && /кол|заяв|накл|qty|quant|приход|заказ|шт/i.test(String(c || '').trim()));
                 colPack = row.findIndex((c, idx) => idx !== colSku && /уп\.?\s*норм|норм.*уп|упаков|pack|кратн/i.test(String(c || '').trim()));
                 colPrice = row.findIndex((c, idx) => idx !== colSku && /цена|cost|price|стоим|прайс/i.test(String(c || '').trim()));
                 break;
@@ -12088,7 +12068,7 @@ let editingSupplyDraft = null;
                 colQty = colSku + 1;
                 colPrice = colSku + 2;
             } else if (colQty < 0) {
-                const candidate = [1, 2, 3].find(idx => idx !== colSku && idx !== colName && idx !== colUnit && idx !== colPack && idx !== colPrice);
+                const candidate = [colSku + 1, colSku + 2, 1, 2, 3, 4].find(idx => idx >= 0 && idx !== colSku && idx !== colName && idx !== colUnit && idx !== colPack && idx !== colPrice);
                 if (candidate !== undefined) colQty = candidate;
             } else if (colPrice < 0) {
                 const candidate = [2, 1, 3, 4, 5].find(idx => idx !== colSku && idx !== colName && idx !== colUnit && idx !== colPack && idx !== colQty);
