@@ -1087,8 +1087,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
                     if (window.crmUpdateStats) window.crmUpdateStats();
                     if (manualAlert) {
-                        const dateNote = settings.eurRateDate ? ` (на ${settings.eurRateDate})` : '';
-                        showNotice(`Курс обновлён из источника «${s.name}»: 1 EUR = ${settings.eurRate.toFixed(4)} BYN${dateNote}.`, 'Курс обновлён', '💱');
+                        const dateNote = settings.eurRateDate ? ` • на ${settings.eurRateDate}` : '';
+                        const rubNote = (Number(settings.rubRate) > 0) ? `\n1 RUB = ${Number(settings.rubRate).toFixed(4)} BYN` : '';
+                        showNotice(`Курсы обновлены (${s.name}${dateNote}):\n1 EUR = ${settings.eurRate.toFixed(4)} BYN${rubNote}`, 'Курсы обновлены', '💱');
                     }
                     return true;
                 } catch (err) {
@@ -5160,20 +5161,32 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const sWeb = String(settings.website || '').trim();
                 const sWebHref = sWeb ? (sWeb.startsWith('http') ? sWeb : 'https://' + sWeb) : '';
 
+                const copyBtn = (val, label) => {
+                    if (!val) return '';
+                    const safeVal = escapeJsStr(val);
+                    const safeLbl = escapeJsStr(label);
+                    return `<button type="button" onclick="copySupplierField('${safeVal}', '${safeLbl}')" title="Копировать ${escapeHtml(label)}" aria-label="Копировать ${escapeHtml(label)}" style="flex:0 0 auto; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border:1px solid rgba(0,0,0,0.1); background:#fff; color:#64748b; border-radius:8px; cursor:pointer; padding:0;" onmouseover="this.style.color='#2C2C2C'; this.style.borderColor='#9b6f5c';" onmouseout="this.style.color='#64748b'; this.style.borderColor='rgba(0,0,0,0.1)';"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button>`;
+                };
+                const makeRow = (label, innerHtml, copyVal) =>
+                    `<div class="crm-profile-item" style="display:flex; justify-content:space-between; align-items:center; gap:10px;">` +
+                        `<div style="min-width:0; flex:1 1 auto;"><small>${label}</small>${innerHtml}</div>` +
+                        copyBtn(copyVal, label.replace(/<[^>]+>/g, '').trim()) +
+                    `</div>`;
+
                 const leftItems = [
-                    `<div class="crm-profile-item"><small>Поставщик</small><strong>${escapeHtml(sName || '—')}</strong></div>`,
-                    sUnp ? `<div class="crm-profile-item"><small>УНП поставщика</small><strong>${escapeHtml(sUnp)}</strong></div>` : '',
-                    sLegal ? `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(sLegal)}</strong></div>` : '',
-                    sPostal ? `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(sPostal)}</strong></div>` : '',
-                    sWarehouse ? `<div class="crm-profile-item"><small>Адрес склада</small><strong>${escapeHtml(sWarehouse)}</strong></div>` : ''
+                    makeRow('Поставщик', `<strong>${escapeHtml(sName || '—')}</strong>`, sName),
+                    sUnp ? makeRow('УНП поставщика', `<strong>${escapeHtml(sUnp)}</strong>`, sUnp) : '',
+                    sLegal ? makeRow('Юридический адрес', `<strong>${escapeHtml(sLegal)}</strong>`, sLegal) : '',
+                    sPostal ? makeRow('Почтовый адрес', `<strong>${escapeHtml(sPostal)}</strong>`, sPostal) : '',
+                    sWarehouse ? makeRow('Адрес склада', `<strong>${escapeHtml(sWarehouse)}</strong>`, sWarehouse) : ''
                 ].filter(Boolean).join('');
 
                 const rightList = [
-                    accByn ? `<div class="crm-profile-item"><small>Расчётный счёт BYN${accBynBank ? ' • ' + escapeHtml(accBynBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong></div>` : '',
-                    accEur ? `<div class="crm-profile-item"><small>Расчётный счёт EUR${accEurBank ? ' • ' + escapeHtml(accEurBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong></div>` : '',
-                    accRub ? `<div class="crm-profile-item"><small>Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong></div>` : '',
-                    sPhone ? `<div class="crm-profile-item"><small>Телефон</small><strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong></div>` : '',
-                    sWeb ? `<div class="crm-profile-item"><small>Сайт</small><strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong></div>` : ''
+                    accByn ? makeRow(`Расчётный счёт BYN${accBynBank ? ' • ' + escapeHtml(accBynBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong>`, accByn) : '',
+                    accEur ? makeRow(`Расчётный счёт EUR${accEurBank ? ' • ' + escapeHtml(accEurBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong>`, accEur) : '',
+                    accRub ? makeRow(`Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong>`, accRub) : '',
+                    sPhone ? makeRow('Телефон', `<strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong>`, sPhone) : '',
+                    sWeb ? makeRow('Сайт', `<strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong>`, sWeb) : ''
                 ].filter(Boolean);
                 const accItems = rightList.join('') || `<div class="crm-profile-item"><small>Расчётные счета</small><strong>—</strong></div>`;
 
@@ -5185,6 +5198,35 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `</div>` +
                 `</div>`;
             })();
+    }
+
+    function copySupplierField(text, label) {
+        const val = String(text || '').trim();
+        if (!val) return;
+        const done = () => {
+            if (typeof showToast === 'function') showToast(`Скопировано (${label}): ${val}`, 'success');
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(val).then(done).catch(() => {
+                const ta = document.createElement('textarea');
+                ta.value = val;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); done(); } catch (e) {}
+                ta.remove();
+            });
+        } else {
+            const ta = document.createElement('textarea');
+            ta.value = val;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) {}
+            ta.remove();
+        }
     }
 
     async function cancelOrder(orderId) {
@@ -5874,29 +5916,30 @@ async function restoreSupplyToTransit(supplyId) {
             '<div class="crm-dashboard-banner" style="flex-wrap:wrap; gap:14px;">' +
                 '<div class="crm-banner-avatar">🏢</div>' +
                 '<div><h1 id="crmAdminWelcome">Панель управления поставщика</h1><p>Оперативная сводка по заказам, резервам и каталогу</p></div>' +
-                '<div style="margin-left:auto; z-index:1; display:flex; flex-direction:column; align-items:center; gap:8px;">' +
-                    '<div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.32); backdrop-filter:blur(6px); border-radius:999px; padding:6px 8px 6px 14px;">' +
-                        '<span style="font-size:12px; color:#e6f0ff; white-space:nowrap; min-width:68px;">EUR НБРБ:</span>' +
-                        '<input type="number" step="0.0001" id="adminEurRate" placeholder="3.5000" onchange="saveSidebarRate()" style="width:86px; min-height:30px; padding:4px 8px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
-                        '<span style="font-size:12px; color:#e6f0ff;">+</span>' +
-                        '<div style="position:relative; width:56px;">' +
-                            '<input type="number" step="0.1" id="adminRateMarkup" value="3" onchange="saveSidebarRate()" style="width:100%; min-height:30px; padding:4px 16px 4px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
-                            '<span style="position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:11px; font-weight:700; pointer-events:none;">%</span>' +
+                '<div style="margin-left:auto; z-index:1; display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.32); backdrop-filter:blur(6px); border-radius:18px; padding:6px 10px 6px 14px;">' +
+                    '<div style="display:flex; flex-direction:column; gap:5px;">' +
+                        '<div style="display:flex; align-items:center; gap:6px;">' +
+                            '<span style="font-size:11.5px; color:#f4ede8; white-space:nowrap; min-width:66px; font-weight:600;">EUR НБРБ:</span>' +
+                            '<input type="number" step="0.0001" id="adminEurRate" placeholder="3.5000" onchange="saveSidebarRate()" style="width:78px; min-height:24px; height:24px; padding:2px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.94); color:#111b35; font-size:12px; font-weight:700; text-align:center;">' +
+                            '<span style="font-size:11.5px; color:#f4ede8;">+</span>' +
+                            '<div style="position:relative; width:50px;">' +
+                                '<input type="number" step="0.1" id="adminRateMarkup" value="3" onchange="saveSidebarRate()" style="width:100%; min-height:24px; height:24px; padding:2px 15px 2px 5px; border-radius:999px; border:0; background:rgba(255,255,255,0.94); color:#111b35; font-size:12px; font-weight:700; text-align:center;">' +
+                                '<span style="position:absolute; right:6px; top:50%; transform:translateY(-50%); color:#64748b; font-size:10.5px; font-weight:700; pointer-events:none;">%</span>' +
+                            '</div>' +
+                            '<span id="effectiveRatePreview" style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; min-width:58px; text-align:center;"></span>' +
                         '</div>' +
-                        '<span id="effectiveRatePreview" style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; padding:0 4px; min-width:64px; text-align:center;"></span>' +
-                        '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
-                    '</div>' +
-                    '<div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.32); backdrop-filter:blur(6px); border-radius:999px; padding:6px 8px 6px 14px;">' +
-                        '<span style="font-size:12px; color:#e6f0ff; white-space:nowrap; min-width:68px;">RUB НБРБ:</span>' +
-                        '<input type="number" step="0.0001" id="adminRubRate" placeholder="0.0360" onchange="saveSidebarRate()" style="width:86px; min-height:30px; padding:4px 8px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
-                        '<span style="font-size:12px; color:#e6f0ff;">+</span>' +
-                        '<div style="position:relative; width:56px;">' +
-                            '<input type="number" step="0.1" id="adminRubRateMarkup" value="0" onchange="saveSidebarRate()" style="width:100%; min-height:30px; padding:4px 16px 4px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
-                            '<span style="position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:11px; font-weight:700; pointer-events:none;">%</span>' +
+                        '<div style="display:flex; align-items:center; gap:6px;">' +
+                            '<span style="font-size:11.5px; color:#f4ede8; white-space:nowrap; min-width:66px; font-weight:600;">RUB НБРБ:</span>' +
+                            '<input type="number" step="0.0001" id="adminRubRate" placeholder="0.0360" onchange="saveSidebarRate()" style="width:78px; min-height:24px; height:24px; padding:2px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.94); color:#111b35; font-size:12px; font-weight:700; text-align:center;">' +
+                            '<span style="font-size:11.5px; color:#f4ede8;">+</span>' +
+                            '<div style="position:relative; width:50px;">' +
+                                '<input type="number" step="0.1" id="adminRubRateMarkup" value="0" onchange="saveSidebarRate()" style="width:100%; min-height:24px; height:24px; padding:2px 15px 2px 5px; border-radius:999px; border:0; background:rgba(255,255,255,0.94); color:#111b35; font-size:12px; font-weight:700; text-align:center;">' +
+                                '<span style="position:absolute; right:6px; top:50%; transform:translateY(-50%); color:#64748b; font-size:10.5px; font-weight:700; pointer-events:none;">%</span>' +
+                            '</div>' +
+                            '<span id="effectiveRubRatePreview" style="font-size:12px; font-weight:800; color:#fff; white-space:nowrap; min-width:58px; text-align:center;"></span>' +
                         '</div>' +
-                        '<span id="effectiveRubRatePreview" style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; padding:0 4px; min-width:64px; text-align:center;"></span>' +
-                        '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
                     '</div>' +
+                    '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:11.5px; padding:0 12px; height:36px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
                 '</div>' +
             '</div>' +
             '<div class="crm-analytics-strip">' +
