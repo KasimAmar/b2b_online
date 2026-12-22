@@ -3984,6 +3984,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             status: order.status,
             currency: getOrderCurrency(order),
             vatRate: getOrderVatRate(order),
+            pnlRateToByn: Number(order.pnlRateToByn) > 0 ? Number(order.pnlRateToByn) : '',
             items: order.items.map(it => {
                 const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
                 const discFactor = 1 - docDiscount / 100;
@@ -4152,11 +4153,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                                 (!isReadOnly ? `<button type="button" class="btn btn-outline" style="height:24px; min-height:24px; max-height:24px; line-height:1; padding:0 8px; font-size:11px; font-weight:600; border-radius:6px; box-sizing:border-box;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                             `</div>` +
                         `</div>` +
-                        `<div style="display:grid; grid-template-columns: repeat(4, minmax(115px, 1fr)); gap:8px; margin-top:8px;">` +
+                        `<div style="display:grid; grid-template-columns: repeat(${d.currency !== 'BYN' ? 5 : 4}, minmax(105px, 1fr)); gap:8px; margin-top:8px;">` +
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Номер счёта</label><input type="text" id="draftInvNumInput" value="${escapeHtml(String(d.invoiceNum ?? ''))}" ${disAttr} placeholder="№ счёта" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px;"></div>` +
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата счёта</label><input type="date" id="draftDateInput" value="${escapeHtml(_ruDateToIso(d.date || ''))}" ${disAttr} style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;"></div>` +
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">№ ТТН / Накладной${d.isShipped ? ' *' : ''}</label><input type="text" id="draftTtnInput" value="${escapeHtml(d.ttnNumber)}" ${disAttr} placeholder="№ ТТН" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px;${d.isShipped && !String(d.ttnNumber || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата отгрузки${d.isShipped ? ' *' : ''}</label><input type="date" id="draftShipDateInput" value="${escapeHtml(_ruDateToIso(d.shippedAt || ''))}" ${disAttr} style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;${d.isShipped && !String(d.shippedAt || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
+                            (d.currency !== 'BYN'
+                                ? `<div><label style="font-size:10.5px; margin-bottom:2px; color:#92400e;" title="Фиксированный курс ${escapeHtml(d.currency)} → BYN на дату отгрузки для стабильного P&L">Курс → BYN (P&L)</label><input type="number" step="0.0001" id="draftPnlRateInput" value="${d.pnlRateToByn ? escapeHtml(String(d.pnlRateToByn)) : ''}" ${disAttr} placeholder="${escapeHtml(String(d.currency === 'RUB' ? (settings.rubRate || 0.0366) : (settings.eurRate || 3.5)))}" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px; border-color:#e7d5a8;"></div>`
+                                : '') +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
@@ -4341,6 +4345,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const shipDateEl = document.getElementById('draftShipDateInput');
         const noteEl = document.getElementById('draftNoteInput');
         if (rateEl && parseFloat(rateEl.value) > 0) editingOrderDraft.rate = parseFloat(rateEl.value);
+        const pnlRateEl = document.getElementById('draftPnlRateInput');
+        if (pnlRateEl) {
+            const pv = parseFloat(String(pnlRateEl.value).replace(',', '.'));
+            editingOrderDraft.pnlRateToByn = (pv > 0) ? pv : '';
+        }
         if (invNumEl) {
             const v = invNumEl.value.trim();
             if (v) editingOrderDraft.invoiceNum = /^\d+$/.test(v) ? parseInt(v, 10) : v;
@@ -4840,6 +4849,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             order.date = d.date;
         }
         order.docRate = d.rate;
+        if (d.currency && d.currency !== 'BYN' && Number(d.pnlRateToByn) > 0) {
+            order.pnlRateToByn = Number(d.pnlRateToByn);
+        } else if (d.pnlRateToByn === '') {
+            delete order.pnlRateToByn;
+        }
         order.docDiscount = d.discount;
         order.ttnNumber = d.ttnNumber;
         order.adminNote = d.note;
@@ -13835,8 +13849,54 @@ function hideLegacyBackupButtons() {
     if (oldHint) oldHint.style.display = 'none';
 }
 
+function dismissWeeklyBackupBanner() {
+    try { sessionStorage.setItem('b2b_backup_banner_dismissed', '1'); } catch (e) {}
+    const b = document.getElementById('crmWeeklyBackupBanner');
+    if (b) b.remove();
+}
+
+function ensureWeeklyBackupBanner() {
+    const existing = document.getElementById('crmWeeklyBackupBanner');
+    let dismissed = false;
+    try { dismissed = sessionStorage.getItem('b2b_backup_banner_dismissed') === '1'; } catch (e) {}
+    const isAdmin = (typeof currentRole !== 'undefined' ? currentRole === 'admin' : true);
+    if (!isAdmin || dismissed) {
+        if (existing) existing.remove();
+        return;
+    }
+    const raw = localStorage.getItem('b2b_last_backup_at');
+    let msg = '';
+    if (!raw) {
+        msg = 'Резервная копия базы ещё не создавалась.';
+    } else {
+        const ts = Number(raw) || Date.parse(raw) || 0;
+        const days = ts > 0 ? Math.floor((Date.now() - ts) / 86400000) : 0;
+        if (days < 7) {
+            if (existing) existing.remove();
+            return;
+        }
+        msg = `Последняя резервная копия была <strong>${days} дн. назад</strong>.`;
+    }
+    const host = document.getElementById('adminSection') || document.querySelector('.container') || document.body;
+    if (!host) return;
+    let banner = existing;
+    if (!banner) {
+        banner = document.createElement('div');
+        banner.id = 'crmWeeklyBackupBanner';
+        banner.style.cssText = 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin:0 0 12px; padding:10px 14px; background:#fffbeb; border:1px solid #f59e0b; border-radius:10px; font-size:13px; color:#78350f;';
+        host.insertBefore(banner, host.firstChild);
+    }
+    banner.innerHTML =
+        `<span>⚠️ ${msg} Скачайте свежий JSON-бэкап, чтобы не потерять данные.</span>` +
+        `<div style="display:flex; align-items:center; gap:8px;">` +
+            `<button type="button" class="btn btn-success crm-btn-xs" onclick="exportFullJsonBackup()">💾 Скачать копию (JSON)</button>` +
+            `<button type="button" class="btn btn-outline crm-btn-xs" onclick="dismissWeeklyBackupBanner()" title="Скрыть до перезагрузки страницы">✕</button>` +
+        `</div>`;
+}
+
 function updateCrmLastBackupHint() {
     hideLegacyBackupButtons();
+    ensureWeeklyBackupBanner();
     const el = document.getElementById('crmLastBackupHint');
     if (!el) return;
     const raw = localStorage.getItem('b2b_last_backup_at');
@@ -14018,9 +14078,9 @@ function openManageExpenseCategoriesModal() {
             const safeC = escapeHtml(c).replace(/'/g, '&#39;');
             return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#F7F5F3'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'transparent'}; border-radius:8px; font-size:13px;">` +
                 `<span style="flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(c)}">${escapeHtml(c)}</span>` +
-                `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L, показывать в блоке себестоимости/НДС">` +
+                `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L (показывать справочно)">` +
                     `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
-                    `В себест.` +
+                    `Не в P&L` +
                 `</label>` +
                 `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
             `</div>`;
@@ -14343,6 +14403,67 @@ function _finIsTaxOrVatExpense(e) {
     return /\bндс\b|01002|02202|сбор за то|тамож|министерство финансов/i.test(hay);
 }
 
+function _computeCurrencyConversionDiffs(expensesList) {
+    const outs = (expensesList || []).filter(e =>
+        e && e.kind === 'expense' && e.currency === 'BYN' &&
+        String(e.category || '').toLowerCase().includes('покупка валют')
+    );
+    const ins = (expensesList || []).filter(e =>
+        e && e.kind === 'income' && (e.currency === 'EUR' || e.currency === 'RUB')
+    );
+    const gtdPoints = (typeof supplies !== 'undefined' && Array.isArray(supplies) ? supplies : [])
+        .map(s => ({
+            ts: _saParseRuDateTs(s.receivedAt || s.date, 0),
+            rate: Number(s.costs && s.costs.gtdRate) || 0
+        }))
+        .filter(p => p.ts > 0 && p.rate > 1 && p.rate < 20);
+    const fallbackEur = Number(settings && settings.eurRate) || 3.5;
+    const fallbackRub = Number(settings && settings.rubRate) || 0.0366;
+
+    const rows = [];
+    let totalDiffByn = 0;
+    outs.forEach(o => {
+        const doc = String(o.docNum || '').trim();
+        if (!doc) return;
+        const oTs = _saParseRuDateTs(o.date, 0);
+        const match = ins.find(i => String(i.docNum || '').trim() === doc && Math.abs(_saParseRuDateTs(i.date, 0) - oTs) <= 5 * 86400000);
+        if (!match || !(Number(match.amount) > 0)) return;
+        const bynAmt = Number(o.amount) || 0;
+        const fxAmt = Number(match.amount) || 0;
+        const bankRate = bynAmt / fxAmt;
+        let refRate = match.currency === 'EUR' ? fallbackEur : fallbackRub;
+        let refLabel = 'тек. курс';
+        if (match.currency === 'EUR' && gtdPoints.length > 0 && oTs > 0) {
+            let best = gtdPoints[0], bestDist = Math.abs(gtdPoints[0].ts - oTs);
+            gtdPoints.forEach(p => {
+                const d = Math.abs(p.ts - oTs);
+                if (d < bestDist) { best = p; bestDist = d; }
+            });
+            if (bestDist <= 60 * 86400000) {
+                refRate = best.rate;
+                refLabel = 'курс ГТД';
+            }
+        }
+        // Положительное значение = переплата банку (расход), отрицательное = выгода (доход)
+        const diffByn = +((bankRate - refRate) * fxAmt).toFixed(2);
+        totalDiffByn += diffByn;
+        rows.push({
+            date: o.date || '',
+            monthKey: _finTsToMonthKey(oTs || Date.now()),
+            docNum: doc,
+            currency: match.currency,
+            fxAmount: fxAmt,
+            bynAmount: bynAmt,
+            bankRate: +bankRate.toFixed(4),
+            refRate: +refRate.toFixed(4),
+            refLabel,
+            diffByn
+        });
+    });
+    rows.sort((a, b) => _saParseRuDateTs(b.date, 0) - _saParseRuDateTs(a.date, 0));
+    return { rows, totalDiffByn: +totalDiffByn.toFixed(2) };
+}
+
 function computeMonthlyPnlData() {
     const { expenses } = ensureFinanceState();
     const eurRate = Number(settings && settings.eurRate) || 3.5;
@@ -14363,12 +14484,28 @@ function computeMonthlyPnlData() {
         m.ordersCount++;
         const oCurr = (typeof getOrderCurrency === 'function') ? getOrderCurrency(o) : (o.currency || 'BYN');
         const rawOrdRate = Number(o.docRate || o.rate) || 0;
-        const eurToBynRate = (oCurr === 'BYN' && rawOrdRate > 0 && rawOrdRate < 20) ? rawOrdRate : eurRate;
+        const fixedPnlRate = Number(o.pnlRateToByn) > 0 ? Number(o.pnlRateToByn) : 0;
+        let eurToBynRate = eurRate;
+        if (oCurr === 'BYN' && rawOrdRate > 0 && rawOrdRate < 20) {
+            eurToBynRate = rawOrdRate;
+        } else if (oCurr === 'EUR' && fixedPnlRate > 0 && fixedPnlRate < 20) {
+            eurToBynRate = fixedPnlRate;
+        } else if (oCurr === 'RUB' && fixedPnlRate > 0 && rawOrdRate > 1) {
+            const derived = rawOrdRate * fixedPnlRate;
+            if (derived > 1 && derived < 20) eurToBynRate = derived;
+        }
         (o.items || []).forEach(it => {
             const qty = Number(it.qty) > 0 ? Number(it.qty) : 0;
             if (qty <= 0) return;
             const unitPriceRaw = Number(it.priceByn) > 0 ? Number(it.priceByn) : (Number(it.price) > 0 ? Number(it.price) : 0);
-            const unitPriceByn = (typeof _finToByn === 'function') ? _finToByn(unitPriceRaw, oCurr) : unitPriceRaw;
+            let unitPriceByn = unitPriceRaw;
+            if (oCurr !== 'BYN') {
+                if (fixedPnlRate > 0) {
+                    unitPriceByn = unitPriceRaw * fixedPnlRate;
+                } else {
+                    unitPriceByn = (typeof _finToByn === 'function') ? _finToByn(unitPriceRaw, oCurr) : unitPriceRaw;
+                }
+            }
             m.rev += unitPriceByn * qty;
             const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(it.sku) : 0;
             if (unitCostEur > 0) m.cost += unitCostEur * eurToBynRate * qty;
@@ -14705,13 +14842,13 @@ function renderAdminFinancePage() {
                           (isCost
                               ? (_finIsTaxOrVatExpense(e)
                                   ? `<div style="font-size:10.5px; color:#b45309; font-weight:600; margin-top:2px;">НДС / таможня • в графике</div>`
-                                  : `<div style="font-size:10.5px; color:#64748b; margin-top:2px;">в себест. • в графике</div>`)
+                                  : `<div style="font-size:10.5px; color:#64748b; margin-top:2px;">не в P&L • справочно</div>`)
                               : '')));
             const toggleBtn = (isInc || isLinkedPay)
                 ? ''
                 : (isCost
                     ? `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Вернуть в расходы P&L" onclick="toggleExpenseInCostPrice(${e.id})">В P&L</button>`
-                    : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Отметить как затраты к приходу (не вычитать в P&L)" onclick="toggleExpenseInCostPrice(${e.id})">В себест.</button>`);
+                    : `<button type="button" class="btn btn-outline crm-btn-xs" style="margin-right:4px;" title="Не вычитать в чистой прибыли P&L (показывать справочно)" onclick="toggleExpenseInCostPrice(${e.id})">Не в P&L</button>`);
             const amtHtml = isInc
                 ? `<td class="price-cell crm-text-right" style="color:#065f46; font-weight:700;">+${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>`
                 : `<td class="price-cell crm-text-right" style="color:#991b1b; font-weight:700;">−${Number(e.amount || 0).toFixed(2)} ${escapeHtml(e.currency || acc.currency)}</td>`;
@@ -14869,6 +15006,28 @@ function renderAdminFinancePage() {
             (fInCost > 0
                 ? `<div style="margin-top:16px; padding-top:14px; border-top:1px dashed #e2e8f0;"><div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:10px;"><h4 style="margin:0; font-size:14px; color:#475569;">НДС, таможня и расходы в себестоимости <span style="font-size:11.5px; font-weight:400; color:#64748b;">(справочно — не вычитаются из прибыли повторно)</span></h4><strong style="font-size:13px; color:#92400e;">−${fInCost.toFixed(2)}${BYN_ICON}</strong></div>${costCatRows}</div>`
                 : '') +
+            (() => {
+                const fxData = _computeCurrencyConversionDiffs(expenses);
+                const fRows = fxData.rows.filter(r => (_finSelectedMonth === 'all' || r.monthKey === _finSelectedMonth) && (!minKey || r.monthKey >= minKey));
+                if (!fRows.length) return '';
+                const fDiff = +fRows.reduce((s, r) => s + r.diffByn, 0).toFixed(2);
+                const dColor = fDiff > 0 ? '#991b1b' : '#065f46';
+                const trs = fRows.map(r => `<tr>` +
+                    `<td class="crm-nowrap-sm">${escapeHtml(r.date)}</td>` +
+                    `<td>№${escapeHtml(r.docNum)}</td>` +
+                    `<td class="crm-text-right">${r.bynAmount.toFixed(2)} BYN → ${r.fxAmount.toFixed(2)} ${escapeHtml(r.currency)}</td>` +
+                    `<td class="crm-text-right">${r.bankRate.toFixed(4)}</td>` +
+                    `<td class="crm-text-right">${r.refRate.toFixed(4)} <span style="font-size:10.5px; color:#64748b;">(${escapeHtml(r.refLabel)})</span></td>` +
+                    `<td class="crm-text-right" style="color:${r.diffByn > 0 ? '#991b1b' : '#065f46'}; font-weight:600;">${r.diffByn > 0 ? '−' + r.diffByn.toFixed(2) : '+' + Math.abs(r.diffByn).toFixed(2)}${BYN_ICON}</td>` +
+                `</tr>`).join('');
+                return `<div style="margin-top:16px; padding-top:14px; border-top:1px dashed #e2e8f0;">` +
+                    `<div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px;">` +
+                        `<h4 style="margin:0; font-size:14px; color:#475569;">Курсовые разницы при покупке валюты <span style="font-size:11.5px; font-weight:400; color:#64748b;">(справочно: курс банка vs ближайший курс ГТД)</span></h4>` +
+                        `<strong style="font-size:13px; color:${dColor};">${fDiff > 0 ? '−' + fDiff.toFixed(2) : '+' + Math.abs(fDiff).toFixed(2)}${BYN_ICON}</strong>` +
+                    `</div>` +
+                    `<div style="overflow-x:auto;"><table style="font-size:12px;"><thead><tr><th>Дата</th><th>Док.</th><th class="crm-text-right">Операция</th><th class="crm-text-right">Курс банка</th><th class="crm-text-right">Ориентир</th><th class="crm-text-right">Разница</th></tr></thead><tbody>${trs}</tbody></table></div>` +
+                `</div>`;
+            })() +
         `</div>` +
         `<div class="card">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">` +
