@@ -7289,7 +7289,7 @@ async function restoreSupplyToTransit(supplyId) {
         const hours = settings.reserveHours ?? 48;
         const newOrder = {
             id: Date.now(), invoiceNum,
-            date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            date: manualInvDate || new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             clientId: c.id,
             currency: getOrderCurrency(c),
             vatRate: _anoSubVr,
