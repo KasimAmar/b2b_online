@@ -1914,7 +1914,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function ensureClientSaldoFilterBar() {
         const tbody = document.getElementById('clientsTableBody');
         if (!tbody) return;
+        const _anoCurr = getOrderCurrency(c);
+        const _anoIcon = getOrderCurrIcon(_anoCurr);
         const tbl = tbody.closest('table');
+        if (tbl) {
+            tbl.querySelectorAll('thead th').forEach(th => {
+                const t = th.textContent.trim();
+                if (/^ЦЕНА\s+(BYN|RUB)$/i.test(t)) th.textContent = `ЦЕНА ${_anoCurr}`;
+                else if (/^СУММА\s+(BYN|RUB)$/i.test(t)) th.textContent = `СУММА ${_anoCurr}`;
+            });
+        }
         const tblWrap = tbl && tbl.parentElement ? tbl.parentElement : tbl;
         if (!tblWrap || !tblWrap.parentElement) return;
         let bar = document.getElementById('clientSaldoFilterBar');
@@ -2279,6 +2288,30 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         document.addEventListener('DOMContentLoaded', stripUsdFromSupplierCurrencySelect);
     } else {
         setTimeout(stripUsdFromSupplierCurrencySelect, 0);
+    }
+
+    function getDefaultEurRubRate() {
+        const eur = Number(settings.eurRate) || 3.5;
+        const rub = Number(settings.rubRate) || 0.036;
+        return rub > 0 ? +(eur / rub).toFixed(4) : 95;
+    }
+
+    function getOrderCurrency(orderOrDraftOrClient) {
+        if (!orderOrDraftOrClient) return 'BYN';
+        if (orderOrDraftOrClient.currency && ['BYN', 'RUB', 'EUR'].includes(orderOrDraftOrClient.currency)) {
+            return orderOrDraftOrClient.currency;
+        }
+        const cl = (clients || []).find(c =>
+            (orderOrDraftOrClient.clientId !== undefined && orderOrDraftOrClient.clientId !== null && String(c.id) === String(orderOrDraftOrClient.clientId)) ||
+            (orderOrDraftOrClient.clientName && String(c.name || '').trim() === String(orderOrDraftOrClient.clientName || '').trim())
+        );
+        return (cl && ['BYN', 'RUB', 'EUR'].includes(cl.currency)) ? cl.currency : 'BYN';
+    }
+
+    function getOrderCurrIcon(curr) {
+        if (curr === 'RUB') return ' ₽';
+        if (curr === 'EUR') return ' €';
+        return BYN_ICON;
     }
 
     function getOrderVatRate(orderOrDraft) {
@@ -3301,7 +3334,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     return (rate > 0 ? `<strong>${eurVal.toFixed(2)} €</strong>` : '<span class="crm-muted">—</span>') +
                         `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${metaLine}</div>`;
                 })()}</td>
-                <td class="price-cell"><strong>${Number(o.totalWithVat || 0).toFixed(2)}${BYN_ICON}</strong></td>
+                <td class="price-cell"><strong>${Number(o.totalWithVat || 0).toFixed(2)}${getOrderCurrIcon(getOrderCurrency(o))}</strong></td>
                 <td>${statusHtml}${buildPreorderReadyBadgeHtml(o)}</td>
                 <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">${actionsHtml}</div></td>
             </tr>`;
@@ -3958,6 +3991,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             isShipped: Boolean(order.isShipped),
             wasShipped: Boolean(order.wasShipped),
             status: order.status,
+            currency: getOrderCurrency(order),
             vatRate: getOrderVatRate(order),
             items: order.items.map(it => {
                 const prod = products.find(p => String(p.sku).trim() === String(it.sku).trim());
@@ -4058,10 +4092,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { return sum + (s.items || []).filter(x => String(x.sku || '').trim().toLowerCase() === _k).reduce((ss, x) => ss + (Number(x.qty) || 0), 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.001" min="0" value="${discEur.toFixed(3)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
                 `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.001" min="0" value="${it.priceByn.toFixed(3)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
-                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
+                `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">${Math.round(getOrderVatRate(d) * 100)}%</td>` +
-                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
-                `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${BYN_ICON}</td>` +
+                `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
+                `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
                 `<td class="crm-text-center">${!isReadOnly ? `<button type="button" onclick="removeDraftItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
             `</tr>`;
 
@@ -4122,7 +4156,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         `</div>` +
                         `<div style="display:flex; align-items:flex-end; gap:8px; flex-wrap:wrap;">` +
                             `<div style="display:inline-flex; width:fit-content; max-width:100%; align-items:center; gap:6px; flex-wrap:wrap; background:#fff; border:1px solid #dbeafe; padding:4px 8px; border-radius:7px; height:32px; box-sizing:border-box;">` +
-                                `<span style="font-size:11px; font-weight:700; color:#2C2C2C;">Курс EUR/BYN:</span>` +
+                                `<span style="font-size:11px; font-weight:700; color:#2C2C2C;">Курс EUR/${getOrderCurrency(d)}:</span>` +
                                 `<input type="number" step="0.0001" id="draftDocRateInput" value="${d.rate}" ${disAttr} style="width:72px; min-height:24px; height:24px; max-height:24px; padding:0 5px; font-size:12px; font-weight:700; text-align:center; box-sizing:border-box;">` +
                                 (!isReadOnly ? `<button type="button" class="btn btn-outline" style="height:24px; min-height:24px; max-height:24px; line-height:1; padding:0 8px; font-size:11px; font-weight:600; border-radius:6px; box-sizing:border-box;" onclick="recalcDraftByRate()" title="Пересчитать цены по указанному курсу">Пересчитать</button>` : '') +
                             `</div>` +
@@ -4136,9 +4170,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
                         `<div class="crm-summary-row"><span class="crm-muted">Сумма EUR (с НДС):</span><strong>${sumEurWithVat.toFixed(2)} EUR</strong></div>` +
-                        `<div class="crm-summary-row"><span class="crm-muted">Сумма BYN (без НДС):</span><strong>${sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
-                        `<div class="crm-summary-row"><span class="crm-muted">НДС (${Math.round(_edVr * 100)}%):</span><strong>${vatByn.toFixed(2)}${BYN_ICON}</strong></div>` +
-                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong class="crm-primary">${totalBynVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">Сумма ${getOrderCurrency(d)} (без НДС):</span><strong>${sumBynNoVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</strong></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">НДС (${Math.round(_edVr * 100)}%):</span><strong>${vatByn.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong class="crm-primary">${totalBynVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</strong></div>` +
                         `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:var(--text-muted);"><span>Общий вес:</span><span>${totalWeight.toFixed(2)} кг</span></div>` +
                         (() => {
                             const m = getOrderMarginInfo(d, sumBynNoVat);
@@ -4155,7 +4189,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             (!isReadOnly ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
             `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
-                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">В пути</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена BYN</th><th class="crm-text-right">Сумма BYN</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
+                    `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">В пути</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена ${getOrderCurrency(d)}</th><th class="crm-text-right">Сумма ${getOrderCurrency(d)}</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
                     `<tbody>${rowsHtml || '<tr><td colspan="14" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
                 `</table>` +
 
@@ -4340,7 +4374,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         editingOrderDraft.clientName = cl.name;
         editingOrderDraft.delayDays = Number(cl.delayDays) || 0;
         editingOrderDraft.discount = Number(cl.discount) || 0;
+        const _prevCurr = editingOrderDraft.currency || 'BYN';
+        const _nextCurr = getOrderCurrency(cl);
+        editingOrderDraft.currency = _nextCurr;
         editingOrderDraft.vatRate = getOrderVatRate({ clientId: cl.id, clientName: cl.name });
+        if (_prevCurr !== _nextCurr) {
+            editingOrderDraft.rate = _nextCurr === 'RUB'
+                ? getDefaultEurRubRate()
+                : +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
+        }
         renderAdminOrderEditor();
     }
 
@@ -4795,6 +4837,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         });
 
         const _saveVr = getOrderVatRate(d);
+        order.currency = getOrderCurrency(d);
         order.vatRate = _saveVr;
         order.totalWithoutVat = +sumNoVat.toFixed(2);
         order.totalWithVat = +((+sumNoVat.toFixed(2)) * (1 + _saveVr)).toFixed(2);
@@ -6950,6 +6993,15 @@ async function restoreSupplyToTransit(supplyId) {
             delayOpt.disabled = !(c.delayDays > 0);
         }
         document.getElementById('adminOrderPayTerm').value = 'prepay';
+        const _anoCurr = getOrderCurrency(c);
+        const _anoRateInp = document.getElementById('adminOrderDocRate');
+        if (_anoRateInp) {
+            _anoRateInp.value = _anoCurr === 'RUB'
+                ? getDefaultEurRubRate()
+                : +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
+            const _anoLbl = _anoRateInp.parentElement ? _anoRateInp.parentElement.querySelector('label') : null;
+            if (_anoLbl) _anoLbl.textContent = _anoCurr === 'RUB' ? 'Курс EUR/RUB для счёта *' : 'Курс EUR/BYN для счёта *';
+        }
         renderAdminNewOrderProducts();
         updateAdminNewOrderTotals();
     }
@@ -7049,10 +7101,10 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td class="crm-text-center">${inTransitHtml}</td>` +
                 `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.001" min="0" value="${prices.eurWithVat.toFixed(3)}" onchange="setAdminOrderItemEur('${safeSku}', this.value, this)" style="width:78px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
                 `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.001" min="0" value="${prices.priceByn.toFixed(3)}" onchange="setAdminOrderItemByn('${safeSku}', this.value, this)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
-                `<td class="crm-text-right ano-row-sum" style="font-weight:700; white-space:nowrap;">${rowSum > 0 ? rowSum.toFixed(2) + BYN_ICON : '—'}</td>` +
+                `<td class="crm-text-right ano-row-sum" style="font-weight:700; white-space:nowrap;">${rowSum > 0 ? rowSum.toFixed(2) + _anoIcon : '—'}</td>` +
                 `<td class="crm-text-center" style="color:var(--text-muted); white-space:nowrap;">${Math.round(_anoVr * 100)}%</td>` +
-                `<td class="crm-text-right ano-row-vat" style="color:var(--text-muted); white-space:nowrap;">${rowSum > 0 ? rowVat.toFixed(2) + BYN_ICON : '—'}</td>` +
-                `<td class="crm-text-right ano-row-total" style="font-weight:700; color:var(--primary); white-space:nowrap;">${rowSum > 0 ? rowWithVat.toFixed(2) + BYN_ICON : '—'}</td>` +
+                `<td class="crm-text-right ano-row-vat" style="color:var(--text-muted); white-space:nowrap;">${rowSum > 0 ? rowVat.toFixed(2) + _anoIcon : '—'}</td>` +
+                `<td class="crm-text-right ano-row-total" style="font-weight:700; color:var(--primary); white-space:nowrap;">${rowSum > 0 ? rowWithVat.toFixed(2) + _anoIcon : '—'}</td>` +
             '</tr>';
         }).join('') + moreRow;
     }
@@ -7177,10 +7229,11 @@ async function restoreSupplyToTransit(supplyId) {
         document.getElementById('adminOrderItemsCount').textContent = count;
         const eurEl = document.getElementById('adminOrderSubEur');
         if (eurEl) eurEl.textContent = `${sumEur.toFixed(2)} €`;
-        document.getElementById('adminOrderSubTotal').innerHTML = `${sumNoVat.toFixed(2)}${BYN_ICON}`;
+        const _anoTotIcon = getOrderCurrIcon(getOrderCurrency(c));
+        document.getElementById('adminOrderSubTotal').innerHTML = `${sumNoVat.toFixed(2)}${_anoTotIcon}`;
         const vatEl = document.getElementById('adminOrderVatTotal');
-        if (vatEl) vatEl.innerHTML = `${vatSum.toFixed(2)}${BYN_ICON}`;
-        document.getElementById('adminOrderTotalVat').innerHTML = `${totalVat.toFixed(2)}${BYN_ICON}`;
+        if (vatEl) vatEl.innerHTML = `${vatSum.toFixed(2)}${_anoTotIcon}`;
+        document.getElementById('adminOrderTotalVat').innerHTML = `${totalVat.toFixed(2)}${_anoTotIcon}`;
         document.getElementById('adminCreateOrderBtn').disabled = count === 0;
     }
 
@@ -7238,6 +7291,7 @@ async function restoreSupplyToTransit(supplyId) {
             id: Date.now(), invoiceNum,
             date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             clientId: c.id,
+            currency: getOrderCurrency(c),
             vatRate: _anoSubVr,
             totalWithoutVat: +sumNoVat.toFixed(2),
             clientName: c.name, items: orderItems, totalWithVat,
