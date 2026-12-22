@@ -14361,14 +14361,17 @@ function computeMonthlyPnlData() {
         const mk = _finTsToMonthKey(ts || Date.now());
         const m = ensureM(mk);
         m.ordersCount++;
-        const ordRate = Number(o.rate) || eurRate;
+        const oCurr = (typeof getOrderCurrency === 'function') ? getOrderCurrency(o) : (o.currency || 'BYN');
+        const rawOrdRate = Number(o.docRate || o.rate) || 0;
+        const eurToBynRate = (oCurr === 'BYN' && rawOrdRate > 0 && rawOrdRate < 20) ? rawOrdRate : eurRate;
         (o.items || []).forEach(it => {
             const qty = Number(it.qty) > 0 ? Number(it.qty) : 0;
             if (qty <= 0) return;
-            const unitPriceByn = Number(it.priceByn) > 0 ? Number(it.priceByn) : (Number(it.price) > 0 ? Number(it.price) : 0);
+            const unitPriceRaw = Number(it.priceByn) > 0 ? Number(it.priceByn) : (Number(it.price) > 0 ? Number(it.price) : 0);
+            const unitPriceByn = (typeof _finToByn === 'function') ? _finToByn(unitPriceRaw, oCurr) : unitPriceRaw;
             m.rev += unitPriceByn * qty;
             const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(it.sku) : 0;
-            if (unitCostEur > 0) m.cost += unitCostEur * ordRate * qty;
+            if (unitCostEur > 0) m.cost += unitCostEur * eurToBynRate * qty;
         });
     });
 
