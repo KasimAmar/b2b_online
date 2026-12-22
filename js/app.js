@@ -387,15 +387,19 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         return Math.max(0, (Number(prod.stock) || 0) - reservedQty);
     }
 
-        function deductOrderStockOnce(order) {
+    function deductOrderStockOnce(order) {
         if (!order || order.stockDeducted) return false;
-        order.items.forEach(item => {
-            const prod = products.find(p => p.sku === item.sku);
+        (order.items || []).forEach(item => {
+            const qty = Number(item.qty) || 0;
+            const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === String(item.sku || '').trim().toLowerCase());
             if (prod && !isServiceProduct(prod)) {
-                const toDeduct = item.stockQty !== undefined ? Number(item.stockQty) : Number(item.qty);
-                prod.stock = Math.max(0, prod.stock - toDeduct);
+                prod.stock = Math.max(0, (Number(prod.stock) || 0) - qty);
             }
+            // При фактической отгрузке позиция целиком уходит со склада (включая ранее бывшие «под заказ»).
+            item.stockQty = qty;
+            item.preorderQty = 0;
         });
+        order.hasPreorder = false;
         order.stockDeducted = true;
         safeStorageSet('b2b_products', products);
         return true;
