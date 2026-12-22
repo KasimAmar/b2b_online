@@ -91,20 +91,58 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
     function closeConfirmModal(res) { document.getElementById('confirmModal').style.display = 'none'; if (confirmResolver) { confirmResolver(res); confirmResolver = null; } }
     let promptResolver = null;
-        function showPrompt(t, title = 'Вход для поставщика', inputType = 'password', placeholder = 'Введите пароль', defaultValue = '') {
-        const _top_promptModal = document.getElementById('promptModal'); if (_top_promptModal) _top_promptModal.style.zIndex = '9999';
+    function showPrompt(t, title = 'Вход для поставщика', inputType = 'password', placeholder = 'Введите пароль', defaultValue = '') {
+        const modal = document.getElementById('promptModal');
+        if (modal) modal.style.zIndex = '9999';
         document.getElementById('promptTitle').textContent = title;
         document.getElementById('promptText').textContent = t;
-        const inp = document.getElementById('promptInput');
-        inp.type = inputType;
-        inp.placeholder = placeholder;
-        inp.value = defaultValue;
-        document.getElementById('promptModal').style.display = 'flex';
-        setTimeout(() => { inp.focus(); if (defaultValue) inp.select(); }, 50);
+
+        // Пересоздаём поле при смене type (например, password → text), чтобы macOS/браузер
+        // гарантированно снимал блокировку раскладки (Secure Input) и можно было писать по-русски.
+        let inp = document.getElementById('promptInput');
+        if (inp) {
+            if (inp.type !== inputType) {
+                const fresh = inp.cloneNode(false);
+                fresh.type = inputType;
+                fresh.setAttribute('autocomplete', inputType === 'password' ? 'current-password' : 'off');
+                fresh.setAttribute('inputmode', inputType === 'number' ? 'decimal' : 'text');
+                inp.replaceWith(fresh);
+                inp = fresh;
+            }
+            inp.placeholder = placeholder;
+            inp.value = defaultValue;
+        }
+
+        // Обновляем подпись кнопки подтверждения (чтобы не было «Войти» при вводе текста)
+        if (modal) {
+            const btns = modal.querySelectorAll('button');
+            btns.forEach(b => {
+                const txt = String(b.textContent || '').trim();
+                if (txt === 'Войти' || txt === 'Подтвердить' || txt === 'ОК') {
+                    b.textContent = inputType === 'password' ? 'Войти' : 'Подтвердить';
+                }
+            });
+            // Прячем иконку замка для обычного текстового/числового ввода
+            const iconSvg = modal.querySelector('svg');
+            if (iconSvg && iconSvg.parentElement && iconSvg.parentElement.tagName === 'DIV') {
+                iconSvg.parentElement.style.display = inputType === 'password' ? '' : 'none';
+            }
+            modal.style.display = 'flex';
+        }
+        if (inp) {
+            setTimeout(() => { inp.focus(); if (defaultValue) inp.select(); }, 60);
+        }
         return new Promise(r => { promptResolver = r; });
     }
 
-    function closePromptModal(sub) { const v = document.getElementById('promptInput').value; document.getElementById('promptModal').style.display = 'none'; if (promptResolver) { promptResolver(sub ? v : null); promptResolver = null; } }
+    function closePromptModal(sub) {
+        const inp = document.getElementById('promptInput');
+        const v = inp ? inp.value : '';
+        if (inp) inp.blur();
+        const modal = document.getElementById('promptModal');
+        if (modal) modal.style.display = 'none';
+        if (promptResolver) { promptResolver(sub ? v : null); promptResolver = null; }
+    }
     async function hashCode(str) {
         const s = String(str ?? '');
         if (window.crypto && crypto.subtle) {
