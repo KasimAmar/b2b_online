@@ -2163,6 +2163,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (titleEl) titleEl.textContent = `👤 Редактирование клиента: ${c.name}`;
         const delBtn = document.getElementById('modalDeleteClientBtn');
         if (delBtn) delBtn.style.display = 'inline-flex';
+        const resetCodeBtn = document.getElementById('modalResetClientCodeBtn');
+        if (resetCodeBtn) resetCodeBtn.style.display = 'inline-flex';
         document.getElementById('clientFormModal').style.display = 'flex';
     }
 
@@ -2326,7 +2328,41 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function ensureClientCurrencyField() {
         const codeEl = document.getElementById('newClientCode');
         const codeGroup = codeEl ? (codeEl.closest('.form-group') || codeEl.parentElement) : null;
-        if (codeGroup) codeGroup.style.display = 'none';
+        if (codeGroup) {
+            codeGroup.style.display = '';
+            const lbl = codeGroup.querySelector('label[for="newClientCode"]') || codeGroup.querySelector('label');
+            if (lbl) lbl.textContent = '🔑 Пароль (код) для входа покупателя';
+            if (codeEl && !document.getElementById('modalResetClientCodeBtn')) {
+                const row = document.createElement('div');
+                row.style.cssText = 'display:flex; gap:6px; align-items:center;';
+                codeEl.parentNode.insertBefore(row, codeEl);
+                codeEl.style.flex = '1 1 auto';
+                codeEl.style.minWidth = '0';
+                row.appendChild(codeEl);
+                const rBtn = document.createElement('button');
+                rBtn.type = 'button';
+                rBtn.id = 'modalResetClientCodeBtn';
+                rBtn.className = 'btn btn-outline crm-btn-xs';
+                rBtn.style.cssText = 'white-space:nowrap; height:38px; padding:0 10px;';
+                rBtn.title = 'Сбросить пароль клиента на дефолтный временный код';
+                rBtn.textContent = '↺ Сбросить';
+                rBtn.onclick = async () => {
+                    const editId = document.getElementById('editClientId')?.value;
+                    if (!editId) return;
+                    const idx = clients.findIndex(cl => String(cl.id) === String(editId));
+                    if (idx < 0) return;
+                    await resetClientCodeToDefault(idx);
+                    const updated = clients[idx];
+                    if (updated && !updated.codeHash) {
+                        codeEl.value = updated.code || '';
+                        codeEl.placeholder = '1001';
+                        codeEl.disabled = false;
+                        codeEl.style.backgroundColor = '';
+                    }
+                };
+                row.appendChild(rBtn);
+            }
+        }
         if (document.getElementById('newClientCurrency')) return;
         const wrap = document.createElement('div');
         wrap.id = 'newClientCurrencyGroup';
@@ -6879,20 +6915,7 @@ async function restoreSupplyToTransit(supplyId) {
                     '</div>' +
 
                 '</div>' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">' +
-                    '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px;">' +
-                        '<span style="color:var(--text-muted); font-weight:600;">🔑 Вход в кабинет покупателя:</span>' +
-                        (c.codeHash
-                            ? '<span class="badge" style="background:#f3f4f6; color:#334155;">🔒 Пароль изменён клиентом</span>'
-                            : (c.code
-                                ? `<span style="background:#F7F5F3; border:1px solid rgba(0,0,0,0.08); border-radius:6px; padding:2px 10px; font-family:monospace; font-size:13.5px; font-weight:700; color:#2C2C2C;">${escapeHtml(c.code)}</span>`
-                                : '<span class="badge crm-badge-red">Пароль не задан</span>')) +
-                    '</div>' +
-                    '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
-                        `<button type="button" class="btn btn-outline crm-btn-sm" onclick="resetClientCode(${idx})">✎ Задать пароль</button>` +
-                        `<button type="button" class="btn btn-outline crm-btn-sm" onclick="resetClientCodeToDefault(${idx})" title="Сбросить пароль клиента на дефолтный временный код">↺ Сбросить на дефолтный</button>` +
-                    '</div>' +
-                '</div>' +
+
             '</div>' +
 
             '<div class="card" style="padding:16px 20px; margin-bottom:14px;">' +
