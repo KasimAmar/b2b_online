@@ -1180,7 +1180,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const newHash = await hashCode(c1);
         if (clients.some(c => c.id !== currentClient.id && (c.codeHash === newHash || c.code === c1))) { showNotice('Этот код недоступен, придумайте другую комбинацию.', 'Выберите другой код', '⚠️'); return; }
         const idx = clients.findIndex(c => c.id === currentClient.id);
-        if (idx >= 0) { clients[idx].codeHash = newHash; clients[idx].code = ''; currentClient = clients[idx]; safeStorageSet('b2b_clients', clients); renderClientsTable(); }
+        if (idx >= 0) { if (!clients[idx].defaultCode && clients[idx].code) clients[idx].defaultCode = String(clients[idx].code).trim(); clients[idx].codeHash = newHash; clients[idx].code = ''; currentClient = clients[idx]; safeStorageSet('b2b_clients', clients); renderClientsTable(); if (typeof renderClientCard === 'function' && window.activeClientCardIdx === idx) renderClientCard(); }
         closeChangeCodeModal(); showNotice('Ваш личный код доступа успешно установлен и зашифрован!', 'Код изменен', '✅');
     }
     function logoutBuyer() {
@@ -2470,17 +2470,51 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
 
     async function resetClientCode(idx) {
-        const c = clients[idx], newCode = await showPrompt(`Введите новый временный код доступа для «${c.name}»:`, 'Сброс кода клиента');
+        const c = clients[idx];
+        if (!c) return;
+        const newCode = await showPrompt(`Введите новый временный код/пароль для входа клиента «${c.name}»:`, 'Задать пароль клиента', 'text', 'Например: 1001 или Vist2025', c.code || c.defaultCode || '');
         if (!newCode || !newCode.trim()) return;
         const trimmed = newCode.trim();
         const newHash = await hashCode(trimmed);
         if (clients.some((cl, i) => i !== idx && (cl.codeHash ? cl.codeHash === newHash : String(cl.code || '').trim() === trimmed))) {
-            showNotice(`Код доступа «${trimmed}» уже используется другим клиентом. Укажите уникальный код.`, 'Дубликат кода', '⚠️');
+            showNotice(`Код/пароль «${trimmed}» уже используется другим клиентом. Укажите уникальный.`, 'Дубликат пароля', '⚠️');
             return;
         }
-        clients[idx].code = trimmed; clients[idx].codeHash = '';
-        safeStorageSet('b2b_clients', clients); renderClientsTable();
-        showNotice(`Личный код клиента «${c.name}» сброшен. Новый временный код: ${newCode.trim()}`, 'Код сброшен', '✅');
+        if (!clients[idx].defaultCode && !clients[idx].codeHash && clients[idx].code) {
+            clients[idx].defaultCode = String(clients[idx].code).trim();
+        }
+        clients[idx].code = trimmed;
+        clients[idx].codeHash = '';
+        safeStorageSet('b2b_clients', clients);
+        renderClientsTable();
+        if (typeof renderClientCard === 'function' && window.activeClientCardIdx === idx) renderClientCard();
+        showNotice(`Временный пароль клиента «${c.name}» установлен: ${trimmed}\n\nКлиент может войти по нему и затем сменить пароль на свой в личном кабинете.`, 'Пароль сохранён', '✅');
+    }
+    async function resetClientCodeToDefault(idx) {
+        const c = clients[idx];
+        if (!c) return;
+        const defCandidate = String(c.defaultCode || '').trim();
+        let targetCode = defCandidate;
+        if (!targetCode) {
+            targetCode = generateUniqueClientCode();
+        } else {
+            const defHash = await hashCode(targetCode);
+            const conflict = clients.some((cl, i) => i !== idx && (cl.codeHash ? cl.codeHash === defHash : String(cl.code || '').trim() === targetCode));
+            if (conflict) targetCode = generateUniqueClientCode();
+        }
+        const ok = await showConfirm(
+            `Сбросить пароль клиента «${c.name}» на дефолтный временный код «${targetCode}»?\n\nСтарый пароль клиента перестанет работать.`,
+            'Сброс пароля на дефолтный',
+            '↺'
+        );
+        if (!ok) return;
+        clients[idx].defaultCode = targetCode;
+        clients[idx].code = targetCode;
+        clients[idx].codeHash = '';
+        safeStorageSet('b2b_clients', clients);
+        renderClientsTable();
+        if (typeof renderClientCard === 'function' && window.activeClientCardIdx === idx) renderClientCard();
+        showNotice(`Пароль клиента «${c.name}» сброшен на дефолтный: ${targetCode}`, 'Пароль сброшен', '✅');
     }
     async function deleteClient(idx) {
         const c = clients[idx];
@@ -6844,6 +6878,20 @@ async function restoreSupplyToTransit(supplyId) {
                         (saldo > 0.009 ? `<button type="button" class="btn btn-outline crm-danger" onclick="refundClientBalance(${idx}, ${saldo.toFixed(2)})">Возврат предоплаты</button>` : '') +
                     '</div>' +
 
+                '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border);">' +
+                    '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:13px;">' +
+                        '<span style="color:var(--text-muted); font-weight:600;">🔑 Вход в кабинет покупателя:</span>' +
+                        (c.codeHash
+                            ? '<span class="badge" style="background:#f3f4f6; color:#334155;">🔒 Пароль изменён клиентом</span>'
+                            : (c.code
+                                ? `<span style="background:#F7F5F3; border:1px solid rgba(0,0,0,0.08); border-radius:6px; padding:2px 10px; font-family:monospace; font-size:13.5px; font-weight:700; color:#2C2C2C;">${escapeHtml(c.code)}</span>`
+                                : '<span class="badge crm-badge-red">Пароль не задан</span>')) +
+                    '</div>' +
+                    '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+                        `<button type="button" class="btn btn-outline crm-btn-sm" onclick="resetClientCode(${idx})">✎ Задать пароль</button>` +
+                        `<button type="button" class="btn btn-outline crm-btn-sm" onclick="resetClientCodeToDefault(${idx})" title="Сбросить пароль клиента на дефолтный временный код">↺ Сбросить на дефолтный</button>` +
+                    '</div>' +
                 '</div>' +
             '</div>' +
 
