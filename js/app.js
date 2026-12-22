@@ -1914,16 +1914,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function ensureClientSaldoFilterBar() {
         const tbody = document.getElementById('clientsTableBody');
         if (!tbody) return;
-        const _anoCurr = getOrderCurrency(c);
-        const _anoIcon = getOrderCurrIcon(_anoCurr);
         const tbl = tbody.closest('table');
-        if (tbl) {
-            tbl.querySelectorAll('thead th').forEach(th => {
-                const t = th.textContent.trim();
-                if (/^ЦЕНА\s+(BYN|RUB)$/i.test(t)) th.textContent = `ЦЕНА ${_anoCurr}`;
-                else if (/^СУММА\s+(BYN|RUB)$/i.test(t)) th.textContent = `СУММА ${_anoCurr}`;
-            });
-        }
         const tblWrap = tbl && tbl.parentElement ? tbl.parentElement : tbl;
         if (!tblWrap || !tblWrap.parentElement) return;
         let bar = document.getElementById('clientSaldoFilterBar');
@@ -7037,7 +7028,16 @@ async function restoreSupplyToTransit(supplyId) {
         const tbody = document.getElementById('adminOrderProductsBody');
         const c = getAdminOrderSelectedClient();
         if (!tbody || !c) return;
+        const _anoCurr = getOrderCurrency(c);
+        const _anoIcon = getOrderCurrIcon(_anoCurr);
         const tbl = tbody.closest('table');
+        if (tbl) {
+            tbl.querySelectorAll('thead th').forEach(th => {
+                const t = th.textContent.trim();
+                if (/^ЦЕНА\s+(BYN|RUB)$/i.test(t)) th.textContent = `ЦЕНА ${_anoCurr}`;
+                else if (/^СУММА\s+(BYN|RUB)$/i.test(t)) th.textContent = `СУММА ${_anoCurr}`;
+            });
+        }
         const theadRow = tbl ? tbl.querySelector('thead tr') : null;
         if (theadRow && theadRow.children.length !== 13) {
             theadRow.innerHTML =
