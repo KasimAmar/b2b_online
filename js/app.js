@@ -12044,6 +12044,182 @@ let editingSupplyDraft = null;
         return parsed;
     }
 
+    /* === Модалка ручного добавления отсутствующих артикулов при импорте из Excel === */
+    var _missingSkuQueueState = null;
+
+    function _ensureMissingSkuModal() {
+        let modal = document.getElementById('missingSkuQueueModal');
+        if (modal) return modal;
+        modal = document.createElement('div');
+        modal.id = 'missingSkuQueueModal';
+        modal.className = 'modal';
+        modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:10050; align-items:center; justify-content:center; padding:16px;';
+        modal.innerHTML =
+            '<div class="modal-content" style="background:#fff; border-radius:14px; width:100%; max-width:680px; padding:20px 24px; box-shadow:0 20px 60px rgba(0,0,0,0.22); max-height:92vh; overflow-y:auto;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px;">' +
+                    '<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">' +
+                        '<h3 style="margin:0; font-size:18px; color:#1e293b;">⚠️ Товара нет в каталоге</h3>' +
+                        '<span id="msqProgressBadge" style="background:#fef3c7; color:#92400e; font-size:12px; font-weight:700; padding:2px 10px; border-radius:999px;"></span>' +
+                    '</div>' +
+                    '<button type="button" onclick="closeMissingSkuModal()" style="background:none; border:none; font-size:22px; color:#64748b; cursor:pointer; line-height:1;">&times;</button>' +
+                '</div>' +
+                '<div id="msqBanner" style="background:#fffbeb; border:1px solid #fcd34d; border-radius:10px; padding:10px 14px; font-size:13px; color:#78350f; margin-bottom:14px; line-height:1.45;"></div>' +
+                '<div style="display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:10px 12px;">' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Артикул *</label><input type="text" id="msqSku" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div style="grid-column: span 2;"><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Наименование товара *</label><input type="text" id="msqName" placeholder="Введите название товара" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Базовая цена EUR (с НДС) *</label><input type="number" step="0.001" min="0" id="msqPrice" placeholder="0.000" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Остаток</label><input type="number" min="0" step="1" id="msqStock" value="0" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Ед. изм.</label><input type="text" id="msqUnit" value="шт." style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Вес 1 шт (кг)</label><input type="number" step="0.001" min="0" id="msqWeight" value="0" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Норма упаковки</label><input type="number" min="0" step="1" id="msqPackQty" placeholder="—" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                    '<div><label style="display:block; font-size:12px; font-weight:600; color:#475569; margin-bottom:4px;">Категория</label><input type="text" id="msqCategory" placeholder="Необязательно" style="width:100%; min-height:36px; padding:6px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; box-sizing:border-box;"></div>' +
+                '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; flex-wrap:wrap;">' +
+                    '<button type="button" onclick="saveMissingSkuAndContinue()" style="background:#0f172a; color:#fff; border:none; border-radius:8px; padding:10px 20px; font-size:13px; font-weight:700; cursor:pointer;">Сохранить товар и добавить</button>' +
+                    '<div style="display:flex; gap:8px;">' +
+                        '<button type="button" class="btn btn-outline" onclick="skipMissingSkuAndContinue()" style="padding:8px 14px; font-size:13px;">Пропустить</button>' +
+                        '<button type="button" class="btn btn-outline" onclick="closeMissingSkuModal()" style="padding:8px 14px; font-size:13px;">Закрыть</button>' +
+                    '</div>' +
+                '</div>' +
+            '</div>';
+        document.body.appendChild(modal);
+        return modal;
+    }
+
+    function _renderCurrentMissingSkuStep() {
+        const st = _missingSkuQueueState;
+        const modal = _ensureMissingSkuModal();
+        if (!st || st.index >= st.queue.length) {
+            modal.style.display = 'none';
+            const doneCb = st ? st.onComplete : null;
+            const summary = st ? { added: st.addedCount, skipped: st.skippedCount, found: st.foundCount } : null;
+            _missingSkuQueueState = null;
+            if (doneCb && summary) doneCb(summary);
+            return;
+        }
+        const entry = st.queue[st.index];
+        const totalQty = entry.rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+        const firstCost = entry.rows.find(r => r.cost > 0)?.cost || 0;
+        const firstRow = entry.rows[0] || {};
+
+        const badge = document.getElementById('msqProgressBadge');
+        if (badge) badge.textContent = `${st.index + 1} из ${st.queue.length}`;
+
+        const banner = document.getElementById('msqBanner');
+        if (banner) {
+            banner.innerHTML =
+                `Товара с артикулом <strong>${escapeHtml(entry.sku)}</strong> нет в каталоге — добавьте его вручную, чтобы он попал в базу и документ.` +
+                `<div style="margin-top:4px; font-size:12px; color:#92400e;">В файле Excel: строк — <strong>${entry.rows.length}</strong>, суммарное кол-во — <strong>${totalQty}</strong>${firstCost > 0 ? `, цена из файла — <strong>${firstCost.toFixed(3)}</strong>` : ''}.</div>`;
+        }
+
+        document.getElementById('msqSku').value = entry.sku;
+        document.getElementById('msqName').value = firstRow.nameFromFile || '';
+        document.getElementById('msqPrice').value = '';
+        document.getElementById('msqStock').value = '0';
+        document.getElementById('msqUnit').value = firstRow.unitFromFile || 'шт.';
+        document.getElementById('msqWeight').value = '0';
+        document.getElementById('msqPackQty').value = firstRow.packFromFile > 0 ? String(firstRow.packFromFile) : '';
+        document.getElementById('msqCategory').value = '';
+
+        modal.style.display = 'flex';
+        setTimeout(() => {
+            const nameEl = document.getElementById('msqName');
+            if (nameEl) nameEl.focus();
+        }, 40);
+    }
+
+    function _openMissingSkuQueueModal(queue, foundCount, onInsertProductRow, onComplete) {
+        if (!queue || queue.length === 0) {
+            if (onComplete) onComplete({ added: 0, skipped: 0, found: foundCount });
+            return;
+        }
+        _missingSkuQueueState = {
+            queue,
+            index: 0,
+            foundCount: foundCount || 0,
+            addedCount: 0,
+            skippedCount: 0,
+            onInsertProductRow,
+            onComplete
+        };
+        _renderCurrentMissingSkuStep();
+    }
+
+    function saveMissingSkuAndContinue() {
+        const st = _missingSkuQueueState;
+        if (!st || st.index >= st.queue.length) return;
+        const entry = st.queue[st.index];
+
+        const sku = String(document.getElementById('msqSku').value || '').trim();
+        const name = String(document.getElementById('msqName').value || '').trim();
+        const priceRaw = String(document.getElementById('msqPrice').value || '').replace(',', '.');
+        const price = Math.max(0, parseFloat(priceRaw) || 0);
+        const stock = Math.max(0, parseInt(document.getElementById('msqStock').value, 10) || 0);
+        const unit = String(document.getElementById('msqUnit').value || '').trim() || 'шт.';
+        const weightRaw = String(document.getElementById('msqWeight').value || '').replace(',', '.');
+        const weight = Math.max(0, parseFloat(weightRaw) || 0);
+        const packQty = Math.max(0, parseInt(document.getElementById('msqPackQty').value, 10) || 0);
+        const category = String(document.getElementById('msqCategory').value || '').trim() || 'Общий каталог';
+
+        if (!sku || !name) {
+            showNotice('Укажите артикул и наименование товара.', 'Обязательные поля', '⚠️');
+            return;
+        }
+
+        const dupIdx = products.findIndex(p => String(p.sku || '').trim().toLowerCase() === sku.toLowerCase());
+        let prod;
+        if (dupIdx >= 0) {
+            showNotice(`Артикул «${sku}» уже существует в каталоге («${products[dupIdx].name}»). Используем существующую карточку.`, 'Уже в каталоге', 'ℹ️');
+            prod = products[dupIdx];
+        } else {
+            prod = { sku, name, price: +price.toFixed(3), stock, category, unit, weight, packQty };
+            products.unshift(prod);
+            safeStorageSet('b2b_products', products);
+            if (typeof populateCategories === 'function') populateCategories();
+            if (typeof renderAdminProducts === 'function') renderAdminProducts();
+            if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+            if (currentClient && typeof renderCatalog === 'function') renderCatalog(true);
+        }
+
+        if (st.onInsertProductRow) {
+            entry.rows.forEach(row => st.onInsertProductRow(prod, row));
+            st.addedCount += entry.rows.length;
+        }
+        st.index++;
+        _renderCurrentMissingSkuStep();
+    }
+
+    function skipMissingSkuAndContinue() {
+        const st = _missingSkuQueueState;
+        if (!st || st.index >= st.queue.length) return;
+        st.skippedCount += st.queue[st.index].rows.length;
+        st.index++;
+        _renderCurrentMissingSkuStep();
+    }
+
+    function closeMissingSkuModal() {
+        const modal = document.getElementById('missingSkuQueueModal');
+        if (modal) modal.style.display = 'none';
+        const st = _missingSkuQueueState;
+        if (st) {
+            const remaining = st.queue.slice(st.index).reduce((s, e) => s + e.rows.length, 0);
+            const doneCb = st.onComplete;
+            const summary = { added: st.addedCount, skipped: st.skippedCount + remaining, found: st.foundCount };
+            _missingSkuQueueState = null;
+            if (doneCb) doneCb(summary);
+        }
+    }
+
+    function _groupMissingRows(missingRows) {
+        const map = new Map();
+        missingRows.forEach(row => {
+            const key = row.sku.toLowerCase();
+            if (!map.has(key)) map.set(key, { sku: row.sku, rows: [] });
+            map.get(key).rows.push(row);
+        });
+        return Array.from(map.values());
+    }
+
     function importSupplyFromExcel(e) {
         const file = e && e.target && e.target.files ? e.target.files[0] : null;
         if (!file) return;
@@ -12060,46 +12236,18 @@ let editingSupplyDraft = null;
                     return;
                 }
 
-                if (!window._pendingSupplyNewProducts) window._pendingSupplyNewProducts = {};
                 if (!window._pendingSupplyProductUpdates) window._pendingSupplyProductUpdates = {};
-                let loadedCount = 0;
-                let createdCount = 0;
-                const missingSkus = [];
+                let foundCount = 0;
+                const missingRows = [];
                 const importOrder = [];
                 const seenImportSkus = new Set();
 
-                parsed.forEach(({ sku, qty, cost, nameFromFile, unitFromFile, packFromFile }) => {
-                    const skuKey = sku.toLowerCase();
-                    let prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
-                    if (!prod) {
-                        if (window._pendingSupplyNewProducts[skuKey]) {
-                            prod = window._pendingSupplyNewProducts[skuKey];
-                            if (packFromFile > 0 && Number(prod.packQty) !== packFromFile) prod.packQty = packFromFile;
-                            if (!prod.unit && unitFromFile) prod.unit = unitFromFile;
-                        } else {
-                            prod = {
-                                sku,
-                                name: nameFromFile || sku,
-                                price: 0,
-                                lastCostPrice: cost > 0 ? cost : 0,
-                                stock: 0,
-                                unit: unitFromFile || 'шт.',
-                                packQty: packFromFile || 0,
-                                category: 'Общий каталог',
-                                weight: 0,
-                                _isDraftNew: true
-                            };
-                            window._pendingSupplyNewProducts[skuKey] = prod;
-                            createdCount++;
-                            missingSkus.push(sku);
-                        }
-                    } else {
-                        // Если товар найден в каталоге — описание, ед. изм. и норма упаковки берутся из базы
-                        const upd = window._pendingSupplyProductUpdates[skuKey] || {};
-                        if (packFromFile > 0 && Number(prod.packQty) !== packFromFile && !(Number(prod.packQty) > 0)) upd.packQty = packFromFile;
-                        if (!prod.unit && unitFromFile) upd.unit = unitFromFile;
-                        if (Object.keys(upd).length > 0) window._pendingSupplyProductUpdates[skuKey] = upd;
-                    }
+                const addProdRowToCart = (prod, { qty, cost, unitFromFile, packFromFile }) => {
+                    const skuKey = String(prod.sku || '').trim().toLowerCase();
+                    const upd = window._pendingSupplyProductUpdates[skuKey] || {};
+                    if (packFromFile > 0 && Number(prod.packQty) !== packFromFile && !(Number(prod.packQty) > 0)) upd.packQty = packFromFile;
+                    if (!prod.unit && unitFromFile) upd.unit = unitFromFile;
+                    if (Object.keys(upd).length > 0) window._pendingSupplyProductUpdates[skuKey] = upd;
 
                     const realSku = prod.sku;
                     const finalCost = cost > 0 ? cost : (Number(prod.lastCostPrice ?? 0) || 0);
@@ -12114,21 +12262,40 @@ let editingSupplyDraft = null;
                         seenImportSkus.add(realSkuKey);
                         importOrder.push(realSku);
                     }
-                    loadedCount++;
+                };
+
+                parsed.forEach((row) => {
+                    const skuKey = row.sku.toLowerCase();
+                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+                    if (prod) {
+                        addProdRowToCart(prod, row);
+                        foundCount++;
+                    } else {
+                        missingRows.push(row);
+                    }
                 });
 
-                if (importOrder.length > 0) {
-                    window._lastSupplyImportOrder = importOrder;
-                }
+                if (importOrder.length > 0) window._lastSupplyImportOrder = importOrder;
                 renderSupplyProductsList();
                 updateSupplyTotals();
 
-                let msg = `Загружено позиций из Excel: ${loadedCount}.`;
-                if (createdCount > 0) {
-                    const preview = missingSkus.slice(0, 5).join(', ') + (missingSkus.length > 5 ? ` и ещё ${missingSkus.length - 5}` : '');
-                    msg += ` Новых артикулов (нет в каталоге): ${createdCount} (${preview}).`;
+                const missingQueue = _groupMissingRows(missingRows);
+                if (missingQueue.length === 0) {
+                    showNotice(`Загружено позиций из Excel: ${foundCount}.`, 'Excel загружен', '✅');
+                } else {
+                    _openMissingSkuQueueModal(missingQueue, foundCount, (prod, row) => {
+                        addProdRowToCart(prod, row);
+                    }, (summary) => {
+                        if (importOrder.length > 0) window._lastSupplyImportOrder = importOrder;
+                        renderSupplyProductsList();
+                        updateSupplyTotals();
+                        showNotice(
+                            `Загружено из каталога: ${summary.found}.${summary.added > 0 ? ` Добавлено вручную: ${summary.added}.` : ''}${summary.skipped > 0 ? ` Пропущено: ${summary.skipped}.` : ''}`,
+                            'Excel загружен',
+                            summary.skipped > 0 ? 'ℹ️' : '✅'
+                        );
+                    });
                 }
-                showNotice(msg, 'Excel загружен', '✅');
             } catch (err) {
                 console.error(err);
                 showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
@@ -12160,37 +12327,147 @@ let editingSupplyDraft = null;
 
                 syncDraftSupplyMeta();
                 const isReceived = editingSupplyDraft.status === 'received';
-                const missingSkus = [];
-                let loadedCount = 0;
+                const missingRows = [];
+                let foundCount = 0;
 
-                parsed.forEach(({ sku, qty, cost, nameFromFile, unitFromFile }) => {
-                    const skuKey = sku.toLowerCase();
-                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
-                    if (!prod) missingSkus.push(sku);
-
-                    const realSku = prod ? prod.sku : sku;
-                    const realName = prod ? (prod.name || sku) : (nameFromFile || sku);
-                    const realUnit = prod ? (prod.unit || 'шт.') : (unitFromFile || 'шт.');
-                    const finalCost = cost > 0 ? cost : (prod ? (Number(prod.lastCostPrice ?? 0) || 0) : 0);
-
+                const pushProdRowToDraft = (prod, { qty, cost }) => {
+                    const finalCost = cost > 0 ? cost : (Number(prod.lastCostPrice ?? 0) || 0);
                     editingSupplyDraft.items.push({
-                        sku: realSku,
-                        name: realName,
-                        unit: realUnit,
+                        sku: prod.sku,
+                        name: prod.name || prod.sku,
+                        unit: prod.unit || 'шт.',
                         reqQty: qty,
                         qty: isReceived ? qty : 0,
                         cost: +Number(finalCost || 0).toFixed(3)
                     });
-                    loadedCount++;
+                };
+
+                parsed.forEach((row) => {
+                    const skuKey = row.sku.toLowerCase();
+                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+                    if (prod) {
+                        pushProdRowToDraft(prod, row);
+                        foundCount++;
+                    } else {
+                        missingRows.push(row);
+                    }
                 });
 
                 renderSupplyDetailEditor();
-                let msg = `Добавлено строк из Excel: ${loadedCount}. Описание и норма упаковки подтянуты из каталога.`;
-                if (missingSkus.length > 0) {
-                    const preview = missingSkus.slice(0, 5).join(', ') + (missingSkus.length > 5 ? ` и ещё ${missingSkus.length - 5}` : '');
-                    msg += `\nНе найдены в каталоге: ${missingSkus.length} (${preview}).`;
+                const missingQueue = _groupMissingRows(missingRows);
+                if (missingQueue.length === 0) {
+                    showNotice(`Добавлено строк из Excel: ${foundCount}. Описание и норма упаковки подтянуты из каталога.`, 'Excel загружен', '✅');
+                } else {
+                    _openMissingSkuQueueModal(missingQueue, foundCount, (prod, row) => {
+                        pushProdRowToDraft(prod, row);
+                    }, (summary) => {
+                        renderSupplyDetailEditor();
+                        showNotice(
+                            `Добавлено из каталога: ${summary.found}.${summary.added > 0 ? ` Создано и добавлено вручную: ${summary.added}.` : ''}${summary.skipped > 0 ? ` Пропущено: ${summary.skipped}.` : ''}`,
+                            'Excel загружен',
+                            summary.skipped > 0 ? 'ℹ️' : '✅'
+                        );
+                    });
                 }
-                showNotice(msg, 'Excel загружен', '✅');
+            } catch (err) {
+                console.error(err);
+                showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
+            } finally {
+                e.target.value = '';
+            }
+        }, (err) => {
+            console.error(err);
+            showNotice('Не удалось прочитать файл Excel. Проверьте формат (.xlsx / .xls / .csv).', 'Ошибка файла', '⚠️');
+            e.target.value = '';
+        });
+    }
+
+    function importDraftOrderFromExcel(e) {
+        const file = e && e.target && e.target.files ? e.target.files[0] : null;
+        if (!file || !editingOrderDraft) return;
+        if (!requireXlsx()) { e.target.value = ''; return; }
+        _readExcelWorkbookFromFile(file, (rows) => {
+            try {
+                if (!rows || rows.length === 0) {
+                    showNotice('Файл Excel пуст.', 'Нет данных', '⚠️');
+                    return;
+                }
+                let priceIsEur = false;
+                for (let r = 0; r < Math.min(15, rows.length); r++) {
+                    const row = rows[r] || [];
+                    if (row.some(c => /артикул|sku|код|part\s*(no|num)?|item\s*code/i.test(String(c || '').trim()))) {
+                        const priceCell = row.find(c => /цена|cost|price|стоим|прайс/i.test(String(c || '').trim()));
+                        if (priceCell && /eur|евро|€/i.test(String(priceCell))) priceIsEur = true;
+                        break;
+                    }
+                }
+
+                const parsed = _parseSupplyExcelRows(rows);
+                if (parsed.length === 0) {
+                    showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Кол-во, Цена.', 'Пустая загрузка', '⚠️');
+                    return;
+                }
+
+                syncDraftMetaFromInputs();
+                const d = editingOrderDraft;
+                const rate = Number(d.rate) || 1;
+                const discFactor = 1 - (Number(d.discount) || 0) / 100;
+                const missingRows = [];
+                let foundCount = 0;
+
+                const pushProdRowToOrder = (prod, { qty, cost }) => {
+                    let baseEur = Number(prod.price) || 0;
+                    let priceByn = calcClientPriceBynNoVat(prod.price, d.discount, rate);
+                    if (cost > 0) {
+                        if (priceIsEur) {
+                            const eurWithVat = +cost.toFixed(3);
+                            baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                            priceByn = +((eurWithVat / 1.2) * rate).toFixed(3);
+                        } else {
+                            priceByn = +cost.toFixed(3);
+                            const eurWithVat = +((priceByn * 1.2) / rate).toFixed(2);
+                            baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                        }
+                    }
+                    d.items.push({
+                        sku: prod.sku,
+                        name: prod.name || prod.sku,
+                        unit: prod.unit || 'шт.',
+                        reqQty: qty,
+                        qty: qty,
+                        baseEur: baseEur,
+                        priceByn: priceByn,
+                        weight: Number(prod.weight) || 0
+                    });
+                };
+
+                parsed.forEach((row) => {
+                    const skuKey = row.sku.toLowerCase();
+                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+                    if (prod) {
+                        pushProdRowToOrder(prod, row);
+                        foundCount++;
+                    } else {
+                        missingRows.push(row);
+                    }
+                });
+
+                renderAdminOrderEditor();
+                const missingQueue = _groupMissingRows(missingRows);
+                if (missingQueue.length === 0) {
+                    showNotice(`Добавлено строк из Excel: ${foundCount} (цены: ${priceIsEur ? 'EUR с НДС' : 'BYN без НДС / из прайса'}). Описание и норма упаковки подтянуты из каталога.`, 'Excel загружен', '✅');
+                } else {
+                    _openMissingSkuQueueModal(missingQueue, foundCount, (prod, row) => {
+                        pushProdRowToOrder(prod, row);
+                    }, (summary) => {
+                        renderAdminOrderEditor();
+                        showNotice(
+                            `Добавлено из каталога: ${summary.found}.${summary.added > 0 ? ` Создано и добавлено вручную: ${summary.added}.` : ''}${summary.skipped > 0 ? ` Пропущено: ${summary.skipped}.` : ''}`,
+                            'Excel загружен',
+                            summary.skipped > 0 ? 'ℹ️' : '✅'
+                        );
+                    });
+                }
             } catch (err) {
                 console.error(err);
                 showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
