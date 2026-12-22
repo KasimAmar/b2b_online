@@ -3697,9 +3697,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (!tbody || !currentClient) return;
         syncBuyerSharedTableCols(tbody);
         const now = Date.now();
-        const clientOrders = orders.filter(
-            o => isOrderForClient(o, currentClient) && o.status !== 'deleted'
-        );
+        const clientOrders = orders
+            .filter(o => isOrderForClient(o, currentClient) && o.status !== 'deleted')
+            .sort((a, b) => {
+                const ta = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(a.date, Number(a.id) || 0) : (Number(a.id) || 0);
+                const tb = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(b.date, Number(b.id) || 0) : (Number(b.id) || 0);
+                if (tb !== ta) return tb - ta;
+                return (Number(b.invoiceNum) || Number(b.id) || 0) - (Number(a.invoiceNum) || Number(a.id) || 0);
+            });
 
         if (clientOrders.length === 0) {
             tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
