@@ -14061,6 +14061,86 @@ function _refreshExpenseCategoryDropdowns(selectVal) {
     }
     if (_finTab === 'expenses') renderAdminFinancePage();
 }
+let _editingCustomExpenseCatIdx = -1;
+function startEditCustomExpenseCategory(idx) {
+    _editingCustomExpenseCatIdx = idx;
+    openManageExpenseCategoriesModal();
+    const inp = document.getElementById('finEditCatInput');
+    if (inp) {
+        setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    }
+}
+function cancelEditCustomExpenseCategory() {
+    _editingCustomExpenseCatIdx = -1;
+    openManageExpenseCategoriesModal();
+}
+function saveEditCustomExpenseCategory(idx) {
+    const list = getCustomExpenseCategories();
+    if (idx < 0 || idx >= list.length) {
+        _editingCustomExpenseCatIdx = -1;
+        openManageExpenseCategoriesModal();
+        return;
+    }
+    const oldName = String(list[idx] || '').trim();
+    const oldLower = oldName.toLowerCase();
+    const inp = document.getElementById('finEditCatInput');
+    const newName = String(inp?.value || '').trim();
+    if (!newName) {
+        showNotice('Название категории не может быть пустым.', 'Пустое название', '⚠️');
+        return;
+    }
+    if (newName === oldName) {
+        _editingCustomExpenseCatIdx = -1;
+        openManageExpenseCategoriesModal();
+        return;
+    }
+    const newLower = newName.toLowerCase();
+    if (newLower !== oldLower) {
+        const conflict = getFinanceExpenseCategories().some(c => c.toLowerCase() === newLower);
+        if (conflict) {
+            showNotice(`Категория «${newName}» уже существует.`, 'Уже есть', '⚠️');
+            return;
+        }
+    }
+    list[idx] = newName;
+    safeStorageSet('b2b_expense_categories', list);
+
+    // Обновляем список «Не в P&L», если категория была отмечена
+    const cSet = new Set(getCostPriceExpenseCategories());
+    if (cSet.has(oldLower)) {
+        cSet.delete(oldLower);
+        cSet.add(newLower);
+        safeStorageSet('b2b_cost_price_categories', Array.from(cSet));
+    }
+
+    // Автоматически переименовываем категорию во всех существующих операциях
+    let updatedCount = 0;
+    const expList = (typeof expenses !== 'undefined' && Array.isArray(expenses)) ? expenses : [];
+    expList.forEach(e => {
+        if (e && String(e.category || '').trim().toLowerCase() === oldLower) {
+            e.category = newName;
+            updatedCount++;
+        }
+    });
+    if (updatedCount > 0) {
+        safeStorageSet('b2b_expenses', expList);
+    }
+
+    if (typeof _finFilters !== 'undefined' && _finFilters && String(_finFilters.category || '').trim().toLowerCase() === oldLower) {
+        _finFilters.category = newName;
+    }
+
+    _editingCustomExpenseCatIdx = -1;
+    openManageExpenseCategoriesModal();
+    _refreshExpenseCategoryDropdowns(newName);
+    if (_finTab === 'expenses' || _finTab === 'pnl' || _finTab === 'accounts') renderAdminFinancePage();
+    if (typeof showNotice === 'function') {
+        const msg = updatedCount > 0
+            ? `Категория переименована: «${oldName}» → «${newName}». Обновлено операций: ${updatedCount}.`
+            : `Категория переименована: «${oldName}» → «${newName}».`;
+        showNotice(msg, 'Сохранено', '✅');
+    }
+}
 function openManageExpenseCategoriesModal() {
     let modal = document.getElementById('finCategoriesModal');
     if (!modal) {
@@ -14068,7 +14148,12 @@ function openManageExpenseCategoriesModal() {
         modal.id = 'finCategoriesModal';
         modal.className = 'modal';
         modal.style.cssText = 'display:none; position:fixed; inset:0; z-index:2060; background:rgba(15,23,42,0.52); backdrop-filter:blur(2px); align-items:center; justify-content:center; padding:16px;';
-        modal.addEventListener('click', (e) => { if (e.target === modal) modal.style.display = 'none'; });
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) {
+                _editingCustomExpenseCatIdx = -1;
+                modal.style.display = 'none';
+            }
+        });
         document.body.appendChild(modal);
     }
     const hiddenLower = new Set(getHiddenExpenseCategories().map(c => c.toLowerCase()));
@@ -14076,20 +14161,41 @@ function openManageExpenseCategoriesModal() {
     const costSet = new Set(getCostPriceExpenseCategories());
     const visibleBase = _finExpenseCategories.filter(c => c === 'Прочее' || !hiddenLower.has(c.toLowerCase()));
     const hiddenCount = _finExpenseCategories.length - visibleBase.length;
-    const customHtml = customList.length
-        ? customList.map((c, idx) => {
-            const isCostCat = costSet.has(c.toLowerCase());
-            const safeC = escapeHtml(c).replace(/'/g, '&#39;');
-            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#F7F5F3'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'transparent'}; border-radius:8px; font-size:13px;">` +
-                `<span style="flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(c)}">${escapeHtml(c)}</span>` +
-                `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L (показывать справочно)">` +
-                    `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
-                    `Не в P&L` +
-                `</label>` +
-                `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
+
+    const renderCustomCard = (c, idx, isCostCat) => {
+        const safeC = escapeHtml(c).replace(/'/g, '&#39;');
+        if (_editingCustomExpenseCatIdx === idx) {
+            return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 8px; background:#fff; border:1.5px solid #9b6f5c; border-radius:8px; font-size:13px;">` +
+                `<input type="text" id="finEditCatInput" value="${escapeHtml(c)}" style="flex:1 1 auto; min-width:0; min-height:30px; font-size:13px; padding:3px 8px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); saveEditCustomExpenseCategory(${idx});} else if(event.key==='Escape'){event.preventDefault(); cancelEditCustomExpenseCategory();}">` +
+                `<button type="button" class="btn btn-success crm-btn-xs" title="Сохранить" onclick="saveEditCustomExpenseCategory(${idx})">✓</button>` +
+                `<button type="button" class="btn btn-outline crm-btn-xs" title="Отмена" onclick="cancelEditCustomExpenseCategory()">✕</button>` +
             `</div>`;
-        }).join('')
-        : `<div style="font-size:12.5px; color:var(--text-muted); padding:6px 0;">Своих категорий пока нет.</div>`;
+        }
+        return `<div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding:6px 10px; background:${isCostCat ? '#fdf9ee' : '#fff'}; border:1px solid ${isCostCat ? '#e7d5a8' : 'rgba(0,0,0,0.08)'}; border-radius:8px; font-size:13px;">` +
+            `<span style="flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(c)}">${escapeHtml(c)}</span>` +
+            `<label style="display:flex; align-items:center; gap:5px; font-size:11.5px; color:${isCostCat ? '#92400e' : '#64748b'}; cursor:pointer; white-space:nowrap; user-select:none;" title="Не вычитать в чистой прибыли P&L (показывать справочно)">` +
+                `<input type="checkbox" ${isCostCat ? 'checked' : ''} onchange="toggleExpenseCategoryCostPrice('${safeC}', this.checked)" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
+                `Не в P&L` +
+            `</label>` +
+            `<button type="button" class="btn btn-outline crm-btn-xs" title="Переименовать категорию" onclick="startEditCustomExpenseCategory(${idx})" style="padding:3px 7px;">✎</button>` +
+            `<button type="button" class="btn btn-outline crm-btn-xs" title="Удалить категорию" style="color:#b91c1c; padding:3px 7px;" onclick="removeCustomExpenseCategory(${idx})">✕</button>` +
+        `</div>`;
+    };
+
+    const pnlCats = [];
+    const nonPnlCats = [];
+    customList.forEach((c, idx) => {
+        if (costSet.has(c.toLowerCase())) nonPnlCats.push({ c, idx });
+        else pnlCats.push({ c, idx });
+    });
+
+    const pnlHtml = pnlCats.length
+        ? pnlCats.map(({ c, idx }) => renderCustomCard(c, idx, false)).join('')
+        : `<div style="font-size:12.5px; color:var(--text-muted); padding:6px 0; grid-column:1 / -1;">В этом блоке пока пусто. Снимите галочку «Не в P&L», чтобы перенести категорию сюда.</div>`;
+    const nonPnlHtml = nonPnlCats.length
+        ? nonPnlCats.map(({ c, idx }) => renderCustomCard(c, idx, true)).join('')
+        : `<div style="font-size:12.5px; color:#92400e; opacity:0.8; padding:6px 0; grid-column:1 / -1;">В этом блоке пока пусто. Поставьте галочку «Не в P&L», чтобы перенести категорию сюда.</div>`;
+
     const baseHtml = visibleBase.map((c) => {
         const safeC = escapeHtml(c).replace(/'/g, '&#39;');
         const delBtn = c === 'Прочее'
@@ -14103,10 +14209,10 @@ function openManageExpenseCategoriesModal() {
         ? `<div style="margin-top:10px; text-align:right;"><button type="button" class="btn btn-outline crm-btn-xs" onclick="restoreHiddenExpenseCategories()">↺ Вернуть удалённые базовые (${hiddenCount})</button></div>`
         : '';
     modal.innerHTML =
-        `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:820px; width:94vw; padding:22px 24px; max-height:86vh; overflow-y:auto;">` +
+        `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:860px; width:94vw; padding:22px 24px; max-height:86vh; overflow-y:auto;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">` +
                 `<h3 style="margin:0; font-size:17px;">Категории расходов</h3>` +
-                `<button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finCategoriesModal').style.display='none'">✕</button>` +
+                `<button type="button" class="btn btn-outline crm-btn-xs" onclick="_editingCustomExpenseCatIdx=-1; document.getElementById('finCategoriesModal').style.display='none'">✕</button>` +
             `</div>` +
             `<div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">` +
                 `<input type="text" id="finNewCatInput" placeholder="Название новой категории..." style="flex:1 1 auto; min-height:36px; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault(); addCustomExpenseCategory();}">` +
@@ -14114,17 +14220,31 @@ function openManageExpenseCategoriesModal() {
             `</div>` +
             `<label style="display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#64748b; margin-bottom:14px; cursor:pointer; user-select:none;">` +
                 `<input type="checkbox" id="finNewCatInCost" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; margin:0; padding:0; cursor:pointer; accent-color:#9b6f5c;">` +
-                `Сразу отмечать эту категорию «В себестоимость» (не вычитать из P&L)` +
+                `Сразу отмечать эту категорию «Не в P&L» (не вычитать из чистой прибыли)` +
             `</label>` +
-            `<div style="font-size:12px; font-weight:700; color:#2C2C2C; margin-bottom:6px;">Ваши категории</div>` +
-            `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:8px; margin-bottom:14px;">${customHtml}</div>` +
+            `<div style="background:#F7F5F3; border:1px solid rgba(0,0,0,0.08); border-radius:12px; padding:12px 14px; margin-bottom:12px;">` +
+                `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">` +
+                    `<div style="font-size:12.5px; font-weight:700; color:#2C2C2C;">В P&L — учитываются в расходах</div>` +
+                    `<span style="font-size:11.5px; font-weight:600; color:#64748b; background:#fff; border:1px solid rgba(0,0,0,0.08); border-radius:999px; padding:1px 8px;">${pnlCats.length}</span>` +
+                `</div>` +
+                `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:8px;">${pnlHtml}</div>` +
+            `</div>` +
+            `<div style="background:#fdf9ee; border:1px solid #e7d5a8; border-radius:12px; padding:12px 14px; margin-bottom:14px;">` +
+                `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">` +
+                    `<div style="font-size:12.5px; font-weight:700; color:#92400e;">Не в P&L — не вычитаются из прибыли (справочно)</div>` +
+                    `<span style="font-size:11.5px; font-weight:600; color:#92400e; background:#fff; border:1px solid #e7d5a8; border-radius:999px; padding:1px 8px;">${nonPnlCats.length}</span>` +
+                `</div>` +
+                `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(310px, 1fr)); gap:8px;">${nonPnlHtml}</div>` +
+            `</div>` +
             `<div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Базовые категории</div>` +
             `<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(300px, 1fr)); gap:8px;">${baseHtml}</div>` +
             restoreHtml +
         `</div>`;
     modal.style.display = 'flex';
-    const inp = document.getElementById('finNewCatInput');
-    if (inp) setTimeout(() => inp.focus(), 50);
+    if (_editingCustomExpenseCatIdx < 0) {
+        const inp = document.getElementById('finNewCatInput');
+        if (inp) setTimeout(() => inp.focus(), 50);
+    }
 }
 function addCustomExpenseCategory() {
     const inp = document.getElementById('finNewCatInput');
@@ -14160,6 +14280,8 @@ function removeCustomExpenseCategory(idx) {
     const list = getCustomExpenseCategories();
     if (idx < 0 || idx >= list.length) return;
     list.splice(idx, 1);
+    if (_editingCustomExpenseCatIdx === idx) _editingCustomExpenseCatIdx = -1;
+    else if (_editingCustomExpenseCatIdx > idx) _editingCustomExpenseCatIdx--;
     safeStorageSet('b2b_expense_categories', list);
     openManageExpenseCategoriesModal();
     _refreshExpenseCategoryDropdowns();
