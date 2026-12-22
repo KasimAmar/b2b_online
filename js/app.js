@@ -8658,7 +8658,7 @@ async function restoreSupplyToTransit(supplyId) {
             }
         });
         sup.status = 'received';
-        sup.receivedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        if (!sup.receivedAt) sup.receivedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
         safeStorageSet('b2b_supplies', supplies);
         safeStorageSet('b2b_products', products);
@@ -9647,6 +9647,7 @@ let editingSupplyDraft = null;
             supplyId: sup.id,
             docNum: sup.docNum || String(sup.id),
             date: sup.date || '',
+            receivedAt: sup.receivedAt || '',
             supplierName: sup.supplierName,
             currency: sup.currency || 'EUR',
             status: sup.status || 'received',
@@ -9767,6 +9768,9 @@ let editingSupplyDraft = null;
                             `<div><label style="font-size:11px; margin-bottom:2px;">№ Накладной / инвойса</label><input type="text" id="draftSupDocNum" value="${escapeHtml(d.docNum)}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
                             `<div><label style="font-size:11px; margin-bottom:2px;">Дата документа</label><input type="date" id="draftSupDate" value="${escapeHtml(_ruDateToIso(d.date))}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
                             `<div><label style="font-size:11px; margin-bottom:2px;">№ ГТД</label><input type="text" id="draftSupGtdNum" value="${escapeHtml(d.gtdNum || '')}" ${disAttr} placeholder="14325/301126/0011779" style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
+                            `<div></div>` +
+                            `<div><label style="font-size:11px; margin-bottom:2px;">Дата прихода</label><input type="date" id="draftSupReceivedDate" value="${escapeHtml(_ruDateToIso(d.receivedAt))}" ${disAttr} style="min-height:30px; padding:3px 8px; font-size:13px;"></div>` +
+                            `<div></div>` +
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
@@ -9808,7 +9812,9 @@ let editingSupplyDraft = null;
         if (gtdEl) editingSupplyDraft.gtdNum = gtdEl.value.trim();
         const noteEl = document.getElementById('draftSupNote');
         if (docEl) editingSupplyDraft.docNum = docEl.value.trim();
+        const recDateEl = document.getElementById('draftSupReceivedDate');
         if (dateEl) editingSupplyDraft.date = _anyDateToRu(dateEl.value);
+        if (recDateEl) editingSupplyDraft.receivedAt = _anyDateToRu(recDateEl.value);
         if (noteEl) editingSupplyDraft.note = noteEl.value.trim();
     }
 
@@ -9960,6 +9966,7 @@ let editingSupplyDraft = null;
 
         sup.docNum = d.docNum || String(sup.id);
         sup.date = d.date;
+        if (d.receivedAt) sup.receivedAt = d.receivedAt; else delete sup.receivedAt;
         sup.gtdNum = d.gtdNum || '';
         sup.note = d.note;
         sup.costs = d.costs ? {
