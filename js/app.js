@@ -1196,7 +1196,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function downloadClientPriceExcel() {
         if (!currentClient) return;
         if (!requireXlsx()) return;
-        if (!products || products.length === 0) { showNotice('Каталог товаров пока пуст.', 'Прайс-лист пуст', '📄'); return; }
+        const priceItems = (products || [])
+            .filter(p => !isServiceProduct(p))
+            .slice()
+            .sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
+        if (priceItems.length === 0) { showNotice('Каталог товаров пока пуст.', 'Прайс-лист пуст', '📄'); return; }
         const discount = currentClient.discount || 0;
         const today = new Date().toLocaleDateString('ru-RU');
         const rows = [
@@ -1207,7 +1211,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             ["№", "Артикул", "Наименование товара", "Ед. изм.", "Базовая цена, EUR (с НДС)", `Ваша цена (-${discount}%), EUR (с НДС)`]
         ];
         let idx = 1;
-        products.forEach(p => {
+        priceItems.forEach(p => {
             const baseEur = +(parseFloat(p.price) || 0).toFixed(3);
             const personalEur = +(baseEur * (1 - discount / 100)).toFixed(3);
             rows.push([idx++, p.sku, p.name, p.unit || "шт.", baseEur, personalEur]);
@@ -1234,7 +1238,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (ws['A6']) ws['A6'].s = styleTitle; if (ws['A7']) ws['A7'].s = styleSub;
 
         const headerRowIdx = 8;
-        const lastRowIdx = headerRowIdx + products.length;
+        const lastRowIdx = headerRowIdx + priceItems.length;
         for (let r = headerRowIdx; r <= lastRowIdx; r++) {
             for (let c = 0; c <= 5; c++) {
                 const cellRef = XLSX.utils.encode_cell({ r, c });
@@ -1252,10 +1256,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     function printClientPricePdf() {
         if (!currentClient) return;
-        if (!products || products.length === 0) { showNotice('Каталог товаров пока пуст.', 'Прайс-лист пуст', '📄'); return; }
+        const priceItems = (products || [])
+            .filter(p => !isServiceProduct(p))
+            .slice()
+            .sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
+        if (priceItems.length === 0) { showNotice('Каталог товаров пока пуст.', 'Прайс-лист пуст', '📄'); return; }
         const discount = currentClient.discount || 0;
         const today = new Date().toLocaleDateString('ru-RU');
-        const rowsHtml = products.map((p, idx) => {
+        const rowsHtml = priceItems.map((p, idx) => {
             const pr = parseFloat(p.price) || 0;
             const baseEur = pr.toFixed(3);
             const personalEur = (pr * (1 - discount / 100)).toFixed(2);
@@ -1336,6 +1344,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (!tbody) return;
 
         let filtered = (products || []).filter(p => {
+            if (isServiceProduct(p)) return false;
             const sku = String(p.sku || '').toLowerCase(), name = String(p.name || '').toLowerCase();
             const matchText = !search || sku.includes(search) || name.includes(search);
             const matchCat = !cat || String(p.category || '').trim() === cat;
@@ -1370,8 +1379,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 '<th style="width:68px; text-align:center;">Уп.</th>' +
                 '<th style="width:92px; text-align:center;">Заяв.</th>' +
                 '<th style="text-align:center;">Свободно</th>' +
-                '<th style="text-align:right;">Базовая цена (без НДС)</th>' +
-                '<th style="text-align:right;">Ваша цена (без НДС)</th>';
+                '<th style="text-align:right; line-height:1.25;">Базовая цена,<br>BYN (без НДС)</th>' +
+                '<th style="text-align:right; line-height:1.25;">Ваша цена,<br>BYN (без НДС)</th>';
         }
 
         if (paginatedItems.length === 0) {
@@ -6369,7 +6378,11 @@ async function restoreSupplyToTransit(supplyId) {
         if (!requireXlsx()) return;
         if (!products || products.length === 0) { showNotice('Каталог пуст.', 'Нет данных', '📄'); return; }
         const rows = [['Артикул', 'Наименование', 'Категория', 'Ед. изм.', 'Общий остаток', 'Свободно', 'В резерве', 'Цена EUR (с НДС)', 'Цена BYN (без НДС)']];
-        products.forEach(p => {
+        (products || [])
+            .filter(p => !isServiceProduct(p))
+            .slice()
+            .sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }))
+            .forEach(p => {
             const total = Number(p.stock) || 0;
             const avail = Number(getAvailableStock(p.sku)) || 0;
             rows.push([
