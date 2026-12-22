@@ -2242,7 +2242,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 });
 
                 window._lastAdminOrderImportOrder = importOrder;
-                renderAdminOrderProductsList();
+                renderAdminNewOrderProducts();
                 updateAdminNewOrderTotals();
 
                 const missingQueue = _groupMissingRows(missingRows);
@@ -2253,7 +2253,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         addProdRowToNewOrder(prod, row);
                     }, (summary) => {
                         window._lastAdminOrderImportOrder = importOrder;
-                        renderAdminOrderProductsList();
+                        renderAdminNewOrderProducts();
                         updateAdminNewOrderTotals();
                         showNotice(
                             `Загружено из каталога: ${summary.found}.${summary.added > 0 ? ` Создано и добавлено вручную: ${summary.added}.` : ''}${summary.skipped > 0 ? ` Пропущено: ${summary.skipped}.` : ''}`,
