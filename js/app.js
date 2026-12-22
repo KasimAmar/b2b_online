@@ -1902,14 +1902,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     }
     function clearLogoImage() { settings.logo = ''; const inp = document.getElementById('adminLogoInput'); if (inp) inp.value = ''; safeStorageSet('b2b_settings', settings); applySettingsToUI(); }
     function ensureRubRateSettingsField() {
-        if (document.getElementById('adminRubRate')) return;
-        const minOrderEl = document.getElementById('adminMinOrder');
-        const anchorGroup = minOrderEl ? minOrderEl.closest('.form-group') : null;
-        if (!anchorGroup || !anchorGroup.parentElement) return;
-        const grp = document.createElement('div');
-        grp.className = 'form-group';
-        grp.innerHTML = '<label for="adminRubRate">Курс RUB НБРБ (за 1 RUB в BYN):</label><input type="number" step="0.0001" id="adminRubRate" placeholder="0.0360">';
-        anchorGroup.after(grp);
+        const existing = document.getElementById('adminRubRate');
+        if (existing) {
+            const grp = existing.closest('.form-group');
+            if (grp) grp.style.display = 'none';
+        }
     }
 
     function ensureExtraBankAccountFields() {
@@ -1951,23 +1948,26 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 '<input type="file" id="adminLogoSquareInput" accept="image/*" onchange="handleSquareLogoUpload(event)" style="flex:1; padding:5px 8px; min-height:39px; font-size:13px;">' +
                 '<img id="adminLogoSquarePreview" alt="Квадратный логотип" style="display:none; width:39px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:3px; flex-shrink:0;">' +
             '</div>';
-        const splitGrid = document.createElement('div');
-        splitGrid.id = 'adminWarehouseLogosGrid';
-        splitGrid.style.cssText = 'display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:start; margin-top:4px;';
-        const leftCol = document.createElement('div');
-        leftCol.innerHTML =
-            '<div class="form-group" style="margin:0;">' +
+        // Добавляем поле «Адрес склада» на месте старого блока логотипов (слева)
+        if (!document.getElementById('adminWarehouseAddress')) {
+            const whGroup = document.createElement('div');
+            whGroup.className = 'form-group';
+            whGroup.id = 'adminWarehouseAddressGroup';
+            whGroup.innerHTML =
                 '<label for="adminWarehouseAddress">Адрес склада</label>' +
                 '<input type="text" id="adminWarehouseAddress" placeholder="г. Минск, ул. ..., склад №..." value="' + escapeHtml(settings.warehouseAddress || '') + '">' +
-                '<div style="font-size:11.5px; color:#64748b; margin-top:5px;">Попадает покупателю в раздел «Профиль и реквизиты»</div>' +
-            '</div>';
-        const rightCol = document.createElement('div');
-        rightCol.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
-        mainGroup.parentElement.insertBefore(splitGrid, mainGroup);
-        rightCol.appendChild(mainGroup);
-        rightCol.appendChild(wrap);
-        splitGrid.appendChild(leftCol);
-        splitGrid.appendChild(rightCol);
+                '<div style="font-size:11.5px; color:#64748b; margin-top:5px;">Попадает покупателю в раздел «Профиль и реквизиты»</div>';
+            mainGroup.parentElement.insertBefore(whGroup, mainGroup);
+        }
+
+        // Переносим оба логотипа вправо, прямо под «Фото для рекламного баннера»
+        const promoElForLogos = document.getElementById('adminPromoImageInput');
+        const promoGroup = promoElForLogos ? promoElForLogos.closest('.form-group') : null;
+        if (promoGroup && promoGroup.parentElement) {
+            promoGroup.after(mainGroup, wrap);
+        } else {
+            mainGroup.parentElement.insertBefore(wrap, mainGroup.nextSibling);
+        }
 
         if (!document.getElementById('adminLogoPreview')) {
             const row = document.createElement('div');
