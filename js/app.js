@@ -2328,10 +2328,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function ensureClientCurrencyField() {
         const codeEl = document.getElementById('newClientCode');
         const codeGroup = codeEl ? (codeEl.closest('.form-group') || codeEl.parentElement) : null;
+        const origCodeParent = codeGroup ? codeGroup.parentElement : null;
         if (codeGroup) {
             codeGroup.style.display = '';
             const lbl = codeGroup.querySelector('label[for="newClientCode"]') || codeGroup.querySelector('label');
-            if (lbl) lbl.textContent = '🔑 Пароль (код) для входа покупателя';
+            if (lbl) {
+                lbl.textContent = '🔑 Пароль (код) для входа покупателя';
+                lbl.style.whiteSpace = 'nowrap';
+            }
             if (codeEl && !document.getElementById('modalResetClientCodeBtn')) {
                 const row = document.createElement('div');
                 row.style.cssText = 'display:flex; gap:6px; align-items:center;';
@@ -2363,27 +2367,42 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 row.appendChild(rBtn);
             }
         }
-        if (document.getElementById('newClientCurrency')) return;
-        const wrap = document.createElement('div');
-        wrap.id = 'newClientCurrencyGroup';
-        wrap.innerHTML =
-            '<label for="newClientCurrency">Валюта клиента</label>' +
-            '<select id="newClientCurrency" onchange="if(this.value===\'RUB\'){const nv=document.getElementById(\'newClientNoVat\');if(nv)nv.checked=true;}">' +
-                '<option value="BYN">BYN (руб.)</option>' +
-                '<option value="RUB">RUB (рос. руб.)</option>' +
-                '<option value="EUR">EUR (€)</option>' +
-            '</select>' +
-            '<label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">' +
-                '<input type="checkbox" id="newClientNoVat" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; accent-color:#9b6f5c; margin:0; cursor:pointer;">' +
-                '<span>Без НДС (ставка 0% — для РФ / RUB)</span>' +
-            '</label>';
-        if (codeGroup && codeGroup.parentElement) {
-            codeGroup.parentElement.insertBefore(wrap, codeGroup);
-        } else {
-            const delayEl = document.getElementById('newClientDelay');
-            const delayGroup = delayEl ? (delayEl.closest('.form-group') || delayEl.parentElement) : null;
-            if (delayGroup && delayGroup.parentElement) delayGroup.parentElement.appendChild(wrap);
+        if (!document.getElementById('newClientCurrency')) {
+            const wrap = document.createElement('div');
+            wrap.id = 'newClientCurrencyGroup';
+            wrap.innerHTML =
+                '<label for="newClientCurrency">Валюта клиента</label>' +
+                '<select id="newClientCurrency" onchange="if(this.value===\'RUB\'){const nv=document.getElementById(\'newClientNoVat\');if(nv)nv.checked=true;}">' +
+                    '<option value="BYN">BYN (руб.)</option>' +
+                    '<option value="RUB">RUB (рос. руб.)</option>' +
+                    '<option value="EUR">EUR (€)</option>' +
+                '</select>' +
+                '<label style="display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12.5px; font-weight:600; color:#334155; cursor:pointer; user-select:none;">' +
+                    '<input type="checkbox" id="newClientNoVat" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; accent-color:#9b6f5c; margin:0; cursor:pointer;">' +
+                    '<span>Без НДС (ставка 0% — для РФ / RUB)</span>' +
+                '</label>';
+            if (origCodeParent) {
+                origCodeParent.insertBefore(wrap, codeGroup);
+            } else {
+                const delayEl = document.getElementById('newClientDelay');
+                const delayGroup = delayEl ? (delayEl.closest('.form-group') || delayEl.parentElement) : null;
+                if (delayGroup && delayGroup.parentElement) delayGroup.parentElement.appendChild(wrap);
+            }
         }
+        // Переносим блок пароля в правый нижний угол, прямо над кнопками «Отмена» и «Сохранить»
+        const saveBtn = document.getElementById('saveClientBtn');
+        const footerRow = saveBtn ? (saveBtn.closest('.modal-actions') || saveBtn.parentElement?.parentElement || saveBtn.parentElement) : null;
+        if (codeGroup && footerRow && footerRow.parentElement && codeGroup.dataset.movedAboveFooter !== '1') {
+            const pwHolder = document.createElement('div');
+            pwHolder.id = 'clientModalPasswordHolder';
+            pwHolder.style.cssText = 'display:flex; justify-content:flex-end; margin-top:10px; margin-bottom:6px;';
+            codeGroup.style.cssText = 'display:block; width:100%; max-width:340px; margin:0;';
+            pwHolder.appendChild(codeGroup);
+            footerRow.parentElement.insertBefore(pwHolder, footerRow);
+            codeGroup.dataset.movedAboveFooter = '1';
+        }
+        return;
+
     }
 
     function generateUniqueClientCode() {
