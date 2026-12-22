@@ -1134,6 +1134,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         document.getElementById('adminPhone').value = settings.phone;
         if (document.getElementById('adminLegalAddress')) document.getElementById('adminLegalAddress').value = settings.legalAddress || '';
         if (document.getElementById('adminPostalAddress')) document.getElementById('adminPostalAddress').value = settings.postalAddress || '';
+        if (document.getElementById('adminWarehouseAddress')) document.getElementById('adminWarehouseAddress').value = settings.warehouseAddress || '';
         ensureExtraBankAccountFields();
         if (document.getElementById('adminBankAccount')) document.getElementById('adminBankAccount').value = settings.bankAccount || '';
         if (document.getElementById('adminBankAccountEUR')) document.getElementById('adminBankAccountEUR').value = settings.bankAccountEUR || '';
@@ -1153,6 +1154,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const clearPromoBtn = document.getElementById('clearPromoImgBtn');
         if (clearPromoBtn) clearPromoBtn.style.display = settings.promoImage ? 'inline-block' : 'none';
         ensureSquareLogoSettingsField();
+        if (document.getElementById('adminWarehouseAddress')) document.getElementById('adminWarehouseAddress').value = settings.warehouseAddress || '';
         const clearLogoBtn = document.getElementById('clearLogoBtn');
         if (clearLogoBtn) clearLogoBtn.style.display = settings.logo ? 'inline-block' : 'none';
         const clearSqBtn = document.getElementById('clearLogoSquareBtn');
@@ -1837,6 +1839,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         settings.phone = document.getElementById('adminPhone').value;
         settings.legalAddress = document.getElementById('adminLegalAddress').value.trim();
         settings.postalAddress = document.getElementById('adminPostalAddress').value.trim();
+        if (document.getElementById('adminWarehouseAddress')) settings.warehouseAddress = document.getElementById('adminWarehouseAddress').value.trim();
         settings.bankAccount = document.getElementById('adminBankAccount').value.trim();
         if (document.getElementById('adminBankAccountEUR')) settings.bankAccountEUR = document.getElementById('adminBankAccountEUR').value.trim();
         if (document.getElementById('adminBankAccountRUB')) settings.bankAccountRUB = document.getElementById('adminBankAccountRUB').value.trim();
@@ -1948,7 +1951,23 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 '<input type="file" id="adminLogoSquareInput" accept="image/*" onchange="handleSquareLogoUpload(event)" style="flex:1; padding:5px 8px; min-height:39px; font-size:13px;">' +
                 '<img id="adminLogoSquarePreview" alt="Квадратный логотип" style="display:none; width:39px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:3px; flex-shrink:0;">' +
             '</div>';
-        mainGroup.parentElement.insertBefore(wrap, mainGroup.nextSibling);
+        const splitGrid = document.createElement('div');
+        splitGrid.id = 'adminWarehouseLogosGrid';
+        splitGrid.style.cssText = 'display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:16px; align-items:start; margin-top:4px;';
+        const leftCol = document.createElement('div');
+        leftCol.innerHTML =
+            '<div class="form-group" style="margin:0;">' +
+                '<label for="adminWarehouseAddress">Адрес склада</label>' +
+                '<input type="text" id="adminWarehouseAddress" placeholder="г. Минск, ул. ..., склад №..." value="' + escapeHtml(settings.warehouseAddress || '') + '">' +
+                '<div style="font-size:11.5px; color:#64748b; margin-top:5px;">Попадает покупателю в раздел «Профиль и реквизиты»</div>' +
+            '</div>';
+        const rightCol = document.createElement('div');
+        rightCol.style.cssText = 'display:flex; flex-direction:column; gap:10px;';
+        mainGroup.parentElement.insertBefore(splitGrid, mainGroup);
+        rightCol.appendChild(mainGroup);
+        rightCol.appendChild(wrap);
+        splitGrid.appendChild(leftCol);
+        splitGrid.appendChild(rightCol);
 
         if (!document.getElementById('adminLogoPreview')) {
             const row = document.createElement('div');
@@ -5093,29 +5112,23 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const legalAddr = currentClient.legalAddress || currentClient.requisites || '—';
 
         box.innerHTML =
-            `<div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: stretch;">` +
+            `<div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start;">` +
                 `<div style="display: flex; flex-direction: column; gap: 12px;">` +
                     `<div class="crm-profile-item"><small>Наименование организации</small><strong>${escapeHtml(currentClient.name)}</strong></div>` +
                     `<div class="crm-profile-item"><small>УНП компании</small><strong>${escapeHtml(currentClient.unp || '—')}</strong></div>` +
                     `<div class="crm-profile-item"><small>Р/с:</small><strong>${escapeHtml(currentClient.bankAccount || '—')}</strong></div>` +
-                    `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(legalAddr)}</strong></div>` +
-                    `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(currentClient.postalAddress || '—')}</strong></div>` +
                     `<div class="crm-profile-item"><small>Телефон</small><strong>${escapeHtml(currentClient.phone || '—')}</strong></div>` +
                 `</div>` +
-                `<div style="display: flex; flex-direction: column; justify-content: space-between;">` +
-                    `<div style="display: flex; flex-direction: column; gap: 12px;">` +
-                        `<div class="crm-profile-item"><small>Условия оплаты по договору</small><strong>${delayText}</strong></div>` +
-                        `<div class="crm-profile-item"><small>Персональная скидка</small><strong style="color: var(--success);">${currentClient.discount}%</strong></div>` +
-                        `<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 6px;">` +
-                            `<button type="button" class="btn btn-success" onclick="downloadClientPriceExcel()">📊 Прайс-лист Excel</button>` +
-                            `<button type="button" class="btn" onclick="printClientPricePdf()">🖨️ Прайс-лист PDF</button>` +
-                        `</div>` +
-                    `</div>` +
-                    `<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 24px;">` +
-                        `<button type="button" class="btn btn-outline" onclick="openChangeCodeModal()">🔑 Сменить код доступа</button>` +
-                        `<button type="button" class="btn btn-outline" style="color: var(--danger);" onclick="logoutBuyer()">Выйти из кабинета</button>` +
-                    `</div>` +
+                `<div style="display: flex; flex-direction: column; gap: 12px;">` +
+                    `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(legalAddr)}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(currentClient.postalAddress || '—')}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Условия оплаты по договору</small><strong>${delayText}</strong></div>` +
+                    `<div class="crm-profile-item"><small>Персональная скидка</small><strong style="color: var(--success);">${currentClient.discount}%</strong></div>` +
                 `</div>` +
+            `</div>` +
+            `<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 16px;">` +
+                `<button type="button" class="btn btn-outline" onclick="openChangeCodeModal()">🔑 Сменить код доступа</button>` +
+                `<button type="button" class="btn btn-outline" style="color: var(--danger);" onclick="logoutBuyer()">Выйти из кабинета</button>` +
             `</div>` +
             (() => {
                 let bankAccs = [];
@@ -5131,6 +5144,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const sUnp = String(settings.unp || '').trim();
                 const sLegal = String(settings.legalAddress || '').trim();
                 const sPostal = String(settings.postalAddress || '').trim();
+                const sWarehouse = String(settings.warehouseAddress || '').trim();
                 const sPhone = String(settings.phone || '').trim();
                 const sWeb = String(settings.website || '').trim();
                 const sWebHref = sWeb ? (sWeb.startsWith('http') ? sWeb : 'https://' + sWeb) : '';
@@ -5140,6 +5154,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     sUnp ? `<div class="crm-profile-item"><small>УНП поставщика</small><strong>${escapeHtml(sUnp)}</strong></div>` : '',
                     sLegal ? `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(sLegal)}</strong></div>` : '',
                     sPostal ? `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(sPostal)}</strong></div>` : '',
+                    sWarehouse ? `<div class="crm-profile-item"><small>Адрес склада</small><strong>${escapeHtml(sWarehouse)}</strong></div>` : '',
                     sPhone ? `<div class="crm-profile-item"><small>Телефон</small><strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong></div>` : '',
                     sWeb ? `<div class="crm-profile-item"><small>Сайт</small><strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong></div>` : ''
                 ].filter(Boolean).join('');
@@ -5611,7 +5626,18 @@ async function restoreSupplyToTransit(supplyId) {
             '</tr></thead><tbody id="buyerReservesTableBody"></tbody></table></div></div>'
         );
                 const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
-        bProfile.insertAdjacentHTML('beforeend', '<div class="card"><h3>Карточка покупателя</h3><div id="buyerProfileContent"></div></div>');
+        bProfile.insertAdjacentHTML('beforeend',
+            '<div class="card">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
+                    '<h3 style="margin:0;">Карточка покупателя</h3>' +
+                    '<div style="display:flex; gap:10px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-success" onclick="downloadClientPriceExcel()">📊 Прайс-лист Excel</button>' +
+                        '<button type="button" class="btn" onclick="printClientPricePdf()">🖨️ Прайс-лист PDF</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div id="buyerProfileContent"></div>' +
+            '</div>'
+        );
 
         const aHome = makePage(adminPages, 'admin-home', 'Обзор', 'Краткая информация о работе поставщика');
         const aCatalog = makePage(adminPages, 'admin-catalog', 'Каталог товаров', 'Просмотр витрины, свободных остатков и базовых цен без НДС');
