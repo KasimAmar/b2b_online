@@ -1798,7 +1798,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     ? ` [Со склада: ${item.stockQty} ${item.unit || 'шт.'}; Под заказ: ${item.preorderQty} ${item.unit || 'шт.'}, срок ~${term}]`
                     : ` [ПОД ЗАКАЗ, срок ~${term}]`;
             }
-            rows.push([idx++, `${item.sku} ${item.name}${itemNote}`, item.unit || "шт.", item.qty, item.price, sumNoVat, Math.round(_vrXls * 100), vatSum, rowWithVat]);
+            const gtdListXls = Array.isArray(item.batchAllocations)
+                ? Array.from(new Set(item.batchAllocations.map(a => String(a.gtdNum || '').trim()).filter(Boolean)))
+                : [];
+            const gtdNoteXls = gtdListXls.length > 0 ? ` [ГТД: ${gtdListXls.join(', ')}]` : '';
+            rows.push([idx++, `${item.sku} ${item.name}${itemNote}${gtdNoteXls}`, item.unit || "шт.", item.qty, item.price, sumNoVat, Math.round(_vrXls * 100), vatSum, rowWithVat]);
         });
         rows.push(["Итого:", "", "", totalQty, "х", totalSumNoVat, "х", totalVat, totalWithVat]);
         rows.push([`Сумма НДС: ${sumToWordsByn(totalVat)}`], [], [`Всего к оплате на сумму с НДС: ${sumToWordsByn(totalWithVat)}`], []);
@@ -4214,7 +4218,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     qty: Number(it.qty),
                     baseEur: baseEur,
                     priceByn: Number(it.price),
-                    weight: prod ? (Number(prod.weight) || 0) : 0
+                    weight: prod ? (Number(prod.weight) || 0) : 0,
+                    batchAllocations: Array.isArray(it.batchAllocations) ? it.batchAllocations.map(a => ({ ...a })) : []
                 };
             })
         };
@@ -4222,6 +4227,80 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         renderAdminOrderEditor();
         document.getElementById('orderModal').style.display = 'flex';
     }
+    function onDraftItemSupplyChange(idx, supplyId) {
+        const d = editingOrderDraft;
+        if (!d || !d.items || !d.items[idx]) return;
+        const it = d.items[idx];
+        const batches = (typeof getAvailableSupplyBatchesForSku === 'function')
+            ? getAvailableSupplyBatchesForSku(it.sku, d.orderId)
+            : [];
+        const b = batches.find(x => String(x.supplyId) === String(supplyId));
+        const activeQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+        if (!b) {
+            it.batchAllocations = [];
+        } else {
+            it.batchAllocations = [{
+                supplyId: b.supplyId,
+                docNum: b.docNum,
+                gtdNum: b.gtdNum || '',
+                date: b.date || '',
+                supplierName: b.supplierName || '',
+                cost: b.cost || 0,
+                qty: activeQty
+            }];
+        }
+        renderAdminOrderEditor();
+    }
+
+    function splitDraftOrderItem(idx) {
+        const d = editingOrderDraft;
+        if (!d || !d.items || !d.items[idx]) return;
+        const it = d.items[idx];
+        const activeQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
+        if (activeQty < 2) return;
+        const batches = (typeof getAvailableSupplyBatchesForSku === 'function')
+            ? getAvailableSupplyBatchesForSku(it.sku, d.orderId)
+            : [];
+        if (batches.length < 2) return;
+        const curSid = (Array.isArray(it.batchAllocations) && it.batchAllocations[0])
+            ? String(it.batchAllocations[0].supplyId)
+            : String((batches.find(x => x.remainingQty > 0) || batches[0]).supplyId);
+        const curBatch = batches.find(x => String(x.supplyId) === curSid) || batches[0];
+        const nextBatch = batches.find(x => String(x.supplyId) !== String(curBatch.supplyId) && x.remainingQty > 0)
+            || batches.find(x => String(x.supplyId) !== String(curBatch.supplyId));
+        if (!nextBatch) return;
+
+        let qty1 = (curBatch.remainingQty > 0 && curBatch.remainingQty < activeQty)
+            ? curBatch.remainingQty
+            : Math.floor(activeQty / 2);
+        if (qty1 < 1) qty1 = 1;
+        if (qty1 >= activeQty) qty1 = activeQty - 1;
+        const qty2 = activeQty - qty1;
+
+        const mkAlloc = (b, q) => ({
+            supplyId: b.supplyId,
+            docNum: b.docNum,
+            gtdNum: b.gtdNum || '',
+            date: b.date || '',
+            supplierName: b.supplierName || '',
+            cost: b.cost || 0,
+            qty: q
+        });
+
+        it.reqQty = d.isShipped ? Math.min(Number(it.reqQty) || qty1, qty1) : qty1;
+        it.qty = qty1;
+        it.batchAllocations = [mkAlloc(curBatch, qty1)];
+
+        const copy = {
+            ...it,
+            reqQty: qty2,
+            qty: qty2,
+            batchAllocations: [mkAlloc(nextBatch, qty2)]
+        };
+        d.items.splice(idx + 1, 0, copy);
+        renderAdminOrderEditor();
+    }
+
     function renderAdminOrderEditor() {
         const d = editingOrderDraft;
         if (!d) return;
@@ -4292,7 +4371,35 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td style="max-width:250px;">` +
                     `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
-                    `${Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0 ? `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:4px;">${it.batchAllocations.map(a => `<span class="badge" style="background:#eff6ff; color:#2C2C2C; border:1px solid #bfdbfe; font-size:10.5px; padding:1px 6px;">${a.gtdNum ? 'ГТД: ' + escapeHtml(a.gtdNum) : 'Без ГТД'} (Приход №${escapeHtml(a.docNum)} — ${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('')}</div>` : ''}` +
+                    `${(() => {
+                        const _batches = (typeof getAvailableSupplyBatchesForSku === 'function')
+                            ? getAvailableSupplyBatchesForSku(it.sku, d.orderId)
+                            : [];
+                        const _allocs = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
+                        if (isReadOnly || _batches.length === 0) {
+                            if (_allocs.length === 0) return '';
+                            return `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:3px;">` +
+                                _allocs.map(a => `<span class="badge" style="background:#eff6ff; color:#2C2C2C; border:1px solid #bfdbfe; font-size:10px; padding:1px 6px;">${a.gtdNum ? 'ГТД ' + escapeHtml(a.gtdNum) : 'Без ГТД'} • ${escapeHtml(a.docNum)} (${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('') +
+                                `</div>`;
+                        }
+                        if (_batches.length === 1) {
+                            const _b = _batches[0];
+                            const _lbl = _b.gtdNum ? ('ГТД ' + _b.gtdNum) : ('Приход ' + _b.docNum);
+                            return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_lbl + ' • ' + (_b.date || '') + ' • ост. ' + _b.remainingQty)}">${escapeHtml(_lbl)} • ост. ${_b.remainingQty}</div>`;
+                        }
+                        const _selSid = (_allocs[0] && _allocs[0].supplyId !== undefined)
+                            ? String(_allocs[0].supplyId)
+                            : String((_batches.find(x => x.remainingQty > 0) || _batches[0]).supplyId);
+                        const _opts = _batches.map(b => {
+                            const _txt = (b.gtdNum ? ('ГТД ' + b.gtdNum) : b.docNum) + (b.date ? ' • ' + b.date : '') + ' • ост. ' + b.remainingQty;
+                            return `<option value="${escapeHtml(String(b.supplyId))}" ${String(b.supplyId) === _selSid ? 'selected' : ''}>${escapeHtml(_txt)}</option>`;
+                        }).join('');
+                        const _canSplit = activeQty >= 2;
+                        return `<div style="display:flex; align-items:center; gap:4px; margin-top:3px; max-width:244px;">` +
+                            `<select onchange="onDraftItemSupplyChange(${i}, this.value)" title="Выбор поставки (ГТД) для этой строки" style="flex:1; min-width:0; height:22px; min-height:22px; padding:0 4px; font-size:10px; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px;">${_opts}</select>` +
+                            (_canSplit ? `<button type="button" onclick="splitDraftOrderItem(${i})" title="Разбить строку на две поставки (разные ГТД)" style="flex:0 0 auto; height:22px; padding:0 5px; font-size:10px; font-weight:600; color:#2C2C2C; background:#fff; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; white-space:nowrap;">⇄</button>` : '') +
+                            `</div>`;
+                    })()}` +
                 `</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
                 `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
@@ -4501,7 +4608,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             }
             return `<tr>
                 <td class="crm-text-center">${idx++}</td>
-                <td><strong>${escapeHtml(item.sku)}</strong> ${escapeHtml(item.name)}${note}</td>
+                <td><strong>${escapeHtml(item.sku)}</strong> ${escapeHtml(item.name)}${note}${(() => { const _gs = Array.isArray(item.batchAllocations) ? Array.from(new Set(item.batchAllocations.map(a => String(a.gtdNum || '').trim()).filter(Boolean))) : []; return _gs.length > 0 ? `<div style="font-size:9.5px;color:#555;">ГТД: ${escapeHtml(_gs.join(', '))}</div>` : ''; })()}</td>
                 <td class="crm-text-center">${escapeHtml(item.unit || 'шт.')}</td>
                 <td class="crm-text-right">${item.qty}</td>
                 <td style="text-align:right;white-space:nowrap;">${Number(item.price).toFixed(3)}</td>
@@ -5040,7 +5147,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 prod.stock = Math.max(0, (Number(prod.stock) || 0) - stockQty);
             }
             sumNoVat += it.priceByn * finalQty;
-            return {
+            let savedAllocs = undefined;
+            if (Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0) {
+                if (it.batchAllocations.length === 1) {
+                    savedAllocs = [{ ...it.batchAllocations[0], qty: finalQty }];
+                } else {
+                    savedAllocs = it.batchAllocations.map(a => ({ ...a }));
+                }
+            }
+            const outItem = {
                 sku: it.sku,
                 name: it.name,
                 unit: it.unit,
@@ -5051,6 +5166,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 baseEur: it.baseEur,
                 price: it.priceByn
             };
+            if (savedAllocs) outItem.batchAllocations = savedAllocs;
+            return outItem;
         });
 
         const _saveVr = getOrderVatRate(d);
