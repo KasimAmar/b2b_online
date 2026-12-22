@@ -3934,6 +3934,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             orderId: order.id,
             invoiceNum: order.invoiceNum,
             date: order.date,
+            clientId: clientObj ? clientObj.id : (order.clientId ?? null),
             clientName: order.clientName,
             delayDays: clientObj ? (Number(clientObj.delayDays) || 0) : 0,
             discount: docDiscount,
@@ -4095,7 +4096,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                             `</div>` +
                             `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:13.5px; line-height:1.45;">` +
                                 `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_sellerUnp}</strong></div></div>` +
-                                `<div><span class="crm-muted">Покупатель:</span> <strong>${escapeHtml(d.clientName)}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_buyerUnp}</strong></div></div>` +
+                                `<div><span class="crm-muted">Покупатель:</span> ` +
+                                    ((!d.isShipped && !isReadOnly)
+                                        ? `<select id="draftClientSelect" onchange="onDraftOrderClientChange(this.value)" style="display:inline-block; width:auto; max-width:260px; min-height:26px; height:26px; padding:0 6px; font-size:13px; font-weight:700; margin-left:4px; vertical-align:middle;">` +
+                                            (clients || []).map(cl => `<option value="${escapeHtml(String(cl.id))}" ${(_draftBuyerObj && String(_draftBuyerObj.id) === String(cl.id)) || (! _draftBuyerObj && String(cl.name || '').trim() === String(d.clientName || '').trim()) ? 'selected' : ''}>${escapeHtml(cl.name)}</option>`).join('') +
+                                          `</select>`
+                                        : `<strong>${escapeHtml(d.clientName)}</strong>`) +
+                                    `<div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_buyerUnp}</strong></div></div>` +
                                 `<div><span class="crm-muted">Дата док.:</span> <strong>${escapeHtml(d.date)}</strong></div>` +
                                 `<div><span class="crm-muted">Отсрочка / Скидка:</span> <strong>${d.delayDays} дн. / ${d.discount}%</strong></div>` +
                             `</div>` +
@@ -4311,7 +4318,20 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (noteEl) editingOrderDraft.note = noteEl.value.trim();
     }
 
-        function recalcDraftByRate() {
+        function onDraftOrderClientChange(clientIdVal) {
+        if (!editingOrderDraft || editingOrderDraft.isShipped) return;
+        syncDraftMetaFromInputs();
+        const cl = (clients || []).find(c => String(c.id) === String(clientIdVal));
+        if (!cl) return;
+        editingOrderDraft.clientId = cl.id;
+        editingOrderDraft.clientName = cl.name;
+        editingOrderDraft.delayDays = Number(cl.delayDays) || 0;
+        editingOrderDraft.discount = Number(cl.discount) || 0;
+        editingOrderDraft.vatRate = getOrderVatRate({ clientId: cl.id, clientName: cl.name });
+        renderAdminOrderEditor();
+    }
+
+    function recalcDraftByRate() {
         if (!editingOrderDraft) return;
         syncDraftMetaFromInputs();
         const r = Number(editingOrderDraft.rate) || 1;
@@ -4791,8 +4811,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
 
         if (shouldDeductNow) safeStorageSet('b2b_products', products);
-        safeStorageSet('b2b_orders', orders);
+        const prevClient = findClientForOrder(order);
+        if (!order.isShipped && d.clientName) {
+            order.clientId = d.clientId;
+            order.clientName = d.clientName;
+        }
         const cl = findClientForOrder(order);
+        if (prevClient && (!cl || String(prevClient.id) !== String(cl.id))) { syncClientBalance(prevClient); }
+        safeStorageSet('b2b_orders', orders);
         if (cl) { syncClientBalance(cl); safeStorageSet('b2b_clients', clients); }
 
         renderOrdersTable();
