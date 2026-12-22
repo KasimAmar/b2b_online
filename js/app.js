@@ -14046,7 +14046,12 @@ function getFinanceExpenseCategories() {
             base.splice(Math.max(0, base.length - 1), 0, c);
         }
     });
-    return base;
+    const hasOther = base.some(c => c === 'Прочее');
+    const sorted = base
+        .filter(c => c !== 'Прочее')
+        .sort((a, b) => String(a).localeCompare(String(b), 'ru', { sensitivity: 'base' }));
+    if (hasOther) sorted.push('Прочее');
+    return sorted;
 }
 function _refreshExpenseCategoryDropdowns(selectVal) {
     const cats = getFinanceExpenseCategories();
@@ -14188,6 +14193,9 @@ function openManageExpenseCategoriesModal() {
         if (costSet.has(c.toLowerCase())) nonPnlCats.push({ c, idx });
         else pnlCats.push({ c, idx });
     });
+    const _byRuName = (a, b) => String(a.c).localeCompare(String(b.c), 'ru', { sensitivity: 'base' });
+    pnlCats.sort(_byRuName);
+    nonPnlCats.sort(_byRuName);
 
     const pnlHtml = pnlCats.length
         ? pnlCats.map(({ c, idx }) => renderCustomCard(c, idx, false)).join('')
@@ -15004,36 +15012,34 @@ function renderAdminFinancePage() {
 
         root.innerHTML = tabsHtml +
             `<div class="card">` +
-                `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">` +
-                    `<div class="mob-filter-host fin-exp-filter-host" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; flex:1 1 auto;">` +
-                        `<div class="mob-filter-top-row fin-exp-top-row" style="display:flex; gap:8px; align-items:center; flex:1 1 220px;">` +
-                            `<input type="text" id="finExpSearchInput" placeholder="Поиск по расходам..." value="${escapeHtml(_finFilters.search || '')}" oninput="onFinanceExpenseSearch(this)" style="flex:1 1 auto; min-width:160px; min-height:36px; font-size:13px;">` +
-                            `<button type="button" class="btn btn-outline mob-filter-toggle-btn fin-exp-filter-toggle" onclick="const b=this.closest('.fin-exp-filter-host').querySelector('.fin-exp-filter-body'); const o=b.classList.toggle('is-open'); this.setAttribute('aria-expanded',o?'true':'false'); this.querySelector('.mob-filter-arrow').textContent=o?'▴':'▾';" aria-expanded="false"><span>Фильтры</span> <span class="mob-filter-arrow">▾</span></button>` +
-                        `</div>` +
-                        `<div class="mob-filter-body fin-exp-filter-body" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
-                            `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
-                                `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
-                                `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
-                                `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
-                                `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
-                                `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
-                            `</select>` +
-                            `<select id="finAccFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все счета</option>${accOpts}</select>` +
-                            `<select id="finCatFilterSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;"><option value="all">Все категории</option>${catOpts}</select>` +
-                            `<select id="finSortSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
-                                `<option value="date_desc" ${(!_finFilters.sort || _finFilters.sort === 'date_desc') ? 'selected' : ''}>Сначала новые ↓</option>` +
-                                `<option value="date_asc" ${_finFilters.sort === 'date_asc' ? 'selected' : ''}>Сначала старые ↑</option>` +
-                                `<option value="amount_desc" ${_finFilters.sort === 'amount_desc' ? 'selected' : ''}>Сначала крупные ↓</option>` +
-                                `<option value="amount_asc" ${_finFilters.sort === 'amount_asc' ? 'selected' : ''}>Сначала мелкие ↑</option>` +
-                            `</select>` +
-                            `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceExpenseFilters()">↺ Сбросить фильтр</button>` +
-                            `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openManageExpenseCategoriesModal()" title="Добавить или удалить свои категории расходов">+ Категория</button>` +
-                        `</div>` +
+                `<div class="mob-filter-host fin-exp-filter-host" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; width:100%; margin-bottom:10px;">` +
+                    `<div class="mob-filter-top-row fin-exp-top-row" style="display:flex; gap:8px; align-items:center; flex:1 1 220px;">` +
+                        `<input type="text" id="finExpSearchInput" placeholder="Поиск по расходам..." value="${escapeHtml(_finFilters.search || '')}" oninput="onFinanceExpenseSearch(this)" style="flex:1 1 auto; min-width:160px; min-height:36px; font-size:13px;">` +
+                        `<button type="button" class="btn btn-outline mob-filter-toggle-btn fin-exp-filter-toggle" onclick="const b=this.closest('.fin-exp-filter-host').querySelector('.fin-exp-filter-body'); const o=b.classList.toggle('is-open'); this.setAttribute('aria-expanded',o?'true':'false'); this.querySelector('.mob-filter-arrow').textContent=o?'▴':'▾';" aria-expanded="false"><span>Фильтры</span> <span class="mob-filter-arrow">▾</span></button>` +
                     `</div>` +
-                    `<div style="display:flex; gap:8px; align-items:center;">` +
-                        `<span style="font-size:13px; color:#475569;">Расходы (~BYN): <strong style="color:#991b1b;">−${totalBynEq.toFixed(2)}${BYN_ICON}</strong>${totalInCostByn > 0 ? ` <span style="font-size:11.5px; color:#6F5145;">(в P&L: −${totalOpexByn.toFixed(2)}, в себестоим.: −${totalInCostByn.toFixed(2)})</span>` : ''}${totalIncomeByn > 0 ? ` <span style="margin-left:8px;">Приход: <strong style="color:#065f46;">+${totalIncomeByn.toFixed(2)}${BYN_ICON}</strong></span>` : ''}</span>` +
-                        `<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportExpensesExcel()">📊 Excel</button>` +
+                    `<div class="mob-filter-body fin-exp-filter-body" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
+                        `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:120px; min-height:32px; font-size:12.5px;">` +
+                            `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
+                            `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
+                            `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
+                            `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
+                            `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
+                        `</select>` +
+                        `<select id="finAccFilterSelect" onchange="onFinanceFilterChange()" style="width:165px; min-height:32px; font-size:12.5px;"><option value="all">Все счета</option>${accOpts}</select>` +
+                        `<select id="finCatFilterSelect" onchange="onFinanceFilterChange()" style="width:195px; min-height:32px; font-size:12.5px;"><option value="all">Все категории</option>${catOpts}</select>` +
+                        `<select id="finSortSelect" onchange="onFinanceFilterChange()" style="width:165px; min-height:32px; font-size:12.5px;">` +
+                            `<option value="date_desc" ${(!_finFilters.sort || _finFilters.sort === 'date_desc') ? 'selected' : ''}>Сначала новые ↓</option>` +
+                            `<option value="date_asc" ${_finFilters.sort === 'date_asc' ? 'selected' : ''}>Сначала старые ↑</option>` +
+                            `<option value="amount_desc" ${_finFilters.sort === 'amount_desc' ? 'selected' : ''}>Сначала крупные ↓</option>` +
+                            `<option value="amount_asc" ${_finFilters.sort === 'amount_asc' ? 'selected' : ''}>Сначала мелкие ↑</option>` +
+                        `</select>` +
+                        `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceExpenseFilters()" style="white-space:nowrap;">↺ Сбросить фильтр</button>` +
+                        `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openManageExpenseCategoriesModal()" title="Добавить, переименовать или удалить категории расходов" style="white-space:nowrap;">+ Категория</button>` +
                     `</div>` +
+                `</div>` +
+                `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:8px 12px; background:#F7F5F3; border:1px solid rgba(0,0,0,0.06); border-radius:10px; margin-bottom:12px;">` +
+                    `<span style="font-size:13px; color:#475569;">Расходы (~BYN): <strong style="color:#991b1b;">−${totalBynEq.toFixed(2)}${BYN_ICON}</strong>${totalInCostByn > 0 ? ` <span style="font-size:11.5px; color:#6F5145;">(в P&L: −${totalOpexByn.toFixed(2)}, не в P&L: −${totalInCostByn.toFixed(2)})</span>` : ''}${totalIncomeByn > 0 ? ` <span style="margin-left:8px;">Приход: <strong style="color:#065f46;">+${totalIncomeByn.toFixed(2)}${BYN_ICON}</strong></span>` : ''}</span>` +
+                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportExpensesExcel()" style="white-space:nowrap; margin-left:auto;">📊 Excel</button>` +
                 `</div>` +
                 `<div style="overflow-x:auto;"><table><thead><tr><th>Дата</th><th>Категория</th><th>Счёт</th><th>Получатель</th><th>Примечание</th><th class="crm-text-right">Сумма</th><th class="crm-text-right">Действие</th></tr></thead>` +
                 `<tbody>${rowsHtml || '<tr><td colspan="7" class="crm-table-empty">Расходов по выбранным фильтрам пока нет</td></tr>'}</tbody></table></div>` +
@@ -15120,19 +15126,19 @@ function renderAdminFinancePage() {
                         `<button type="button" class="btn btn-outline mob-filter-toggle-btn fin-exp-filter-toggle" onclick="const b=this.closest('.fin-exp-filter-host').querySelector('.fin-exp-filter-body'); const o=b.classList.toggle('is-open'); this.setAttribute('aria-expanded',o?'true':'false'); this.querySelector('.mob-filter-arrow').textContent=o?'▴':'▾';" aria-expanded="false"><span>Фильтры</span> <span class="mob-filter-arrow">▾</span></button>` +
                     `</div>` +
                     `<div class="mob-filter-body fin-exp-filter-body" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">` +
-                        `<select id="finMonthSelect" onchange="setFinanceSelectedMonth(this.value)" style="width:auto; min-height:32px; font-size:12.5px;">` +
+                        `<select id="finMonthSelect" onchange="setFinanceSelectedMonth(this.value)" style="width:165px; min-height:32px; font-size:12.5px;">` +
                             `<option value="all" ${_finSelectedMonth === 'all' ? 'selected' : ''}>Все месяцы</option>${monthOpts}` +
                         `</select>` +
-                        `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:auto; min-height:32px; font-size:12.5px;">` +
+                        `<select id="finPeriodSelect" onchange="onFinanceFilterChange()" style="width:120px; min-height:32px; font-size:12.5px;">` +
                             `<option value="0" ${_finFilters.periodDays === 0 ? 'selected' : ''}>Всё время</option>` +
                             `<option value="30" ${_finFilters.periodDays === 30 ? 'selected' : ''}>30 дней</option>` +
                             `<option value="90" ${_finFilters.periodDays === 90 ? 'selected' : ''}>90 дней</option>` +
                             `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
                             `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
                         `</select>` +
-                        `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinancePnlFilters()">↺ Сбросить фильтр</button>` +
+                        `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinancePnlFilters()" style="white-space:nowrap;">↺ Сбросить фильтр</button>` +
                     `</div>` +
-                    `<button type="button" class="btn btn-success crm-btn-xs" onclick="exportMonthlyPnlExcel()">📊 Excel P&L</button>` +
+                    `<button type="button" class="btn btn-success crm-btn-xs" onclick="exportMonthlyPnlExcel()" style="white-space:nowrap; margin-left:auto;">📊 Excel P&L</button>` +
                 `</div>` +
             `</div>` +
             `<div style="display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-bottom:16px;" class="crm-fin-pnl-grid">` +
