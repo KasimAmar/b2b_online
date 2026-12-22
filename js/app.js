@@ -5116,7 +5116,48 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         `<button type="button" class="btn btn-outline" style="color: var(--danger);" onclick="logoutBuyer()">Выйти из кабинета</button>` +
                     `</div>` +
                 `</div>` +
-            `</div>`;
+            `</div>` +
+            (() => {
+                let bankAccs = [];
+                try { bankAccs = JSON.parse(localStorage.getItem('b2b_bank_accounts') || '[]') || []; } catch (e) { bankAccs = []; }
+                const findAccByCur = (cur) => bankAccs.find(a => a && String(a.currency || '').toUpperCase() === cur && String(a.accountNum || '').trim());
+                const accByn = String(settings.bankAccount || '').trim() || (findAccByCur('BYN')?.accountNum || '');
+                const accBynBank = findAccByCur('BYN')?.bank || '';
+                const accEur = String(settings.bankAccountEUR || '').trim() || (findAccByCur('EUR')?.accountNum || '');
+                const accEurBank = findAccByCur('EUR')?.bank || '';
+                const accRub = String(settings.bankAccountRUB || '').trim() || (findAccByCur('RUB')?.accountNum || '');
+                const accRubBank = findAccByCur('RUB')?.bank || '';
+                const sName = String(settings.companyName || '').trim();
+                const sUnp = String(settings.unp || '').trim();
+                const sLegal = String(settings.legalAddress || '').trim();
+                const sPostal = String(settings.postalAddress || '').trim();
+                const sPhone = String(settings.phone || '').trim();
+                const sWeb = String(settings.website || '').trim();
+                const sWebHref = sWeb ? (sWeb.startsWith('http') ? sWeb : 'https://' + sWeb) : '';
+
+                const leftItems = [
+                    `<div class="crm-profile-item"><small>Поставщик</small><strong>${escapeHtml(sName || '—')}</strong></div>`,
+                    sUnp ? `<div class="crm-profile-item"><small>УНП поставщика</small><strong>${escapeHtml(sUnp)}</strong></div>` : '',
+                    sLegal ? `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(sLegal)}</strong></div>` : '',
+                    sPostal ? `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(sPostal)}</strong></div>` : '',
+                    sPhone ? `<div class="crm-profile-item"><small>Телефон</small><strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong></div>` : '',
+                    sWeb ? `<div class="crm-profile-item"><small>Сайт</small><strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong></div>` : ''
+                ].filter(Boolean).join('');
+
+                const accItems = [
+                    accByn ? `<div class="crm-profile-item"><small>Расчётный счёт BYN${accBynBank ? ' • ' + escapeHtml(accBynBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong></div>` : '',
+                    accEur ? `<div class="crm-profile-item"><small>Расчётный счёт EUR${accEurBank ? ' • ' + escapeHtml(accEurBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong></div>` : '',
+                    accRub ? `<div class="crm-profile-item"><small>Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong></div>` : ''
+                ].filter(Boolean).join('') || `<div class="crm-profile-item"><small>Расчётные счета</small><strong>—</strong></div>`;
+
+                return `<div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border);">` +
+                    `<h3 style="margin:0 0 14px; font-size:16px; color:#2C2C2C;">Контакты и реквизиты поставщика</h3>` +
+                    `<div style="display:grid; grid-template-columns:1.15fr 1fr; gap:24px; align-items:start;">` +
+                        `<div style="display:flex; flex-direction:column; gap:12px;">${leftItems}</div>` +
+                        `<div style="display:flex; flex-direction:column; gap:12px;">${accItems}</div>` +
+                    `</div>` +
+                `</div>`;
+            })();
     }
 
     async function cancelOrder(orderId) {
