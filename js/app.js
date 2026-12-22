@@ -1145,6 +1145,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         ensureRubRateSettingsField();
         if (document.getElementById('adminEurRate')) document.getElementById('adminEurRate').value = settings.eurRate || 3.50;
         if (document.getElementById('adminRubRate')) document.getElementById('adminRubRate').value = settings.rubRate || 0.0360;
+        if (document.getElementById('adminRubRateMarkup')) document.getElementById('adminRubRateMarkup').value = settings.rubRateMarkup ?? 0;
         if (document.getElementById('adminRateMarkup')) document.getElementById('adminRateMarkup').value = settings.rateMarkup ?? 3;
         const resInput = document.getElementById('adminReserveHours');
         if (document.getElementById('adminPreorderTerm')) document.getElementById('adminPreorderTerm').value = settings.preorderTerm || '10–14 раб. дн.';
@@ -1206,6 +1207,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const effective = (rate * (1 + markup / 100)).toFixed(4);
         const previewEl = document.getElementById('effectiveRatePreview');
         if (previewEl) previewEl.textContent = rate > 0 ? `= ${effective}` : '';
+
+        const rubRate = parseFloat(String(document.getElementById('adminRubRate')?.value || '').replace(',', '.')) || 0;
+        const rubMarkup = parseFloat(String(document.getElementById('adminRubRateMarkup')?.value || '').replace(',', '.')) || 0;
+        const rubEffective = (rubRate * (1 + rubMarkup / 100)).toFixed(4);
+        const rubPreviewEl = document.getElementById('effectiveRubRatePreview');
+        if (rubPreviewEl) rubPreviewEl.textContent = rubRate > 0 ? `= ${rubEffective}` : '';
     }
 
     let isAdminAuth = sessionStorage.getItem('b2b_admin_auth') === 'true';
@@ -1824,14 +1831,18 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function saveSidebarRate() {
         const rate = parseFloat(document.getElementById('adminEurRate')?.value);
         const markup = parseFloat(document.getElementById('adminRateMarkup')?.value);
+        const rubRate = parseFloat(String(document.getElementById('adminRubRate')?.value || '').replace(',', '.'));
+        const rubMarkup = parseFloat(String(document.getElementById('adminRubRateMarkup')?.value || '').replace(',', '.'));
         if (!isNaN(rate) && rate > 0) settings.eurRate = rate;
         if (!isNaN(markup)) settings.rateMarkup = markup;
+        if (!isNaN(rubRate) && rubRate > 0) settings.rubRate = rubRate;
+        if (!isNaN(rubMarkup)) settings.rubRateMarkup = rubMarkup;
         safeStorageSet('b2b_settings', settings);
         applySettingsToUI();
         if (currentClient) { renderCatalog(false); updateCart(); }
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (window.crmUpdateStats) window.crmUpdateStats();
-        showToast(`Курс сохранён: 1 EUR = ${(Number(settings.eurRate) || 0).toFixed(4)} BYN`, 'success');
+        showToast(`Курсы сохранены: EUR ${(Number(settings.eurRate) || 0).toFixed(4)} • RUB ${(Number(settings.rubRate) || 0).toFixed(4)}`, 'success');
     }
 
     async function saveSettings() {
@@ -5154,16 +5165,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     sUnp ? `<div class="crm-profile-item"><small>УНП поставщика</small><strong>${escapeHtml(sUnp)}</strong></div>` : '',
                     sLegal ? `<div class="crm-profile-item"><small>Юридический адрес</small><strong>${escapeHtml(sLegal)}</strong></div>` : '',
                     sPostal ? `<div class="crm-profile-item"><small>Почтовый адрес</small><strong>${escapeHtml(sPostal)}</strong></div>` : '',
-                    sWarehouse ? `<div class="crm-profile-item"><small>Адрес склада</small><strong>${escapeHtml(sWarehouse)}</strong></div>` : '',
-                    sPhone ? `<div class="crm-profile-item"><small>Телефон</small><strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong></div>` : '',
-                    sWeb ? `<div class="crm-profile-item"><small>Сайт</small><strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong></div>` : ''
+                    sWarehouse ? `<div class="crm-profile-item"><small>Адрес склада</small><strong>${escapeHtml(sWarehouse)}</strong></div>` : ''
                 ].filter(Boolean).join('');
 
-                const accItems = [
+                const rightList = [
                     accByn ? `<div class="crm-profile-item"><small>Расчётный счёт BYN${accBynBank ? ' • ' + escapeHtml(accBynBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong></div>` : '',
                     accEur ? `<div class="crm-profile-item"><small>Расчётный счёт EUR${accEurBank ? ' • ' + escapeHtml(accEurBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong></div>` : '',
-                    accRub ? `<div class="crm-profile-item"><small>Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong></div>` : ''
-                ].filter(Boolean).join('') || `<div class="crm-profile-item"><small>Расчётные счета</small><strong>—</strong></div>`;
+                    accRub ? `<div class="crm-profile-item"><small>Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}</small><strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong></div>` : '',
+                    sPhone ? `<div class="crm-profile-item"><small>Телефон</small><strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong></div>` : '',
+                    sWeb ? `<div class="crm-profile-item"><small>Сайт</small><strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong></div>` : ''
+                ].filter(Boolean);
+                const accItems = rightList.join('') || `<div class="crm-profile-item"><small>Расчётные счета</small><strong>—</strong></div>`;
 
                 return `<div style="margin-top:24px; padding-top:20px; border-top:1px solid var(--border);">` +
                     `<h3 style="margin:0 0 14px; font-size:16px; color:#2C2C2C;">Контакты и реквизиты поставщика</h3>` +
@@ -5862,16 +5874,29 @@ async function restoreSupplyToTransit(supplyId) {
             '<div class="crm-dashboard-banner" style="flex-wrap:wrap; gap:14px;">' +
                 '<div class="crm-banner-avatar">🏢</div>' +
                 '<div><h1 id="crmAdminWelcome">Панель управления поставщика</h1><p>Оперативная сводка по заказам, резервам и каталогу</p></div>' +
-                '<div style="margin-left:auto; z-index:1; display:flex; align-items:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.32); backdrop-filter:blur(6px); border-radius:999px; padding:6px 8px 6px 14px;">' +
-                    '<span style="font-size:12px; color:#e6f0ff; white-space:nowrap;">EUR НБРБ:</span>' +
-                    '<input type="number" step="0.0001" id="adminEurRate" placeholder="3.5000" onchange="saveSidebarRate()" style="width:86px; min-height:30px; padding:4px 8px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
-                    '<span style="font-size:12px; color:#e6f0ff;">+</span>' +
-                    '<div style="position:relative; width:56px;">' +
-                        '<input type="number" step="0.1" id="adminRateMarkup" value="3" onchange="saveSidebarRate()" style="width:100%; min-height:30px; padding:4px 16px 4px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
-                        '<span style="position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:11px; font-weight:700; pointer-events:none;">%</span>' +
+                '<div style="margin-left:auto; z-index:1; display:flex; flex-direction:column; align-items:center; gap:8px;">' +
+                    '<div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.32); backdrop-filter:blur(6px); border-radius:999px; padding:6px 8px 6px 14px;">' +
+                        '<span style="font-size:12px; color:#e6f0ff; white-space:nowrap; min-width:68px;">EUR НБРБ:</span>' +
+                        '<input type="number" step="0.0001" id="adminEurRate" placeholder="3.5000" onchange="saveSidebarRate()" style="width:86px; min-height:30px; padding:4px 8px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
+                        '<span style="font-size:12px; color:#e6f0ff;">+</span>' +
+                        '<div style="position:relative; width:56px;">' +
+                            '<input type="number" step="0.1" id="adminRateMarkup" value="3" onchange="saveSidebarRate()" style="width:100%; min-height:30px; padding:4px 16px 4px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
+                            '<span style="position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:11px; font-weight:700; pointer-events:none;">%</span>' +
+                        '</div>' +
+                        '<span id="effectiveRatePreview" style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; padding:0 4px; min-width:64px; text-align:center;"></span>' +
+                        '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
                     '</div>' +
-                    '<span id="effectiveRatePreview" style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; padding:0 4px;"></span>' +
-                    '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
+                    '<div style="display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; background:rgba(255,255,255,0.16); border:1px solid rgba(255,255,255,0.32); backdrop-filter:blur(6px); border-radius:999px; padding:6px 8px 6px 14px;">' +
+                        '<span style="font-size:12px; color:#e6f0ff; white-space:nowrap; min-width:68px;">RUB НБРБ:</span>' +
+                        '<input type="number" step="0.0001" id="adminRubRate" placeholder="0.0360" onchange="saveSidebarRate()" style="width:86px; min-height:30px; padding:4px 8px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
+                        '<span style="font-size:12px; color:#e6f0ff;">+</span>' +
+                        '<div style="position:relative; width:56px;">' +
+                            '<input type="number" step="0.1" id="adminRubRateMarkup" value="0" onchange="saveSidebarRate()" style="width:100%; min-height:30px; padding:4px 16px 4px 6px; border-radius:999px; border:0; background:rgba(255,255,255,0.92); color:#111b35; font-size:13px; font-weight:700; text-align:center;">' +
+                            '<span style="position:absolute; right:7px; top:50%; transform:translateY(-50%); color:#64748b; font-size:11px; font-weight:700; pointer-events:none;">%</span>' +
+                        '</div>' +
+                        '<span id="effectiveRubRatePreview" style="font-size:13px; font-weight:800; color:#fff; white-space:nowrap; padding:0 4px; min-width:64px; text-align:center;"></span>' +
+                        '<button type="button" onclick="fetchNbrbRate(true)" style="border:0; background:#fff; color:#2C2C2C; font-weight:700; font-size:12px; padding:6px 12px; border-radius:999px; cursor:pointer; white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,0.12);">↻ НБРБ</button>' +
+                    '</div>' +
                 '</div>' +
             '</div>' +
             '<div class="crm-analytics-strip">' +
