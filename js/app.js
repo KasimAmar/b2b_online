@@ -2168,6 +2168,98 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (opt) opt.remove();
         if (String(sel.value || '').toUpperCase() === 'USD') sel.value = 'EUR';
     }
+    function importDraftOrderFromExcel(e) {
+        const file = e && e.target && e.target.files ? e.target.files[0] : null;
+        if (!file || !editingOrderDraft) return;
+        if (!requireXlsx()) { e.target.value = ''; return; }
+        _readExcelWorkbookFromFile(file, (rows) => {
+            try {
+                if (!rows || rows.length === 0) {
+                    showNotice('Файл Excel пуст.', 'Нет данных', '⚠️');
+                    return;
+                }
+                // Проверим, указана ли валюта EUR в заголовке колонки цены
+                let priceIsEur = false;
+                for (let r = 0; r < Math.min(15, rows.length); r++) {
+                    const row = rows[r] || [];
+                    if (row.some(c => /артикул|sku|код|part\s*(no|num)?|item\s*code/i.test(String(c || '').trim()))) {
+                        const priceCell = row.find(c => /цена|cost|price|стоим|прайс/i.test(String(c || '').trim()));
+                        if (priceCell && /eur|евро|€/i.test(String(priceCell))) priceIsEur = true;
+                        break;
+                    }
+                }
+
+                const parsed = _parseSupplyExcelRows(rows);
+                if (parsed.length === 0) {
+                    showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Кол-во, Цена.', 'Пустая загрузка', '⚠️');
+                    return;
+                }
+
+                syncDraftMetaFromInputs();
+                const d = editingOrderDraft;
+                const rate = Number(d.rate) || 1;
+                const discFactor = 1 - (Number(d.discount) || 0) / 100;
+                const missingSkus = [];
+                let loadedCount = 0;
+
+                parsed.forEach(({ sku, qty, cost, nameFromFile, unitFromFile }) => {
+                    const skuKey = sku.toLowerCase();
+                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+                    if (!prod) missingSkus.push(sku);
+
+                    const realSku = prod ? prod.sku : sku;
+                    const realName = prod ? (prod.name || sku) : (nameFromFile || sku);
+                    const realUnit = prod ? (prod.unit || 'шт.') : (unitFromFile || 'шт.');
+                    const weight = prod ? (Number(prod.weight) || 0) : 0;
+
+                    let baseEur = prod ? (Number(prod.price) || 0) : 0;
+                    let priceByn = prod ? calcClientPriceBynNoVat(prod.price, d.discount, rate) : 0;
+
+                    if (cost > 0) {
+                        if (priceIsEur) {
+                            const eurWithVat = +cost.toFixed(3);
+                            baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                            priceByn = +((eurWithVat / 1.2) * rate).toFixed(3);
+                        } else {
+                            priceByn = +cost.toFixed(3);
+                            const eurWithVat = +((priceByn * 1.2) / rate).toFixed(2);
+                            baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                        }
+                    }
+
+                    d.items.push({
+                        sku: realSku,
+                        name: realName,
+                        unit: realUnit,
+                        reqQty: qty,
+                        qty: qty,
+                        baseEur: baseEur,
+                        priceByn: priceByn,
+                        weight: weight
+                    });
+                    loadedCount++;
+                });
+
+                renderAdminOrderEditor();
+                let msg = `Добавлено строк из Excel: ${loadedCount} (цены: ${priceIsEur ? 'EUR с НДС' : 'BYN без НДС / из прайса'}). Описание и норма упаковки подтянуты из каталога.`;
+                if (missingSkus.length > 0) {
+                    const preview = missingSkus.slice(0, 5).join(', ') + (missingSkus.length > 5 ? ` и ещё ${missingSkus.length - 5}` : '');
+                    msg += `\nНе найдены в каталоге: ${missingSkus.length} (${preview}).`;
+                }
+                showNotice(msg, 'Excel загружен', '✅');
+            } catch (err) {
+                console.error(err);
+                showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
+            } finally {
+                e.target.value = '';
+            }
+        }, (err) => {
+            console.error(err);
+            showNotice('Не удалось прочитать файл Excel. Проверьте формат (.xlsx / .xls / .csv).', 'Ошибка файла', '⚠️');
+            e.target.value = '';
+        });
+    }
+
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', stripUsdFromSupplierCurrencySelect);
     } else {
@@ -3986,6 +4078,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                                 `<span>Маржа${partHint}:</span>` +
                                 `<strong style="color:${color};">${m.profitByn >= 0 ? '+' : ''}${m.profitByn.toFixed(2)}${BYN_ICON} (${m.marginPct.toFixed(1)}%)</strong></div>`;
                         })() +
+                        (!isReadOnly ? `<div style="margin-top:8px; display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;"><button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('draftOrderExcelInput').click()" title="Загрузить позиции из Excel: Артикул, Кол-во, Цена (BYN без НДС, или EUR если в заголовке указано EUR; если цена пустая — берётся из прайса)">📥 Из Excel</button><input type="file" id="draftOrderExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importDraftOrderFromExcel(event)"></div>` : '') +
                     `</div>` +
                 `</div>` +
             `</div>` +
