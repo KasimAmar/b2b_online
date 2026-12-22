@@ -7028,20 +7028,19 @@ async function restoreSupplyToTransit(supplyId) {
         return new Date().getFullYear();
     }
     function getNextInvoiceNumForDate(dateStr) {
-        const targetYear = getInvoiceYearFromDate(dateStr);
+        // Сквозная нумерация: всегда максимальный существующий номер счёта + 1 (без сброса по году)
         let maxNum = 0;
         (orders || []).forEach(o => {
             if (!o || o.status === 'deleted') return;
-            const y = getInvoiceYearFromDate(o.date || '');
-            if (y !== targetYear) return;
-            const n = parseInt(String(o.invoiceNum || '').trim(), 10);
-            if (!isNaN(n) && n > maxNum && /^\d+$/.test(String(o.invoiceNum || '').trim())) {
+            const raw = String(o.invoiceNum || '').trim();
+            if (!/^\d+$/.test(raw)) return;
+            const n = parseInt(raw, 10);
+            if (!isNaN(n) && n > maxNum) {
                 maxNum = n;
             }
         });
-        const storedYear = parseInt(localStorage.getItem('b2b_invoice_num_year') || '', 10);
         const storedNum = parseInt(localStorage.getItem('b2b_invoice_num') || '', 10) || 0;
-        if (storedYear === targetYear && storedNum > maxNum) {
+        if (storedNum > maxNum) {
             maxNum = storedNum;
         }
         return maxNum + 1;
