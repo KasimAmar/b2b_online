@@ -9775,7 +9775,8 @@ let editingSupplyDraft = null;
                         `<div class="crm-summary-row"><span class="crm-muted">Затраты и пошлины:</span><strong>${supCostsCalc.allCostsTotal > 0 ? '+' + supCostsCalc.allCostsTotal.toFixed(2) + ' ' + curr : '—'}</strong></div>` +
                         `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Итого по поставке:</strong></span><strong class="crm-primary">${totalSum.toFixed(2)} ${curr}</strong></div>` +
                         (supCostsCalc.allCostsTotal > 0 ? `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:#065f46;"><span>Себестоимость партии (+${supCostsCalc.markupPct.toFixed(1)}%):</span><strong>${supCostsCalc.grandTotal.toFixed(2)} ${curr}</strong></div>` : '') +
-                        `<div style="margin-top:8px; display:flex; justify-content:flex-end;">` +
+                        `<div style="margin-top:8px; display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">` +
+                            (!isLocked ? `<button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('draftSupplyExcelInput').click()" title="Загрузить позиции из Excel: Артикул, Кол-во, Цена (наименование и норма упаковки берутся из каталога)">📥 Из Excel</button><input type="file" id="draftSupplyExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importDraftSupplyFromExcel(event)">` : '') +
                             `<button type="button" class="btn btn-outline" style="padding:4px 12px; font-size:12px; border-color:var(--primary); color:var(--primary);" onclick="openSupplyCostsModal()">💸 Затраты и пошлины</button>` +
                         `</div>` +
                     `</div>` +
@@ -11809,7 +11810,7 @@ let editingSupplyDraft = null;
         }, 50);
     })();
 
-    /* === Загрузка поставки из Excel (Артикул | Наименование | Ед | кол-во | Уп.Норма | Цена) + поле Уп. норма === */
+    /* === Загрузка поставки из Excel (Артикул | Кол-во | Цена или полный шаблон 6 колонок) + поле Уп. норма === */
     function ensurePackQtyAndSupplyExcelUI() {
         const wEl = document.getElementById('singleWeight');
         if (wEl && !document.getElementById('singlePackQty')) {
@@ -11829,17 +11830,14 @@ let editingSupplyDraft = null;
                 const wrap = document.createElement('div');
                 wrap.style.cssText = 'display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:12px;';
                 wrap.innerHTML =
-                    '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px; font-weight:600;" onclick="document.getElementById(\'supplyExcelInput\').click()" title="Колонки: Артикул, Наименование, Ед, кол-во, Уп.Норма, Цена">📥 Загрузить из Excel</button>' +
+                    '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px; font-weight:600;" onclick="document.getElementById(\'supplyExcelInput\').click()" title="Колонки: Артикул, Кол-во, Цена (наименование и норма упаковки берутся из каталога). Также поддерживается шаблон из 6 колонок.">📥 Загрузить из Excel</button>' +
                     '<input type="file" id="supplyExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importSupplyFromExcel(event)">';
                 headerRow.insertBefore(wrap, closeBtn);
             }
         }
     }
 
-    function importSupplyFromExcel(e) {
-        const file = e && e.target && e.target.files ? e.target.files[0] : null;
-        if (!file) return;
-        if (!requireXlsx()) { e.target.value = ''; return; }
+    function _readExcelWorkbookFromFile(file, onDone, onError) {
         const reader = new FileReader();
         reader.onload = function(evt) {
             try {
@@ -11859,83 +11857,147 @@ let editingSupplyDraft = null;
                 }
                 const ws = wb.Sheets[wb.SheetNames[0]];
                 const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                onDone(rows || []);
+            } catch (err) {
+                onError(err);
+            }
+        };
+        reader.readAsArrayBuffer(file);
+    }
+
+    function _parseSupplyExcelRows(rows) {
+        const toNum = (v) => {
+            if (typeof v === 'number') return isFinite(v) ? v : 0;
+            const s = String(v ?? '').replace(/\u00a0/g, '').replace(/\s+/g, '').replace(',', '.');
+            const n = parseFloat(s);
+            return isFinite(n) ? n : 0;
+        };
+
+        let headerIdx = -1;
+        let colSku = -1, colName = -1, colUnit = -1, colQty = -1, colPack = -1, colPrice = -1;
+
+        // 1) Поиск строки заголовков
+        for (let r = 0; r < Math.min(15, rows.length); r++) {
+            const row = rows[r] || [];
+            const foundSku = row.findIndex(c => /артикул|sku|код|part\s*(no|num)?|item\s*code/i.test(String(c || '').trim()));
+            if (foundSku >= 0) {
+                headerIdx = r;
+                colSku = foundSku;
+                colName = row.findIndex((c, idx) => idx !== colSku && /наимен|назв|товар|описан|name|desc/i.test(String(c || '').trim()));
+                colUnit = row.findIndex((c, idx) => idx !== colSku && /^(ед\.?|единиц|unit|uom)/i.test(String(c || '').trim()));
+                colQty = row.findIndex((c, idx) => idx !== colSku && /кол|qty|quant|приход|заказ|шт/i.test(String(c || '').trim()));
+                colPack = row.findIndex((c, idx) => idx !== colSku && /уп\.?\s*норм|норм.*уп|упаков|pack|кратн/i.test(String(c || '').trim()));
+                colPrice = row.findIndex((c, idx) => idx !== colSku && /цена|cost|price|стоим|прайс/i.test(String(c || '').trim()));
+                break;
+            }
+        }
+
+        // 2) Файл без заголовков — определяем формат (3 колонки или 6 колонок)
+        if (headerIdx < 0) {
+            const sample = rows.find(row => row && row.some(c => String(c ?? '').trim() !== '')) || [];
+            const nonEmptyCount = sample.filter(c => String(c ?? '').trim() !== '').length;
+            const looksLikeSimple3 = nonEmptyCount <= 4 || (
+                sample.length >= 3 &&
+                String(sample[1] ?? '').trim() !== '' &&
+                /^[\d\s.,+-]+$/.test(String(sample[1] ?? '').trim()) &&
+                /^[\d\s.,+-]+$/.test(String(sample[2] ?? '').trim())
+            );
+            if (looksLikeSimple3) {
+                colSku = 0; colQty = 1; colPrice = 2;
+                colName = -1; colUnit = -1; colPack = -1;
+            } else {
+                colSku = 0; colName = 1; colUnit = 2; colQty = 3; colPack = 4; colPrice = 5;
+            }
+        } else {
+            // Если заголовки есть, но не нашли кол-во/цену по имени — подставим следующие свободные колонки
+            if (colQty < 0 && colPrice < 0 && colName < 0) {
+                colQty = colSku + 1;
+                colPrice = colSku + 2;
+            } else if (colQty < 0) {
+                const candidate = [1, 2, 3].find(idx => idx !== colSku && idx !== colName && idx !== colUnit && idx !== colPack && idx !== colPrice);
+                if (candidate !== undefined) colQty = candidate;
+            } else if (colPrice < 0) {
+                const candidate = [2, 1, 3, 4, 5].find(idx => idx !== colSku && idx !== colName && idx !== colUnit && idx !== colPack && idx !== colQty);
+                if (candidate !== undefined) colPrice = candidate;
+            }
+        }
+
+        const parsed = [];
+        const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+        for (let i = startRow; i < rows.length; i++) {
+            const r = rows[i] || [];
+            const sku = colSku >= 0 ? String(r[colSku] ?? '').trim() : '';
+            if (!sku) continue;
+            // Пропускаем возможную итоговую строку ("Итого", "Total")
+            if (/^(итого|всего|total|sum)(\s|:|$)/i.test(sku)) continue;
+
+            const qty = colQty >= 0 ? Math.max(0, Math.round(toNum(r[colQty]))) : 0;
+            if (qty <= 0) continue;
+
+            const cost = colPrice >= 0 ? Math.max(0, toNum(r[colPrice])) : 0;
+            const nameFromFile = colName >= 0 ? String(r[colName] ?? '').trim() : '';
+            const unitFromFile = colUnit >= 0 ? String(r[colUnit] ?? '').trim() : '';
+            const packFromFile = colPack >= 0 ? Math.max(0, parseInt(toNum(r[colPack]), 10) || 0) : 0;
+
+            parsed.push({ sku, qty, cost, nameFromFile, unitFromFile, packFromFile });
+        }
+        return parsed;
+    }
+
+    function importSupplyFromExcel(e) {
+        const file = e && e.target && e.target.files ? e.target.files[0] : null;
+        if (!file) return;
+        if (!requireXlsx()) { e.target.value = ''; return; }
+        _readExcelWorkbookFromFile(file, (rows) => {
+            try {
                 if (!rows || rows.length === 0) {
                     showNotice('Файл Excel пуст.', 'Нет данных', '⚠️');
                     return;
                 }
-
-                let headerIdx = -1;
-                let colSku = 0, colName = 1, colUnit = 2, colQty = 3, colPack = 4, colPrice = 5;
-                for (let r = 0; r < Math.min(10, rows.length); r++) {
-                    const row = rows[r] || [];
-                    const foundSku = row.findIndex(c => /артикул|sku|код/i.test(String(c || '')));
-                    if (foundSku >= 0) {
-                        headerIdx = r;
-                        colSku = foundSku;
-                        const fn = row.findIndex(c => /наимен|назв|товар|name/i.test(String(c || '')));
-                        const fu = row.findIndex(c => /^(ед|единиц|unit)/i.test(String(c || '').trim()));
-                        const fq = row.findIndex(c => /кол|qty|приход|заказ|шт/i.test(String(c || '')));
-                        const fp = row.findIndex(c => /уп\.?\s*норм|норм.*уп|упаков|pack|кратн/i.test(String(c || '')));
-                        const fprice = row.findIndex(c => /цена|cost|price|стоим/i.test(String(c || '')));
-                        if (fn >= 0) colName = fn;
-                        if (fu >= 0) colUnit = fu;
-                        if (fq >= 0) colQty = fq;
-                        if (fp >= 0) colPack = fp;
-                        if (fprice >= 0) colPrice = fprice;
-                        break;
-                    }
+                const parsed = _parseSupplyExcelRows(rows);
+                if (parsed.length === 0) {
+                    showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Кол-во, Цена.', 'Пустая загрузка', '⚠️');
+                    return;
                 }
 
                 if (!window._pendingSupplyNewProducts) window._pendingSupplyNewProducts = {};
                 if (!window._pendingSupplyProductUpdates) window._pendingSupplyProductUpdates = {};
                 let loadedCount = 0;
                 let createdCount = 0;
+                const missingSkus = [];
                 const importOrder = [];
                 const seenImportSkus = new Set();
-                const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
 
-                for (let i = startRow; i < rows.length; i++) {
-                    const r = rows[i] || [];
-                    const sku = String(r[colSku] ?? '').trim();
-                    if (!sku) continue;
+                parsed.forEach(({ sku, qty, cost, nameFromFile, unitFromFile, packFromFile }) => {
                     const skuKey = sku.toLowerCase();
-                    const name = String(r[colName] ?? '').trim() || sku;
-                    const unit = String(r[colUnit] ?? '').trim() || 'шт.';
-                    const qtyRaw = String(r[colQty] ?? '').replace(/\s+/g, '').replace(',', '.');
-                    const qty = Math.max(0, Math.round(parseFloat(qtyRaw) || 0));
-                    const packRaw = String(r[colPack] ?? '').replace(/\s+/g, '').replace(',', '.');
-                    const packQty = Math.max(0, parseInt(packRaw, 10) || 0);
-                    const priceRaw = String(r[colPrice] ?? '').replace(/\s+/g, '').replace(',', '.');
-                    const cost = Math.max(0, parseFloat(priceRaw) || 0);
-
-                    if (qty <= 0) continue;
-
                     let prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
                     if (!prod) {
                         if (window._pendingSupplyNewProducts[skuKey]) {
                             prod = window._pendingSupplyNewProducts[skuKey];
-                            if (packQty > 0 && Number(prod.packQty) !== packQty) prod.packQty = packQty;
-                            if (!prod.unit && unit) prod.unit = unit;
+                            if (packFromFile > 0 && Number(prod.packQty) !== packFromFile) prod.packQty = packFromFile;
+                            if (!prod.unit && unitFromFile) prod.unit = unitFromFile;
                         } else {
                             prod = {
                                 sku,
-                                name,
-                                price: 0, // Цена продажи в прайс-листе задаётся отдельно (не закупочная из прихода)
+                                name: nameFromFile || sku,
+                                price: 0,
                                 lastCostPrice: cost > 0 ? cost : 0,
                                 stock: 0,
-                                unit,
-                                packQty,
+                                unit: unitFromFile || 'шт.',
+                                packQty: packFromFile || 0,
                                 category: 'Общий каталог',
                                 weight: 0,
                                 _isDraftNew: true
                             };
                             window._pendingSupplyNewProducts[skuKey] = prod;
                             createdCount++;
+                            missingSkus.push(sku);
                         }
                     } else {
+                        // Если товар найден в каталоге — описание, ед. изм. и норма упаковки берутся из базы
                         const upd = window._pendingSupplyProductUpdates[skuKey] || {};
-                        if (packQty > 0 && Number(prod.packQty) !== packQty) upd.packQty = packQty;
-                        if (!prod.unit && unit) upd.unit = unit;
+                        if (packFromFile > 0 && Number(prod.packQty) !== packFromFile && !(Number(prod.packQty) > 0)) upd.packQty = packFromFile;
+                        if (!prod.unit && unitFromFile) upd.unit = unitFromFile;
                         if (Object.keys(upd).length > 0) window._pendingSupplyProductUpdates[skuKey] = upd;
                     }
 
@@ -11953,7 +12015,7 @@ let editingSupplyDraft = null;
                         importOrder.push(realSku);
                     }
                     loadedCount++;
-                }
+                });
 
                 if (importOrder.length > 0) {
                     window._lastSupplyImportOrder = importOrder;
@@ -11961,19 +12023,85 @@ let editingSupplyDraft = null;
                 renderSupplyProductsList();
                 updateSupplyTotals();
 
-                if (loadedCount === 0) {
-                    showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Наименование, Ед, кол-во, Уп.Норма, Цена.', 'Пустая загрузка', '⚠️');
-                } else {
-                    showNotice(`Загружено позиций из Excel: ${loadedCount}.${createdCount > 0 ? ` Новых артикулов создано: ${createdCount}.` : ''}`, 'Excel загружен', '✅');
+                let msg = `Загружено позиций из Excel: ${loadedCount}.`;
+                if (createdCount > 0) {
+                    const preview = missingSkus.slice(0, 5).join(', ') + (missingSkus.length > 5 ? ` и ещё ${missingSkus.length - 5}` : '');
+                    msg += ` Новых артикулов (нет в каталоге): ${createdCount} (${preview}).`;
                 }
+                showNotice(msg, 'Excel загружен', '✅');
             } catch (err) {
                 console.error(err);
-                showNotice('Не удалось прочитать файл Excel. Проверьте формат (.xlsx / .xls / .csv).', 'Ошибка файла', '⚠️');
+                showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
             } finally {
                 e.target.value = '';
             }
-        };
-        reader.readAsArrayBuffer(file);
+        }, (err) => {
+            console.error(err);
+            showNotice('Не удалось прочитать файл Excel. Проверьте формат (.xlsx / .xls / .csv).', 'Ошибка файла', '⚠️');
+            e.target.value = '';
+        });
+    }
+
+    function importDraftSupplyFromExcel(e) {
+        const file = e && e.target && e.target.files ? e.target.files[0] : null;
+        if (!file || !editingSupplyDraft) return;
+        if (!requireXlsx()) { e.target.value = ''; return; }
+        _readExcelWorkbookFromFile(file, (rows) => {
+            try {
+                if (!rows || rows.length === 0) {
+                    showNotice('Файл Excel пуст.', 'Нет данных', '⚠️');
+                    return;
+                }
+                const parsed = _parseSupplyExcelRows(rows);
+                if (parsed.length === 0) {
+                    showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Кол-во, Цена.', 'Пустая загрузка', '⚠️');
+                    return;
+                }
+
+                syncDraftSupplyMeta();
+                const isReceived = editingSupplyDraft.status === 'received';
+                const missingSkus = [];
+                let loadedCount = 0;
+
+                parsed.forEach(({ sku, qty, cost, nameFromFile, unitFromFile }) => {
+                    const skuKey = sku.toLowerCase();
+                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+                    if (!prod) missingSkus.push(sku);
+
+                    const realSku = prod ? prod.sku : sku;
+                    const realName = prod ? (prod.name || sku) : (nameFromFile || sku);
+                    const realUnit = prod ? (prod.unit || 'шт.') : (unitFromFile || 'шт.');
+                    const finalCost = cost > 0 ? cost : (prod ? (Number(prod.lastCostPrice ?? 0) || 0) : 0);
+
+                    editingSupplyDraft.items.push({
+                        sku: realSku,
+                        name: realName,
+                        unit: realUnit,
+                        reqQty: qty,
+                        qty: isReceived ? qty : 0,
+                        cost: +Number(finalCost || 0).toFixed(3)
+                    });
+                    loadedCount++;
+                });
+
+                renderSupplyDetailEditor();
+                let msg = `Добавлено строк из Excel: ${loadedCount}. Описание и норма упаковки подтянуты из каталога.`;
+                if (missingSkus.length > 0) {
+                    const preview = missingSkus.slice(0, 5).join(', ') + (missingSkus.length > 5 ? ` и ещё ${missingSkus.length - 5}` : '');
+                    msg += `\nНе найдены в каталоге: ${missingSkus.length} (${preview}).`;
+                }
+                showNotice(msg, 'Excel загружен', '✅');
+            } catch (err) {
+                console.error(err);
+                showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
+            } finally {
+                e.target.value = '';
+            }
+        }, (err) => {
+            console.error(err);
+            showNotice('Не удалось прочитать файл Excel. Проверьте формат (.xlsx / .xls / .csv).', 'Ошибка файла', '⚠️');
+            e.target.value = '';
+        });
     }
 
     if (document.readyState === 'loading') {
