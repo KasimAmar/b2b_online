@@ -3707,7 +3707,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         syncBuyerSharedTableCols(tbody);
         const now = Date.now();
         const clientOrders = orders
-            .filter(o => isOrderForClient(o, currentClient) && o.status !== 'deleted')
+            .filter(o => isOrderForClient(o, currentClient))
             .sort((a, b) => {
                 const ta = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(a.date, Number(a.id) || 0) : (Number(a.id) || 0);
                 const tb = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(b.date, Number(b.id) || 0) : (Number(b.id) || 0);
@@ -3742,7 +3742,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const expTime = Number(o.expiresAt);
             const hasValidExp = !isNaN(expTime) && expTime > 0;
             let statusHtml = '';
-            if (o.isShipped && !isFull) {
+            if (o.status === 'deleted') {
+                const delReason = String(o.deleteReason || '').trim();
+                const delNote = delReason ? `удалён поставщиком (${delReason})` : 'удалён поставщиком';
+                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Удалён</span></div><div style="font-size:11px; color:#991b1b; margin-top:3px;">${escapeHtml(delNote)}</div>`;
+            } else if (o.isShipped && !isFull) {
                 const unpaidBadge = isPartial ? payBadgeHtml : `<span class="badge crm-badge-red">Не оплачен</span>`;
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-blue">Отгружен</span>${unpaidBadge}</div>${payLeftHint}${shipNote}`;
             } else if (o.status === 'paid' || isFull) {
@@ -3760,7 +3764,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}${extBtn}</div>${payLeftHint}${resMeta}`;
             }
 
-            return `<tr>
+            const rowStyle = o.status === 'deleted' ? ' style="background:#fff9f9; opacity:0.8;"' : '';
+            return `<tr${rowStyle}>
                 <td>${getOrderKindBadge(o)}</td>
                 <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть состав заказа">№ ${escapeHtml(o.invoiceNum)}</a></td>
                 <td style="font-size: 13px;">${escapeHtml(o.date)}</td>
@@ -7028,10 +7033,13 @@ async function restoreSupplyToTransit(supplyId) {
         return new Date().getFullYear();
     }
     function getNextInvoiceNumForDate(dateStr) {
-        // Сквозная нумерация: всегда максимальный существующий номер счёта + 1 (без сброса по году)
+        // Нумерация строго в рамках календарного года: максимальный номер среди живых счетов этого года + 1.
+        // С 01.01 следующего года счетов за новый год ещё нет → автоматически начинается с 1.
+        const targetYear = getInvoiceYearFromDate(dateStr);
         let maxNum = 0;
         (orders || []).forEach(o => {
             if (!o || o.status === 'deleted') return;
+            if (getInvoiceYearFromDate(o.date || '') !== targetYear) return;
             const raw = String(o.invoiceNum || '').trim();
             if (!/^\d+$/.test(raw)) return;
             const n = parseInt(raw, 10);
@@ -7039,10 +7047,6 @@ async function restoreSupplyToTransit(supplyId) {
                 maxNum = n;
             }
         });
-        const storedNum = parseInt(localStorage.getItem('b2b_invoice_num') || '', 10) || 0;
-        if (storedNum > maxNum) {
-            maxNum = storedNum;
-        }
         return maxNum + 1;
     }
     function onAdminNewInvDateChange() {
