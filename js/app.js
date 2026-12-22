@@ -3144,10 +3144,23 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             return matchText && matchClient && matchStatus && matchDate;
         });
 
-        if (sortMode === 'oldest') filtered.sort((a, b) => Number(a.id) - Number(b.id));
+        const _ordDateKey = (o) => {
+            const ts = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(o.date, 0) : 0;
+            if (ts > 0) return ts;
+            return Number(o.id) || 0;
+        };
+        const _ordCmpNewest = (a, b) => {
+            const dDiff = _ordDateKey(b) - _ordDateKey(a);
+            if (dDiff !== 0) return dDiff;
+            const nA = parseInt(String(a.invoiceNum || '').replace(/\D+/g, ''), 10) || 0;
+            const nB = parseInt(String(b.invoiceNum || '').replace(/\D+/g, ''), 10) || 0;
+            if (nB !== nA) return nB - nA;
+            return (Number(b.id) || 0) - (Number(a.id) || 0);
+        };
+        if (sortMode === 'oldest') filtered.sort((a, b) => _ordCmpNewest(b, a));
         else if (sortMode === 'sum_desc') filtered.sort((a, b) => (Number(b.totalWithVat) || 0) - (Number(a.totalWithVat) || 0));
         else if (sortMode === 'sum_asc') filtered.sort((a, b) => (Number(a.totalWithVat) || 0) - (Number(b.totalWithVat) || 0));
-        else filtered.sort((a, b) => Number(b.id) - Number(a.id));
+        else filtered.sort(_ordCmpNewest);
         let countBadge = document.getElementById('journalFilterCount');
         const tabsBox = document.getElementById('journalStatusTabs');
         if (tabsBox && !countBadge) {
