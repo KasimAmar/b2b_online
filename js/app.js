@@ -2170,9 +2170,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (opt) opt.remove();
         if (String(sel.value || '').toUpperCase() === 'USD') sel.value = 'EUR';
     }
-    function importDraftOrderFromExcel(e) {
+    function importAdminNewOrderFromExcel(e) {
         const file = e && e.target && e.target.files ? e.target.files[0] : null;
-        if (!file || !editingOrderDraft) return;
+        if (!file) return;
+        const c = getAdminOrderSelectedClient();
+        if (!c) {
+            showNotice('Сначала выберите покупателя.', 'Не выбран клиент', '⚠️');
+            e.target.value = '';
+            return;
+        }
         if (!requireXlsx()) { e.target.value = ''; return; }
         _readExcelWorkbookFromFile(file, (rows) => {
             try {
@@ -2180,75 +2186,82 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     showNotice('Файл Excel пуст.', 'Нет данных', '⚠️');
                     return;
                 }
-                // Проверим, указана ли валюта EUR в заголовке колонки цены
                 let priceIsEur = false;
                 for (let r = 0; r < Math.min(15, rows.length); r++) {
                     const row = rows[r] || [];
-                    if (row.some(c => /артикул|sku|код|part\s*(no|num)?|item\s*code/i.test(String(c || '').trim()))) {
-                        const priceCell = row.find(c => /цена|cost|price|стоим|прайс/i.test(String(c || '').trim()));
+                    if (row.some(cell => /артикул|sku|код|part\s*(no|num)?|item\s*code/i.test(String(cell || '').trim()))) {
+                        const priceCell = row.find(cell => /цена|cost|price|стоим|прайс/i.test(String(cell || '').trim()));
                         if (priceCell && /eur|евро|€/i.test(String(priceCell))) priceIsEur = true;
                         break;
                     }
                 }
-
                 const parsed = _parseSupplyExcelRows(rows);
                 if (parsed.length === 0) {
                     showNotice('Не найдено строк с количеством > 0. Проверьте колонки: Артикул, Кол-во, Цена.', 'Пустая загрузка', '⚠️');
                     return;
                 }
 
-                syncDraftMetaFromInputs();
-                const d = editingOrderDraft;
-                const rate = Number(d.rate) || 1;
-                const discFactor = 1 - (Number(d.discount) || 0) / 100;
-                const missingSkus = [];
-                let loadedCount = 0;
+                const rate = getAdminOrderCustomRate() || ((Number(settings.eurRate) || 1) * (1 + (Number(settings.rateMarkup) || 0) / 100));
+                const discFactor = 1 - (Number(c.discount) || 0) / 100;
+                if (!window._adminNewOrderCustomPrices) window._adminNewOrderCustomPrices = {};
+                const importOrder = Array.isArray(window._lastAdminOrderImportOrder) ? window._lastAdminOrderImportOrder.slice() : [];
+                const seen = new Set(importOrder);
+                const missingRows = [];
+                let foundCount = 0;
 
-                parsed.forEach(({ sku, qty, cost, nameFromFile, unitFromFile }) => {
-                    const skuKey = sku.toLowerCase();
-                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
-                    if (!prod) missingSkus.push(sku);
-
-                    const realSku = prod ? prod.sku : sku;
-                    const realName = prod ? (prod.name || sku) : (nameFromFile || sku);
-                    const realUnit = prod ? (prod.unit || 'шт.') : (unitFromFile || 'шт.');
-                    const weight = prod ? (Number(prod.weight) || 0) : 0;
-
-                    let baseEur = prod ? (Number(prod.price) || 0) : 0;
-                    let priceByn = prod ? calcClientPriceBynNoVat(prod.price, d.discount, rate) : 0;
-
+                const addProdRowToNewOrder = (prod, { qty, cost }) => {
+                    adminOrderCart[prod.sku] = (Number(adminOrderCart[prod.sku]) || 0) + qty;
                     if (cost > 0) {
                         if (priceIsEur) {
                             const eurWithVat = +cost.toFixed(3);
-                            baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
-                            priceByn = +((eurWithVat / 1.2) * rate).toFixed(3);
+                            const priceByn = +((eurWithVat / 1.2) * rate).toFixed(3);
+                            const baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                            window._adminNewOrderCustomPrices[prod.sku] = { eurWithVat, priceByn, baseEur };
                         } else {
-                            priceByn = +cost.toFixed(3);
-                            const eurWithVat = +((priceByn * 1.2) / rate).toFixed(2);
-                            baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                            const priceByn = +cost.toFixed(3);
+                            const eurWithVat = +((priceByn * 1.2) / rate).toFixed(3);
+                            const baseEur = discFactor > 0 ? +(eurWithVat / discFactor).toFixed(4) : eurWithVat;
+                            window._adminNewOrderCustomPrices[prod.sku] = { eurWithVat, priceByn, baseEur };
                         }
                     }
+                    if (!seen.has(prod.sku)) {
+                        seen.add(prod.sku);
+                        importOrder.push(prod.sku);
+                    }
+                };
 
-                    d.items.push({
-                        sku: realSku,
-                        name: realName,
-                        unit: realUnit,
-                        reqQty: qty,
-                        qty: qty,
-                        baseEur: baseEur,
-                        priceByn: priceByn,
-                        weight: weight
-                    });
-                    loadedCount++;
+                parsed.forEach((row) => {
+                    const skuKey = row.sku.toLowerCase();
+                    const prod = products.find(p => String(p.sku || '').trim().toLowerCase() === skuKey);
+                    if (prod) {
+                        addProdRowToNewOrder(prod, row);
+                        foundCount++;
+                    } else {
+                        missingRows.push(row);
+                    }
                 });
 
-                renderAdminOrderEditor();
-                let msg = `Добавлено строк из Excel: ${loadedCount} (цены: ${priceIsEur ? 'EUR с НДС' : 'BYN без НДС / из прайса'}). Описание и норма упаковки подтянуты из каталога.`;
-                if (missingSkus.length > 0) {
-                    const preview = missingSkus.slice(0, 5).join(', ') + (missingSkus.length > 5 ? ` и ещё ${missingSkus.length - 5}` : '');
-                    msg += `\nНе найдены в каталоге: ${missingSkus.length} (${preview}).`;
+                window._lastAdminOrderImportOrder = importOrder;
+                renderAdminOrderProductsList();
+                updateAdminNewOrderTotals();
+
+                const missingQueue = _groupMissingRows(missingRows);
+                if (missingQueue.length === 0) {
+                    showNotice(`Загружено позиций из Excel: ${foundCount} (цены: ${priceIsEur ? 'EUR с НДС' : 'BYN без НДС / из прайса'}).`, 'Excel загружен', '✅');
+                } else {
+                    _openMissingSkuQueueModal(missingQueue, foundCount, (prod, row) => {
+                        addProdRowToNewOrder(prod, row);
+                    }, (summary) => {
+                        window._lastAdminOrderImportOrder = importOrder;
+                        renderAdminOrderProductsList();
+                        updateAdminNewOrderTotals();
+                        showNotice(
+                            `Загружено из каталога: ${summary.found}.${summary.added > 0 ? ` Создано и добавлено вручную: ${summary.added}.` : ''}${summary.skipped > 0 ? ` Пропущено: ${summary.skipped}.` : ''}`,
+                            'Excel загружен',
+                            summary.skipped > 0 ? 'ℹ️' : '✅'
+                        );
+                    });
                 }
-                showNotice(msg, 'Excel загружен', '✅');
             } catch (err) {
                 console.error(err);
                 showNotice('Не удалось обработать файл Excel.', 'Ошибка файла', '⚠️');
@@ -2898,7 +2911,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
         const search = (document.getElementById('adminProductSearch')?.value || '').toLowerCase();
         const matches = products.filter(p => String(p.sku || '').toLowerCase().includes(search) || String(p.name || '').toLowerCase().includes(search));
-        const filtered = matches.slice().sort((a, b) => String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' }));
+        const filtered = matches.slice().sort((a, b) => {
+            const imp = Array.isArray(window._lastAdminOrderImportOrder) ? window._lastAdminOrderImportOrder : [];
+            if (imp.length > 0) {
+                const ia = imp.indexOf(a.sku);
+                const ib = imp.indexOf(b.sku);
+                if (ia >= 0 && ib >= 0) return ia - ib;
+                if (ia >= 0) return -1;
+                if (ib >= 0) return 1;
+            }
+            return String(a.sku || '').localeCompare(String(b.sku || ''), 'ru', { numeric: true, sensitivity: 'base' });
+        });
         _lastAdminVisibleSkus = filtered.map(p => p.sku);
 
         tbody.innerHTML = filtered.map((p, idx) => {
@@ -4106,7 +4129,6 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                                 `<span>Маржа${partHint}:</span>` +
                                 `<strong style="color:${color};">${m.profitByn >= 0 ? '+' : ''}${m.profitByn.toFixed(2)}${BYN_ICON} (${m.marginPct.toFixed(1)}%)</strong></div>`;
                         })() +
-                        (!isReadOnly ? `<div style="margin-top:8px; display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;"><button type="button" class="btn btn-outline" style="padding:4px 10px; font-size:12px;" onclick="document.getElementById('draftOrderExcelInput').click()" title="Загрузить позиции из Excel: Артикул, Кол-во, Цена (BYN без НДС, или EUR если в заголовке указано EUR; если цена пустая — берётся из прайса)">📥 Из Excel</button><input type="file" id="draftOrderExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importDraftOrderFromExcel(event)"></div>` : '') +
                     `</div>` +
                 `</div>` +
             `</div>` +
@@ -6859,6 +6881,7 @@ async function restoreSupplyToTransit(supplyId) {
         }
 
         adminOrderCart = {};
+        window._lastAdminOrderImportOrder = [];
         window._adminNewOrderCustomPrices = {};
         const effRate = +((Number(settings.eurRate) || 3.5) * (1 + (Number(settings.rateMarkup) || 0) / 100)).toFixed(4);
         const rateInp = document.getElementById('adminOrderDocRate');
@@ -6958,7 +6981,8 @@ async function restoreSupplyToTransit(supplyId) {
             const qty = adminOrderCart[p.sku] || '';
             const qtyNum = Number(qty) || 0;
             const rowSum = qtyNum > 0 ? +(prices.priceByn * qtyNum).toFixed(2) : 0;
-            const rowVat = qtyNum > 0 ? +(rowSum * 0.20).toFixed(2) : 0;
+            const _anoVr = getOrderVatRate(c);
+            const rowVat = qtyNum > 0 ? +(rowSum * _anoVr).toFixed(2) : 0;
             const rowWithVat = qtyNum > 0 ? +(rowSum + rowVat).toFixed(2) : 0;
             const safeSku = escapeJsStr(p.sku);
             const badge = avail > 0
@@ -6987,7 +7011,7 @@ async function restoreSupplyToTransit(supplyId) {
                 `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.001" min="0" value="${prices.eurWithVat.toFixed(3)}" onchange="setAdminOrderItemEur('${safeSku}', this.value, this)" style="width:78px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
                 `<td class="crm-text-right" style="white-space:nowrap;"><input type="number" step="0.001" min="0" value="${prices.priceByn.toFixed(3)}" onchange="setAdminOrderItemByn('${safeSku}', this.value, this)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td class="crm-text-right ano-row-sum" style="font-weight:700; white-space:nowrap;">${rowSum > 0 ? rowSum.toFixed(2) + BYN_ICON : '—'}</td>` +
-                `<td class="crm-text-center" style="color:var(--text-muted); white-space:nowrap;">20%</td>` +
+                `<td class="crm-text-center" style="color:var(--text-muted); white-space:nowrap;">${Math.round(_anoVr * 100)}%</td>` +
                 `<td class="crm-text-right ano-row-vat" style="color:var(--text-muted); white-space:nowrap;">${rowSum > 0 ? rowVat.toFixed(2) + BYN_ICON : '—'}</td>` +
                 `<td class="crm-text-right ano-row-total" style="font-weight:700; color:var(--primary); white-space:nowrap;">${rowSum > 0 ? rowWithVat.toFixed(2) + BYN_ICON : '—'}</td>` +
             '</tr>';
@@ -7108,7 +7132,8 @@ async function restoreSupplyToTransit(supplyId) {
             sumEur += _pr.eurWithVat * qty;
         }
         sumNoVat = +sumNoVat.toFixed(2);
-        const vatSum = +(sumNoVat * 0.20).toFixed(2);
+        const _anoTotVr = getOrderVatRate(c);
+        const vatSum = +(sumNoVat * _anoTotVr).toFixed(2);
         const totalVat = +(sumNoVat + vatSum).toFixed(2);
         document.getElementById('adminOrderItemsCount').textContent = count;
         const eurEl = document.getElementById('adminOrderSubEur');
@@ -7167,12 +7192,15 @@ async function restoreSupplyToTransit(supplyId) {
             });
         }
 
-        const totalWithVat = +((+sumNoVat.toFixed(2)) * 1.20).toFixed(2);
+        const _anoSubVr = getOrderVatRate(c);
+        const totalWithVat = +((+sumNoVat.toFixed(2)) * (1 + _anoSubVr)).toFixed(2);
         const hours = settings.reserveHours ?? 48;
         const newOrder = {
             id: Date.now(), invoiceNum,
             date: new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
             clientId: c.id,
+            vatRate: _anoSubVr,
+            totalWithoutVat: +sumNoVat.toFixed(2),
             clientName: c.name, items: orderItems, totalWithVat,
             paymentTermText: payText, deliveryTermText: delivText,
             docRate: customRate, docDiscount: Number(c.discount) || 0,
@@ -11965,6 +11993,20 @@ let editingSupplyDraft = null;
                     '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px; font-weight:600;" onclick="document.getElementById(\'supplyExcelInput\').click()" title="Колонки: Артикул, Кол-во, Цена (наименование и норма упаковки берутся из каталога). Также поддерживается шаблон из 6 колонок.">📥 Загрузить из Excel</button>' +
                     '<input type="file" id="supplyExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importSupplyFromExcel(event)">';
                 headerRow.insertBefore(wrap, closeBtn);
+            }
+        }
+
+        const ordModal = document.getElementById('adminNewOrderModal');
+        if (ordModal && !document.getElementById('adminNewOrderExcelInput')) {
+            const oHeaderRow = ordModal.querySelector('.modal-content > div:first-child');
+            const oCloseBtn = oHeaderRow ? oHeaderRow.querySelector('button') : null;
+            if (oHeaderRow && oCloseBtn) {
+                const oWrap = document.createElement('div');
+                oWrap.style.cssText = 'display:flex; align-items:center; gap:8px; margin-left:auto; margin-right:12px;';
+                oWrap.innerHTML =
+                    '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px; font-weight:600;" onclick="document.getElementById(\'adminNewOrderExcelInput\').click()" title="Колонки: Артикул, Кол-во, Цена (наименование и норма упаковки берутся из каталога)">📥 Загрузить из Excel</button>' +
+                    '<input type="file" id="adminNewOrderExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importAdminNewOrderFromExcel(event)">';
+                oHeaderRow.insertBefore(oWrap, oCloseBtn);
             }
         }
     }
