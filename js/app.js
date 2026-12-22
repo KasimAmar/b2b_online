@@ -7846,6 +7846,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (!p) return;
 
         editingPaymentCtx = { mode: 'order', orderId: order.id, paymentIdx };
+        const __epAllocHide = document.getElementById('editPayAllocSection'); if (__epAllocHide) { __epAllocHide.style.display = 'none'; __epAllocHide.innerHTML = ''; }
         document.getElementById('editPayOrderTitle').textContent = `по счёту № ${order.invoiceNum}`;
         document.getElementById('editPayAmount').value = Number(p.amount).toFixed(2);
         _upgradeDateInputsToCalendar(); document.getElementById('editPayDate').value = _ruDateToIso(p.date || '') || _todayIsoDate();
@@ -7899,6 +7900,134 @@ async function restoreSupplyToTransit(supplyId) {
         }
     }
 
+    function _ensureEditPayAllocContainer() {
+        let box = document.getElementById('editPayAllocSection');
+        if (box) return box;
+        const accSel = document.getElementById('editPayAccountSelect');
+        const anchorEl = accSel ? (accSel.closest('div') || accSel.parentElement) : null;
+        if (!anchorEl || !anchorEl.parentElement) return null;
+        box = document.createElement('div');
+        box.id = 'editPayAllocSection';
+        box.style.cssText = 'display:none; margin-top:12px; padding:12px; background:#f8fafd; border:1px solid #cbd5e1; border-radius:10px;';
+        anchorEl.parentElement.insertBefore(box, anchorEl.nextSibling);
+        return box;
+    }
+
+    function _renderEditPayAllocSection(c, dp, curr) {
+        const box = _ensureEditPayAllocContainer();
+        if (!box) return;
+        const amtEl = document.getElementById('editPayAmount');
+        if (amtEl && !amtEl.dataset.allocWired) {
+            amtEl.addEventListener('input', () => updateEditPayAllocSummary());
+            amtEl.dataset.allocWired = '1';
+        }
+        const unpaid = (typeof getClientUnpaidOrdersForAllocation === 'function')
+            ? getClientUnpaidOrdersForAllocation(c)
+            : [];
+        if (unpaid.length === 0) {
+            box.style.display = 'block';
+            box.innerHTML =
+                '<div style="font-size:12.5px; font-weight:700; color:#1e293b; margin-bottom:4px;">Разнести оплату по счетам</div>' +
+                '<div style="font-size:12px; color:#64748b;">У клиента нет неоплаченных счетов или накладных — вся сумма останется в свободном авансе.</div>';
+            return;
+        }
+        const rowsHtml = unpaid.map(u => {
+            const o = u.order;
+            const kind = o.isShipped ? 'Накл.' : 'Счёт';
+            const left = +Number(u.left || 0).toFixed(2);
+            const total = +Number(o.totalWithVat || 0).toFixed(2);
+            const ordCurr = (typeof getOrderCurrency === 'function') ? getOrderCurrency(o) : (curr || 'BYN');
+            return `<div style="display:flex; align-items:center; gap:8px; padding:6px 8px; background:#fff; border:1px solid #e2e8f0; border-radius:8px; font-size:12px;">` +
+                `<input type="checkbox" class="ep-alloc-chk" data-order-id="${o.id}" onchange="onEditPayAllocCheck(this)" style="width:16px; height:16px; min-width:16px; min-height:16px; max-width:16px; max-height:16px; flex:0 0 16px; accent-color:#9b6f5c; margin:0; cursor:pointer;">` +
+                `<div style="flex:1; min-width:0;">` +
+                    `<strong>${kind} № ${escapeHtml(String(o.invoiceNum))}</strong> <span style="color:#64748b;">от ${escapeHtml(String(o.date || '').split(',')[0])}</span>` +
+                    `<div style="font-size:11px; color:#64748b;">Сумма: ${total.toFixed(2)} ${escapeHtml(ordCurr)} • Остаток: <strong style="color:#dc2626;">${left.toFixed(2)} ${escapeHtml(ordCurr)}</strong></div>` +
+                `</div>` +
+                `<input type="number" step="0.01" min="0" max="${left.toFixed(2)}" class="ep-alloc-inp" data-order-id="${o.id}" data-max="${left.toFixed(2)}" placeholder="0.00" oninput="updateEditPayAllocSummary()" style="width:96px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; font-size:12.5px; border:1px solid #cbd5e1; border-radius:6px; box-sizing:border-box;">` +
+            `</div>`;
+        }).join('');
+
+        box.style.display = 'block';
+        box.innerHTML =
+            `<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">` +
+                `<div style="font-size:12.5px; font-weight:700; color:#1e293b;">Разнести оплату по счетам / накладным</div>` +
+                `<button type="button" class="btn btn-outline" onclick="autoFillEditPayAllocFifo()" style="padding:3px 10px; font-size:11.5px; font-weight:600;">⚡ Авто (FIFO)</button>` +
+            `</div>` +
+            `<div style="display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto;">${rowsHtml}</div>` +
+            `<div id="editPayAllocSummary" style="margin-top:8px; font-size:12px; color:#475569; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;"></div>`;
+        updateEditPayAllocSummary();
+    }
+
+    function _getEditPayAllocValues() {
+        const box = document.getElementById('editPayAllocSection');
+        if (!box || box.style.display === 'none') return [];
+        const out = [];
+        box.querySelectorAll('.ep-alloc-inp').forEach(inp => {
+            const val = parseFloat(String(inp.value || '').replace(',', '.')) || 0;
+            if (val > 0) {
+                out.push({
+                    orderId: parseInt(inp.dataset.orderId, 10),
+                    amount: +val.toFixed(2),
+                    max: +(parseFloat(inp.dataset.max) || 0).toFixed(2)
+                });
+            }
+        });
+        return out;
+    }
+
+    function updateEditPayAllocSummary() {
+        const sumEl = document.getElementById('editPayAllocSummary');
+        if (!sumEl) return;
+        const payAmt = parseFloat(String(document.getElementById('editPayAmount')?.value || '').replace(',', '.')) || 0;
+        const allocs = _getEditPayAllocValues();
+        const totalAlloc = +allocs.reduce((s, a) => s + a.amount, 0).toFixed(2);
+        const leftAdv = +(payAmt - totalAlloc).toFixed(2);
+        const box = document.getElementById('editPayAllocSection');
+        if (box) {
+            box.querySelectorAll('.ep-alloc-chk').forEach(chk => {
+                const inp = box.querySelector(`.ep-alloc-inp[data-order-id="${chk.dataset.orderId}"]`);
+                chk.checked = Boolean(inp && (parseFloat(String(inp.value || '').replace(',', '.')) || 0) > 0);
+            });
+        }
+        const over = leftAdv < -0.009;
+        sumEl.innerHTML =
+            `<span>Разнесено: <strong style="color:${over ? '#dc2626' : '#0f172a'};">${totalAlloc.toFixed(2)}</strong> из ${payAmt.toFixed(2)}</span>` +
+            `<span>${over ? `<strong style="color:#dc2626;">Превышение на ${Math.abs(leftAdv).toFixed(2)}!</strong>` : `Останется в авансе: <strong style="color:#059669;">${Math.max(0, leftAdv).toFixed(2)}</strong>`}</span>`;
+    }
+
+    function onEditPayAllocCheck(chk) {
+        const box = document.getElementById('editPayAllocSection');
+        if (!box || !chk) return;
+        const inp = box.querySelector(`.ep-alloc-inp[data-order-id="${chk.dataset.orderId}"]`);
+        if (!inp) return;
+        if (!chk.checked) {
+            inp.value = '';
+        } else {
+            const payAmt = parseFloat(String(document.getElementById('editPayAmount')?.value || '').replace(',', '.')) || 0;
+            const otherAlloc = _getEditPayAllocValues()
+                .filter(a => String(a.orderId) !== String(chk.dataset.orderId))
+                .reduce((s, a) => s + a.amount, 0);
+            const avail = Math.max(0, +(payAmt - otherAlloc).toFixed(2));
+            const max = +(parseFloat(inp.dataset.max) || 0).toFixed(2);
+            const fill = Math.min(avail, max);
+            inp.value = fill > 0 ? fill.toFixed(2) : '';
+        }
+        updateEditPayAllocSummary();
+    }
+
+    function autoFillEditPayAllocFifo() {
+        const box = document.getElementById('editPayAllocSection');
+        if (!box) return;
+        let rem = parseFloat(String(document.getElementById('editPayAmount')?.value || '').replace(',', '.')) || 0;
+        box.querySelectorAll('.ep-alloc-inp').forEach(inp => {
+            const max = +(parseFloat(inp.dataset.max) || 0).toFixed(2);
+            const take = rem > 0 ? Math.min(rem, max) : 0;
+            inp.value = take > 0 ? take.toFixed(2) : '';
+            rem = +(rem - take).toFixed(2);
+        });
+        updateEditPayAllocSummary();
+    }
+
     function openEditDirectPaymentModal(directIdx) {
         const c = clients[window.activeClientCardIdx];
         if (!c || !Array.isArray(c.directPayments) || !c.directPayments[directIdx]) return;
@@ -7921,12 +8050,15 @@ async function restoreSupplyToTransit(supplyId) {
             _dcCurr,
             dp.accountId || ''
         );
+        _renderEditPayAllocSection(c, dp, _dcCurr);
         document.getElementById('editPaymentModal').style.display = 'flex';
     }
 
     function closeEditPaymentModal() {
         const _epStrip = document.getElementById('editPayInfoStrip');
         if (_epStrip) _epStrip.innerHTML = '';
+        const _epAlloc = document.getElementById('editPayAllocSection');
+        if (_epAlloc) { _epAlloc.style.display = 'none'; _epAlloc.innerHTML = ''; }
         document.getElementById('editPaymentModal').style.display = 'none';
         editingPaymentCtx = null;
     }
@@ -8007,16 +8139,68 @@ async function restoreSupplyToTransit(supplyId) {
             const c = clients[editingPaymentCtx.clientIdx];
             if (!c || !c.directPayments[editingPaymentCtx.directIdx]) return;
             const prevDp = c.directPayments[editingPaymentCtx.directIdx];
-            c.directPayments[editingPaymentCtx.directIdx] = {
-                createdAt: prevDp.createdAt || parseRuDateToTs(newDate, Date.now()),
-                date: newDate,
-                amount: +newAmt.toFixed(2),
-                docNum: newDoc,
-                accountId: _epAccRaw ? _epAccId : (prevDp.accountId || ''),
-                method: _epMethod || prevDp.method || 'Безнал (р/с)',
-                currency: _epSelAcc ? _epSelAcc.currency : (prevDp.currency || c.currency || 'BYN'),
-                note: newNote || 'Предоплата по договору'
-            };
+            const finalAccId = _epAccRaw ? _epAccId : (prevDp.accountId || '');
+            const finalMethod = _epMethod || prevDp.method || 'Безнал (р/с)';
+            const finalCurr = _epSelAcc ? _epSelAcc.currency : (prevDp.currency || c.currency || 'BYN');
+
+            const allocs = _getEditPayAllocValues();
+            const totalAlloc = +allocs.reduce((s, a) => s + a.amount, 0).toFixed(2);
+            if (totalAlloc > newAmt + 0.01) {
+                showNotice(`Сумма разнесения по счетам (${totalAlloc.toFixed(2)}) превышает сумму платежа (${newAmt.toFixed(2)}).`, 'Превышение суммы', '⚠️');
+                return;
+            }
+            for (const al of allocs) {
+                if (al.amount > al.max + 0.01) {
+                    const ordErr = orders.find(o => o.id === al.orderId);
+                    showNotice(`По ${ordErr ? `№ ${ordErr.invoiceNum}` : 'счёту'} сумма (${al.amount.toFixed(2)}) превышает остаток долга (${al.max.toFixed(2)}).`, 'Превышение остатка', '⚠️');
+                    return;
+                }
+            }
+
+            if (allocs.length > 0) {
+                allocs.forEach(al => {
+                    const ord = orders.find(o => o.id === al.orderId);
+                    if (!ord) return;
+                    if (!Array.isArray(ord.payments)) ord.payments = [];
+                    ord.payments.push({
+                        date: newDate,
+                        amount: +al.amount.toFixed(2),
+                        docNum: newDoc,
+                        accountId: finalAccId,
+                        method: finalMethod,
+                        currency: finalCurr,
+                        note: newNote || `Зачёт аванса (п/п ${newDoc})`
+                    });
+                    recalcOrderAfterPaymentEdit(ord);
+                });
+                safeStorageSet('b2b_orders', orders);
+                const remaining = +(newAmt - totalAlloc).toFixed(2);
+                if (remaining > 0.009) {
+                    c.directPayments[editingPaymentCtx.directIdx] = {
+                        createdAt: prevDp.createdAt || parseRuDateToTs(newDate, Date.now()),
+                        date: newDate,
+                        amount: remaining,
+                        docNum: newDoc,
+                        accountId: finalAccId,
+                        method: finalMethod,
+                        currency: finalCurr,
+                        note: newNote || 'Остаток аванса'
+                    };
+                } else {
+                    c.directPayments.splice(editingPaymentCtx.directIdx, 1);
+                }
+            } else {
+                c.directPayments[editingPaymentCtx.directIdx] = {
+                    createdAt: prevDp.createdAt || parseRuDateToTs(newDate, Date.now()),
+                    date: newDate,
+                    amount: +newAmt.toFixed(2),
+                    docNum: newDoc,
+                    accountId: finalAccId,
+                    method: finalMethod,
+                    currency: finalCurr,
+                    note: newNote || 'Предоплата по договору'
+                };
+            }
             syncClientBalance(c);
             safeStorageSet('b2b_clients', clients);
         } else if (editingPaymentCtx.mode === 'sup_order') {
