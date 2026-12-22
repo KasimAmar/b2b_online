@@ -4806,8 +4806,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const prod = products.find(p => String(p.sku).trim() === skuKey);
             const oldLocked = lockedByThisMap[skuKey] || 0;
             const avail = prod ? (wasDeducted ? (Number(prod.stock) || 0) : ((Number(getAvailableStock(it.sku)) || 0) + oldLocked)) : 0;
-            const stockQty = Math.min(finalQty, avail);
-            const preorderQty = Math.max(0, finalQty - avail);
+            const stockQty = d.isShipped ? finalQty : Math.min(finalQty, avail);
+            const preorderQty = d.isShipped ? 0 : Math.max(0, finalQty - avail);
             if (preorderQty > 0) hasPre = true;
 
             if (shouldDeductNow && prod) {
@@ -5391,7 +5391,8 @@ async function restoreSupplyToTransit(supplyId) {
                         '<option value="desc">Сначала дороже ↓</option>' +
                     '</select>' +
                 '</div>' +
-                '<div class="crm-cat-export-row" style="display:flex; justify-content:flex-end; margin-bottom:10px;">' +
+                '<div class="crm-cat-export-row" style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:10px;">' +
+                    '<button type="button" class="btn btn-outline" onclick="recalculateAllStock()" title="Пересчитать остатки по всем артикулам: Приходы (received) − Отгрузки (накладные)">🔄 Пересчитать остатки</button>' +
                     '<button type="button" class="btn btn-success" onclick="exportAdminCatalogExcel()" title="Выгрузить остатки и цены в Excel">📊 Выгрузить остатки</button>' +
                 '</div>' +
                                 '<div style="overflow-x: auto;">' +
@@ -12044,6 +12045,66 @@ let editingSupplyDraft = null;
     })();
 
     /* === Загрузка поставки из Excel (Артикул | Кол-во | Цена или полный шаблон 6 колонок) + поле Уп. норма === */
+    async function recalculateAllStock() {
+        const ok = await showConfirm(
+            'Пересчитать остаток «На складе» по ВСЕМ товарам строго по документам?\n\nФормула: Приходы (статус «Приход на склад») − Отгрузки (проведённые накладные).',
+            'Пересчёт остатков склада',
+            '🔄'
+        );
+        if (!ok) return;
+
+        const incomingMap = {};
+        (supplies || []).forEach(s => {
+            if (!s || s.status !== 'received') return;
+            (s.items || []).forEach(it => {
+                const k = String(it.sku || '').trim().toLowerCase();
+                if (!k) return;
+                incomingMap[k] = (incomingMap[k] || 0) + (Number(it.qty) || 0);
+            });
+        });
+
+        const outgoingMap = {};
+        (orders || []).forEach(o => {
+            if (!o || !o.isShipped || o.status === 'deleted' || o.status === 'cancelled') return;
+            (o.items || []).forEach(it => {
+                const k = String(it.sku || '').trim().toLowerCase();
+                if (!k) return;
+                outgoingMap[k] = (outgoingMap[k] || 0) + (Number(it.qty) || 0);
+            });
+        });
+
+        const changed = [];
+        const negative = [];
+        (products || []).forEach(p => {
+            const k = String(p.sku || '').trim().toLowerCase();
+            if (!k) return;
+            const inc = incomingMap[k] || 0;
+            const out = outgoingMap[k] || 0;
+            const rawBal = inc - out;
+            if (rawBal < 0) negative.push(`${p.sku} (${inc} − ${out} = ${rawBal})`);
+            const newStock = Math.max(0, rawBal);
+            const oldStock = Number(p.stock) || 0;
+            if (oldStock !== newStock) {
+                changed.push(`${p.sku}: ${oldStock} → ${newStock}`);
+                p.stock = newStock;
+            }
+        });
+
+        safeStorageSet('b2b_products', products);
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (window.crmUpdateStats) window.crmUpdateStats();
+
+        let msg = changed.length === 0
+            ? 'Все остатки уже совпадают с документами (расхождений не найдено).'
+            : `Обновлено артикулов: ${changed.length}.\n` + changed.slice(0, 12).join('\n') + (changed.length > 12 ? `\n…и ещё ${changed.length - 12}` : '');
+        if (negative.length > 0) {
+            msg += `\n\n⚠️ Отгрузки превышают приходы (выставлено 0): ${negative.slice(0, 8).join(', ')}${negative.length > 8 ? ` и ещё ${negative.length - 8}` : ''}.`;
+        }
+        showNotice(msg, 'Остатки пересчитаны', changed.length > 0 ? '✅' : 'ℹ️');
+    }
+
     function ensurePackQtyAndSupplyExcelUI() {
         const wEl = document.getElementById('singleWeight');
         if (wEl && !document.getElementById('singlePackQty')) {
