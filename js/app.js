@@ -16647,12 +16647,12 @@ function renderAdminFinancePage() {
                     `<td class="crm-text-right">${r.bynAmount.toFixed(2)} BYN → ${r.fxAmount.toFixed(2)} ${escapeHtml(r.currency)}</td>` +
                     `<td class="crm-text-right">${r.bankRate.toFixed(4)}</td>` +
                     `<td class="crm-text-right">${r.refRate.toFixed(4)} <span style="font-size:10.5px; color:#64748b;">(${escapeHtml(r.refLabel)})</span></td>` +
-                    `<td class="crm-text-right" style="color:${r.diffByn > 0 ? '#991b1b' : '#065f46'}; font-weight:600;">${r.diffByn > 0 ? '−' + r.diffByn.toFixed(2) : '+' + Math.abs(r.diffByn).toFixed(2)}${BYN_ICON}</td>` +
+                    `<td class="crm-text-right" style="color:${r.diffByn > 0 ? '#dc2626' : '#16a34a'} !important; font-weight:700;">${r.diffByn > 0 ? '−' + r.diffByn.toFixed(2) : '+' + Math.abs(r.diffByn).toFixed(2)}${BYN_ICON}</td>` +
                 `</tr>`).join('');
                 return `<div style="margin-top:16px; padding-top:14px; border-top:1px dashed #e2e8f0;">` +
                     `<div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px;">` +
                         `<h4 style="margin:0; font-size:14px; color:#475569;">Курсовые разницы при покупке валюты <span style="font-size:11.5px; font-weight:400; color:#64748b;">(справочно: курс банка vs ближайший курс ГТД)</span></h4>` +
-                        `<strong style="font-size:13px; color:${dColor};">${fDiff > 0 ? '−' + fDiff.toFixed(2) : '+' + Math.abs(fDiff).toFixed(2)}${BYN_ICON}</strong>` +
+                        `<strong style="font-size:13px; color:${fDiff > 0 ? '#dc2626' : '#16a34a'} !important;">${fDiff > 0 ? '−' + fDiff.toFixed(2) : '+' + Math.abs(fDiff).toFixed(2)}${BYN_ICON}</strong>` +
                     `</div>` +
                     `<div style="overflow-x:auto;"><table style="font-size:12px;"><thead><tr><th>Дата</th><th>Док.</th><th class="crm-text-right">Операция</th><th class="crm-text-right">Курс банка</th><th class="crm-text-right">Ориентир</th><th class="crm-text-right">Разница</th></tr></thead><tbody>${trs}</tbody></table></div>` +
                 `</div>`;
