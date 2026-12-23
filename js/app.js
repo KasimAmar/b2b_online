@@ -1,3 +1,62 @@
+function ensureUnifiedPageHeaderStyle() {
+        if (document.getElementById('crmUnifiedLayoutStyle')) return;
+        const st = document.createElement('style');
+        st.id = 'crmUnifiedLayoutStyle';
+        st.textContent = `
+            /* Единые отступы и ритм шапок на всех вкладках CRM */
+            .crm-page {
+                padding-top: 0 !important;
+            }
+            .crm-page-heading {
+                margin: 0 0 14px 0 !important;
+                padding: 0 !important;
+            }
+            .crm-page-heading h1 {
+                margin: 0 0 4px 0 !important;
+                line-height: 1.2 !important;
+            }
+            .crm-page-heading p {
+                margin: 0 !important;
+                line-height: 1.35 !important;
+            }
+            .crm-page > .card {
+                padding: 18px 22px !important;
+                margin-top: 0 !important;
+                margin-bottom: 14px !important;
+            }
+            .crm-page > .card > div:first-child:has(h3) {
+                min-height: 38px !important;
+                margin-bottom: 14px !important;
+                align-items: center !important;
+            }
+            .crm-page > .card > div:first-child h3 {
+                margin: 0 !important;
+                line-height: 1.25 !important;
+            }
+            .crm-page > .card .crm-card-header-btns,
+            .crm-page > .card > div:first-child .btn {
+                min-height: 36px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .crm-page > .card > div[style*="border-top"] {
+                padding-top: 14px !important;
+            }
+            /* Единый отступ от фильтра до таблицы */
+            .crm-page > .card input[type="text"],
+            .crm-page > .card select {
+                min-height: 36px;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ensureUnifiedPageHeaderStyle);
+    } else {
+        setTimeout(ensureUnifiedPageHeaderStyle, 0);
+    }
+
 (function ensureNoNumberSpinnersCss() {
     if (typeof document === 'undefined' || document.getElementById('crmNoNumberSpinnersStyle')) return;
     const st = document.createElement('style');
@@ -6488,34 +6547,39 @@ async function restoreSupplyToTransit(supplyId) {
         const aCatalog = makePage(adminPages, 'admin-catalog', 'Каталог товаров', 'Просмотр витрины, свободных остатков и базовых цен без НДС');
         aCatalog.insertAdjacentHTML('beforeend',
             '<div class="card">' +
-                '<div class="crm-cat-export-row" style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:12px;">' +
-                    '<button type="button" class="btn btn-outline" onclick="recalculateAllStock()" title="Пересчитать остатки по всем артикулам: Приходы (received) − Отгрузки (накладные)">🔄 Пересчитать остатки</button>' +
-                    '<button type="button" class="btn btn-success" onclick="exportAdminCatalogExcel()" title="Выгрузить остатки и цены в Excel">📊 Выгрузить остатки</button>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
+                    '<h3 style="margin:0;">Товары и остатки</h3>' +
+                    '<div class="crm-cat-export-row" style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="recalculateAllStock()" title="Пересчитать остатки по всем артикулам: Приходы (received) − Отгрузки (накладные)">🔄 Пересчитать остатки</button>' +
+                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="exportAdminCatalogExcel()" title="Выгрузить остатки и цены в Excel">📊 Выгрузить остатки</button>' +
+                    '</div>' +
                 '</div>' +
-                '<div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">' +
-                    '<input type="text" id="adminCatSearch" placeholder="Поиск по артикулу или названию..." oninput="renderAdminCatalogView()" style="flex: 2; min-width: 200px;">' +
-                    '<select id="adminCatCategory" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 160px;"><option value="">Все категории</option></select>' +
-                    '<select id="adminCatStock" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 150px;">' +
-                        '<option value="all">Все товары</option>' +
-                        '<option value="in_stock">В наличии (&gt; 0)</option>' +
-                        '<option value="low">Мало (1–10)</option>' +
-                        '<option value="out">Под заказ (0)</option>' +
-                    '</select>' +
-                    '<select id="adminCatSort" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 150px;">' +
-                        '<option value="default">Сортировка цены</option>' +
-                        '<option value="asc">Сначала дешевле ↑</option>' +
-                        '<option value="desc">Сначала дороже ↓</option>' +
-                    '</select>' +
-                '</div>' +
-                                '<div style="overflow-x: auto;">' +
-                    '<table><thead><tr>' +
-                        '<th>Артикул</th>' +
-                        '<th>Наименование</th>' +
-                        '<th style="text-align: center;">Свободный остаток</th>' +
-                        '<th style="text-align: center;">В пути</th>' +
-                        '<th style="text-align: right;">Базовая цена, EUR (с НДС)</th>' +
-                        '<th style="text-align: right;">Базовая цена, BYN (без НДС)</th>' +
-                    '</tr></thead><tbody id="adminCatalogTableBody"></tbody></table>' +
+                '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
+                    '<div style="display: flex; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">' +
+                        '<input type="text" id="adminCatSearch" placeholder="Поиск по артикулу или названию..." oninput="renderAdminCatalogView()" style="flex: 2; min-width: 200px;">' +
+                        '<select id="adminCatCategory" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 160px;"><option value="">Все категории</option></select>' +
+                        '<select id="adminCatStock" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 150px;">' +
+                            '<option value="all">Все товары</option>' +
+                            '<option value="in_stock">В наличии (&gt; 0)</option>' +
+                            '<option value="low">Мало (1–10)</option>' +
+                            '<option value="out">Под заказ (0)</option>' +
+                        '</select>' +
+                        '<select id="adminCatSort" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 150px;">' +
+                            '<option value="default">Сортировка цены</option>' +
+                            '<option value="asc">Сначала дешевле ↑</option>' +
+                            '<option value="desc">Сначала дороже ↓</option>' +
+                        '</select>' +
+                    '</div>' +
+                    '<div style="overflow-x: auto;">' +
+                        '<table><thead><tr>' +
+                            '<th>Артикул</th>' +
+                            '<th>Наименование</th>' +
+                            '<th style="text-align: center;">Свободный остаток</th>' +
+                            '<th style="text-align: center;">В пути</th>' +
+                            '<th style="text-align: right;">Базовая цена, EUR (с НДС)</th>' +
+                            '<th style="text-align: right;">Базовая цена, BYN (без НДС)</th>' +
+                        '</tr></thead><tbody id="adminCatalogTableBody"></tbody></table>' +
+                    '</div>' +
                 '</div>' +
             '</div>'
         );
