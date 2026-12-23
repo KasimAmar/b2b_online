@@ -3633,7 +3633,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             return `<tr ${rowStyle}>
                 <td>${getOrderKindBadge(o)}</td>
                 <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть документ">№ ${escapeHtml(o.invoiceNum)}</a></td>
-                <td style="font-size: 12px;">${escapeHtml(o.date)}</td>
+                <td style="font-size: 12px;" title="${o.isShipped && o.shippedAt ? ('Дата счёта: ' + escapeHtml(o.date || '—')) : ''}">${escapeHtml((o.isShipped && o.shippedAt) ? String(o.shippedAt).split(',')[0].trim() : o.date)}</td>
                 <td>${clientCell}</td>
 
                 <td style="font-size: 12px; white-space: nowrap;" title="${escapeHtml((o.items || []).map(it => `${it.sku} (${it.qty} ${it.unit || 'шт.'})`).join(', '))}">${(() => {
