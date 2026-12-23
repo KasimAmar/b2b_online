@@ -867,7 +867,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const st = _shipOrderModalState;
         if (!st) return;
         const order = orders.find(o => o.id === st.orderId);
-        if (!order || order.isShipped) { closeShipOrderModal(); return; }
+        if (!order || (order.isShipped && !st.isEditExisting)) { closeShipOrderModal(); return; }
 
         // Validate split allocations and batch remainders
         const usedPerSupplySku = {};
@@ -947,12 +947,31 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         const gtdNote = order.gtdSummary ? ` Списано по ГТД: ${order.gtdSummary}.` : '';
         const note = deductedNow ? ' Складские остатки списаны.' : '';
-        showNotice(`Заказ № ${order.invoiceNum} переведен в статус «Отгружен».${note}${gtdNote}`, 'Отгрузка оформлена', '🚚');
+        if (st.isEditExisting) {
+            showNotice(`Партии и ГТД по накладной № ${order.invoiceNum} обновлены.${gtdNote}`, 'Списание обновлено', '✅');
+        } else {
+            showNotice(`Заказ № ${order.invoiceNum} переведен в статус «Отгружен».${note}${gtdNote}`, 'Отгрузка оформлена', '🚚');
+        }
     }
 
-    async function shipOrder(orderId) {
+    function reopenWaybillBatches() {
+        const d = editingOrderDraft;
+        if (!d) return;
+        syncDraftMetaFromInputs();
+        const order = orders.find(o => o.id === d.orderId);
+        if (!order || !order.isShipped) return;
+        window._returnToOrderEditorDraft = {
+            ...d,
+            items: Array.isArray(d.items) ? d.items.map(x => ({ ...x })) : []
+        };
+        editingOrderDraft = null;
+        closeOrderModal();
+        shipOrder(order.id, true);
+    }
+
+    async function shipOrder(orderId, editExisting = false) {
         const order = orders.find(o => o.id === orderId);
-        if (!order || order.isShipped) return;
+        if (!order || (order.isShipped && !editExisting)) return;
 
         // Запрещаем отгрузку, пока товар не поставлен на приход (status === 'received')
         const missingLines = [];
@@ -991,6 +1010,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 : batchesAll;
             const availBatches = batches.filter(b => b.remainingQty > 0);
             let defaultBatch = availBatches.find(b => b.remainingQty >= needQty) || availBatches[0] || null;
+            let initialAllocs = defaultBatch ? [{ supplyId: String(defaultBatch.supplyId), qty: needQty }] : [];
+            if (editExisting && Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0) {
+                const validExisting = it.batchAllocations
+                    .filter(a => (Number(a.qty) || 0) > 0 && availBatches.some(b => String(b.supplyId) === String(a.supplyId)))
+                    .map(a => ({ supplyId: String(a.supplyId), qty: Number(a.qty) || 0 }));
+                if (validExisting.length > 0) initialAllocs = validExisting;
+            }
             return {
                 itemIdx,
                 sku: String(it.sku || ''),
@@ -998,12 +1024,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 unit: String(it.unit || 'шт.'),
                 needQty,
                 batches,
-                allocs: defaultBatch ? [{ supplyId: String(defaultBatch.supplyId), qty: needQty }] : []
+                allocs: initialAllocs
             };
         });
 
         _shipOrderModalState = {
             orderId: order.id,
+            isEditExisting: Boolean(editExisting),
             ttn: order.ttnNumber || '',
             shipDate: _ruDateToIso(order.shippedAt || order.date || '') || _todayIsoDate(),
             rows
@@ -4681,6 +4708,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const footerEl = document.getElementById('orderModalFooter');
         if (footerEl) {
             footerEl.innerHTML =
+                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : '') +
                 (!isReadOnly ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
                 `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Счет Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="printOrderPdf(${d.orderId})">🖨️ Печать / PDF</button>` +
