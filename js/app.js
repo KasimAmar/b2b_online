@@ -7767,7 +7767,7 @@ async function restoreSupplyToTransit(supplyId) {
 
             return `<tr style="${rowBg}">` +
                 `<td><span onclick="viewOrderDetails(${o.id})" role="button" tabindex="0" title="Открыть документ № ${escapeHtml(o.invoiceNum)}" style="cursor:pointer; display:inline-block;">${stateBadge}</span></td>` +
-                `<td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})">№ ${escapeHtml(o.invoiceNum)}</a></td>` +
+                `<td style="white-space:nowrap;"><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})">№ ${escapeHtml(o.invoiceNum)}</a></td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(o.date)}</td>` +
                 `<td class="price-cell crm-text-right"><strong>${Number(o.totalWithVat).toFixed(2)}${BYN_ICON}</strong></td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success);">${paid > 0 ? paid.toFixed(2) + BYN_ICON : '—'}</td>` +
@@ -7904,8 +7904,8 @@ async function restoreSupplyToTransit(supplyId) {
                         ? `<span class="badge" onclick="${act}" role="button" tabindex="0" title="${tip}" style="${op.badgeStyle}; cursor:pointer;">${op.type}</span>`
                         : `<span class="badge" style="${op.badgeStyle}">${op.type}</span>`;
                 })()}</td>` +
-                `<td>${invLink}</td>` +
-                `<td class="crm-fs-12">${escapeHtml(op.docNum)}</td>` +
+                `<td style="white-space:nowrap;">${invLink}</td>` +
+                `<td class="crm-fs-12" style="white-space:nowrap;">${escapeHtml(op.docNum)}</td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date)}</td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.prihod > 0 ? '+' + op.prihod.toFixed(2) + BYN_ICON : ''}</td>` +
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.rashod > 0 ? op.rashod.toFixed(2) + BYN_ICON : ''}</td>` +
@@ -10104,7 +10104,7 @@ async function restoreSupplyToTransit(supplyId) {
 
                         return `<tr style="${rowBg}">` +
                 `<td>${stateBadge}</td>` +
-                `<td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" title="Открыть и редактировать поставку">№ ${escapeHtml(x.docNum || x.id)}</a></td>` +
+                `<td style="white-space:nowrap;"><a class="crm-doc-link" href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" title="Открыть и редактировать поставку">№ ${escapeHtml(x.docNum || x.id)}</a></td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(x.date)}</td>` +
 
                 `<td class="price-cell crm-text-right"><strong>${Number(x.totalAmount || 0).toFixed(2)} ${curr}</strong></td>` +
@@ -10212,8 +10212,8 @@ async function restoreSupplyToTransit(supplyId) {
             const payBtn = '';
             return '<tr>' +
                 `<td><span class="badge" role="button" tabindex="0" style="${op.badgeStyle} cursor:pointer;" onclick="${op.badgeClick}" title="${op.badgeTitle}">${op.type}</span></td>` +
-                `<td>${op.docTitle}</td>` +
-                `<td class="crm-fs-12">${escapeHtml(op.docNum)}</td>` +
+                `<td style="white-space:nowrap;">${op.docTitle}</td>` +
+                `<td class="crm-fs-12" style="white-space:nowrap;">${escapeHtml(op.docNum)}</td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date || '')}</td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.paidSum > 0 ? '+' + op.paidSum.toFixed(2) + ' ' + curr : ''}</td>` +
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.supplySum > 0 ? (op.isRefund ? '-' : '') + op.supplySum.toFixed(2) + ' ' + curr : ''}</td>` +
