@@ -2027,7 +2027,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const h = maxH;
                 const w = Math.max(40, Math.min(180, Math.round(maxH * (meta.width / meta.height))));
                 ws.addImage(imgId, {
-                    tl: { col: 1.05, row: spacerRow1Based - 0.85 },
+                    tl: { col: 1.05, row: spacerRow1Based + 0.15 },
                     ext: { width: w, height: h }
                 });
             }
@@ -2042,7 +2042,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const w = Math.max(40, Math.round(meta.width * ratio));
                 const h = Math.max(40, Math.round(meta.height * ratio));
                 ws.addImage(imgId, {
-                    tl: { col: 0.35, row: spacerRow1Based - 1.05 },
+                    tl: { col: 0.35, row: spacerRow1Based - 0.05 },
                     ext: { width: w, height: h }
                 });
             }
