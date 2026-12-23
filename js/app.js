@@ -5259,6 +5259,43 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (e.key !== 'Enter') return;
         e.preventDefault();
         const el = e.target;
+        const id = el ? (el.id || '') : '';
+        const val = el ? String(el.value || '') : '';
+
+        if (field === 'priceByn') {
+            const alreadyConfirmed = window._crmPriceBynConfirmed && window._crmPriceBynConfirmed.id === id && window._crmPriceBynConfirmed.val === val;
+            if (alreadyConfirmed) {
+                window._crmPriceBynConfirmed = null;
+                setTimeout(() => {
+                    if (editingOrderDraft && !editingOrderDraft._showNewRow) {
+                        editingOrderDraft._showNewRow = true;
+                        renderAdminOrderEditor();
+                    }
+                    const nextEl = document.getElementById('inlineOrderNewSkuInput') || document.getElementById('orderAddComboInput');
+                    if (nextEl && !nextEl.disabled) {
+                        nextEl.focus();
+                        if (typeof nextEl.scrollIntoView === 'function') nextEl.scrollIntoView({ block: 'nearest' });
+                    }
+                }, 20);
+                return;
+            }
+            window._crmPriceBynConfirmed = { id, val };
+            if (el) {
+                if (typeof el.onchange === 'function') el.onchange();
+                else el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            setTimeout(() => {
+                const sameEl = id ? document.getElementById(id) : null;
+                if (sameEl && !sameEl.disabled) {
+                    sameEl.focus();
+                    if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(sameEl);
+                    window._crmPriceBynConfirmed = { id, val: String(sameEl.value || '') };
+                }
+            }, 30);
+            return;
+        }
+
+        window._crmPriceBynConfirmed = null;
         if (el) {
             if (typeof el.onchange === 'function') el.onchange();
             else el.dispatchEvent(new Event('change', { bubbles: true }));
@@ -5269,21 +5306,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 nextEl = document.getElementById('draftOrderPriceEur_' + idx);
             } else if (field === 'priceEur') {
                 nextEl = document.getElementById('draftOrderPriceByn_' + idx);
-            } else if (field === 'priceByn') {
-                if (editingOrderDraft && !editingOrderDraft._showNewRow) {
-                    editingOrderDraft._showNewRow = true;
-                    renderAdminOrderEditor();
-                }
-                nextEl = document.getElementById('inlineOrderNewSkuInput') || document.getElementById('orderAddComboInput');
             }
             if (nextEl && !nextEl.disabled) {
                 nextEl.focus();
-                if (typeof nextEl.select === 'function' && field !== 'priceByn') {
-                    nextEl.select();
-                }
-                if (typeof nextEl.scrollIntoView === 'function') {
-                    nextEl.scrollIntoView({ block: 'nearest' });
-                }
+                if (typeof nextEl.select === 'function') nextEl.select();
+                if (typeof nextEl.scrollIntoView === 'function') nextEl.scrollIntoView({ block: 'nearest' });
             }
         }, 30);
     }
