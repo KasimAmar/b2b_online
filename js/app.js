@@ -4606,11 +4606,30 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `</div>` +
                 `</div>` +
             `</div>` +
-            (!isReadOnly ? buildProductComboHtml('orderAddCombo', 'Начните вводить артикул или название...', false) : '') +
-            `<div style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
+            `<div style="max-height: 42vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">В пути</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена ${getOrderCurrency(d)}</th><th class="crm-text-right">Сумма ${getOrderCurrency(d)}</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml || '<tr><td colspan="14" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>'}</tbody>` +
+                    `<tbody>${rowsHtml}${!isReadOnly ? `<tr>` +
+                        `<td style="text-align:center; color:var(--text-muted);">${d.items.length + 1}</td>` +
+                        `<td style="max-width:250px;"><input type="text" id="inlineOrderNewSkuInput" autocomplete="off" placeholder="Артикул или название..." ` +
+                            `onfocus="openInlineOrderSkuDrop(this)" ` +
+                            `oninput="openInlineOrderSkuDrop(this)" ` +
+                            `onkeydown="handleInlineOrderSkuKey(event)" ` +
+                            `onblur="closeInlineOrderSkuDropDelayed()" ` +
+                            `style="width:100%; max-width:240px; min-height:30px; height:30px; padding:3px 8px; font-size:12.5px; border:1px solid #cbd5e1; border-radius:6px; background:#fff;"></td>` +
+                        `<td class="crm-text-center" style="color:var(--text-muted);">—</td>` +
+                        `<td class="crm-text-center"><input type="text" disabled placeholder="" style="width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td class="crm-text-center"><input type="text" disabled placeholder="—" style="width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td style="text-align:center; color:var(--text-muted);">—</td>` +
+                        `<td style="text-align:center; color:var(--text-muted);">—</td>` +
+                        `<td style="text-align:right;"><input type="text" disabled style="width:82px; min-height:30px; padding:3px 6px; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td style="text-align:right;"><input type="text" disabled style="width:86px; min-height:30px; padding:3px 6px; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td style="text-align:right; color:var(--text-muted);"></td>` +
+                        `<td style="text-align:center; color:var(--text-muted);">${Math.round(getOrderVatRate(d) * 100)}%</td>` +
+                        `<td style="text-align:right; color:var(--text-muted);"></td>` +
+                        `<td style="text-align:right; color:var(--text-muted);"></td>` +
+                        `<td></td>` +
+                    `</tr>` : (!rowsHtml ? '<tr><td colspan="14" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в документе</td></tr>' : '')}</tbody>` +
                 `</table>` +
 
             `</div>` +
@@ -4947,6 +4966,137 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     /* === Быстрый подбор товара (MS Access: ввод → ↑/↓ или Alt+↓ → Enter) === */
     var _crmComboState = window._crmComboState || (window._crmComboState = {});
 
+    var _inlineSkuState = { items: [], idx: 0 };
+
+    function _getInlineSkuDropEl() {
+        let el = document.getElementById('crmInlineOrderSkuDrop');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'crmInlineOrderSkuDrop';
+            el.style.cssText = 'position:fixed; z-index:99999; background:#fff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 28px rgba(15,23,42,0.16); max-height:280px; overflow-y:auto; display:none; min-width:340px;';
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    function _positionInlineSkuDrop(inp) {
+        const drop = _getInlineSkuDropEl();
+        if (!inp) return;
+        const r = inp.getBoundingClientRect();
+        const maxW = Math.min(540, window.innerWidth - 24);
+        const left = Math.max(12, Math.min(r.left, window.innerWidth - maxW - 12));
+        const spaceBelow = window.innerHeight - r.bottom - 12;
+        drop.style.left = left + 'px';
+        drop.style.width = Math.max(r.width, 420) + 'px';
+        drop.style.maxWidth = maxW + 'px';
+        if (spaceBelow >= 180 || spaceBelow >= r.top) {
+            drop.style.top = (r.bottom + 4) + 'px';
+            drop.style.bottom = 'auto';
+        } else {
+            drop.style.top = 'auto';
+            drop.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+        }
+    }
+
+    function _renderInlineSkuDrop() {
+        const drop = _getInlineSkuDropEl();
+        const items = _inlineSkuState.items || [];
+        if (items.length === 0) {
+            drop.innerHTML = '<div style="padding:10px 12px; font-size:12px; color:#64748b;">Товар не найден</div>';
+            drop.style.display = 'block';
+            return;
+        }
+        drop.innerHTML = items.map((it, idx) => {
+            const act = idx === _inlineSkuState.idx;
+            const bg = act ? '#eff6ff' : '#fff';
+            const stColor = it.stock > 0 ? '#065f46' : '#64748b';
+            return `<div data-inline-idx="${idx}" ` +
+                `onmouseenter="_inlineSkuState.idx=${idx}; _renderInlineSkuDropHighlight();" ` +
+                `onmousedown="event.preventDefault(); selectInlineOrderSku(${idx});" ` +
+                `style="display:flex; align-items:center; gap:8px; padding:7px 10px; font-size:12px; cursor:pointer; background:${bg}; border-bottom:1px solid #f1f5f9;">` +
+                `<strong style="color:#0f172a; white-space:nowrap;">${escapeHtml(it.sku)}</strong>` +
+                `<span style="color:#475569; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(it.name)}</span>` +
+                `<span style="font-size:11px; color:${stColor}; white-space:nowrap;">ост: ${it.stock}</span>` +
+            `</div>`;
+        }).join('');
+        drop.style.display = 'block';
+    }
+
+    function _renderInlineSkuDropHighlight() {
+        const drop = document.getElementById('crmInlineOrderSkuDrop');
+        if (!drop) return;
+        drop.querySelectorAll('[data-inline-idx]').forEach(node => {
+            const idx = Number(node.getAttribute('data-inline-idx'));
+            node.style.background = idx === _inlineSkuState.idx ? '#eff6ff' : '#fff';
+        });
+    }
+
+    function openInlineOrderSkuDrop(inp) {
+        if (!inp) return;
+        const items = getFilteredComboProducts(inp.value, false);
+        _inlineSkuState.items = items;
+        _inlineSkuState.idx = items.length > 0 ? 0 : -1;
+        _positionInlineSkuDrop(inp);
+        _renderInlineSkuDrop();
+    }
+
+    function closeInlineOrderSkuDrop() {
+        const drop = document.getElementById('crmInlineOrderSkuDrop');
+        if (drop) drop.style.display = 'none';
+    }
+
+    function closeInlineOrderSkuDropDelayed() {
+        setTimeout(closeInlineOrderSkuDrop, 160);
+    }
+
+    function handleInlineOrderSkuKey(e) {
+        const drop = _getInlineSkuDropEl();
+        const isOpen = drop.style.display === 'block';
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!isOpen) { openInlineOrderSkuDrop(e.target); return; }
+            if (!_inlineSkuState.items.length) return;
+            _inlineSkuState.idx = Math.min(_inlineSkuState.items.length - 1, _inlineSkuState.idx + 1);
+            _renderInlineSkuDropHighlight();
+            const act = drop.querySelector(`[data-inline-idx="${_inlineSkuState.idx}"]`);
+            if (act) act.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) { openInlineOrderSkuDrop(e.target); return; }
+            if (!_inlineSkuState.items.length) return;
+            _inlineSkuState.idx = Math.max(0, _inlineSkuState.idx - 1);
+            _renderInlineSkuDropHighlight();
+            const act = drop.querySelector(`[data-inline-idx="${_inlineSkuState.idx}"]`);
+            if (act) act.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+            if (!isOpen) return;
+            e.preventDefault();
+            if (!_inlineSkuState.items.length) return;
+            selectInlineOrderSku(_inlineSkuState.idx >= 0 ? _inlineSkuState.idx : 0);
+        } else if (e.key === 'Escape') {
+            if (isOpen) { e.preventDefault(); closeInlineOrderSkuDrop(); }
+        }
+    }
+
+    function selectInlineOrderSku(idx) {
+        const it = _inlineSkuState.items && _inlineSkuState.items[idx];
+        if (!it || !editingOrderDraft) return;
+        closeInlineOrderSkuDrop();
+        const sku = it.sku;
+        addDraftItemFromSelect({ value: sku });
+        setTimeout(() => {
+            const d = editingOrderDraft;
+            if (!d || !Array.isArray(d.items)) return;
+            const rowIdx = d.items.length - 1;
+            const qtyEl = document.getElementById((d.isShipped ? 'draftOrderQty_' : 'draftOrderReqQty_') + rowIdx);
+            if (qtyEl && !qtyEl.disabled) {
+                qtyEl.focus();
+                if (typeof qtyEl.select === 'function') qtyEl.select();
+                qtyEl.scrollIntoView({ block: 'nearest' });
+            }
+        }, 25);
+    }
+
     function buildProductComboHtml(comboId, placeholder, forSupply) {
         const supFlag = forSupply ? 'true' : 'false';
         return `<div class="crm-combo-wrap" data-combo-id="${comboId}">` +
@@ -5112,7 +5262,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             } else if (field === 'priceEur') {
                 nextEl = document.getElementById('draftOrderPriceByn_' + idx);
             } else if (field === 'priceByn') {
-                nextEl = document.getElementById('orderAddComboInput');
+                nextEl = document.getElementById('inlineOrderNewSkuInput') || document.getElementById('orderAddComboInput');
             }
             if (nextEl && !nextEl.disabled) {
                 nextEl.focus();
