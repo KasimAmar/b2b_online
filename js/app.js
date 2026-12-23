@@ -4414,7 +4414,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         if (_batches.length === 1) {
                             const _b = _batches[0];
                             const _lbl = _b.gtdNum ? ('ГТД ' + _b.gtdNum) : ('Приход ' + _b.docNum);
-                            return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_lbl + ' • ' + (_b.date || '') + ' • ост. ' + _b.remainingQty)}">${escapeHtml(_lbl)} • ост. ${_b.remainingQty}</div>`;
+                            return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_lbl + (_b.date ? ' • ' + _b.date : ''))}">${escapeHtml(_lbl)}</div>`;
                         }
                         const _savedSid = (_allocs[0] && _allocs[0].supplyId !== undefined) ? String(_allocs[0].supplyId) : '';
                         const _selSid = (_savedSid && _batches.some(x => String(x.supplyId) === _savedSid))
