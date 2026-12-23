@@ -3518,7 +3518,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
             const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
             const payBadgeHtml = isPartial
-                ? `<span class="badge" style="background:#fef3c7; color:#92400e;">Аванс ${paid.toFixed(2)}${BYN_ICON}</span>`
+                ? `<span class="badge" style="background:#fef3c7; color:#92400e;">${o.isShipped ? 'Оплачено' : 'Аванс'} ${paid.toFixed(2)}${BYN_ICON}</span>`
                 : '';
             const payLeftHint = isPartial
                 ? `<div style="font-size:11px; color:#b45309; margin-top:3px;">Остаток к оплате: <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>`
@@ -3896,7 +3896,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
             const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
             const payBadgeHtml = isPartial
-                ? `<span class="badge" style="background:#fef3c7; color:#92400e;">Аванс ${paid.toFixed(2)}${BYN_ICON}</span>`
+                ? `<span class="badge" style="background:#fef3c7; color:#92400e;">${o.isShipped ? 'Оплачено' : 'Аванс'} ${paid.toFixed(2)}${BYN_ICON}</span>`
                 : '';
             const payLeftHint = isPartial
                 ? `<div style="font-size:11px; color:#b45309; margin-top:3px;">Остаток к оплате: <strong>${left.toFixed(2)}${BYN_ICON}</strong></div>`
@@ -4968,7 +4968,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 return an - bn;
             });
         }
-        return list.slice(0, 40).map(p => ({
+        return list.map(p => ({
             sku: p.sku,
             name: p.name,
             stock: forSupply ? (Number(p.stock) || 0) : (Number(getAvailableStock(p.sku)) || 0)
