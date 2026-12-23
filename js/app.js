@@ -16026,7 +16026,7 @@ function _finGetTaxOrDutyLabel(e) {
     const hasDuty = /пошлин|02202|сбор за то/i.test(hay);
     const hasVat = /\bндс\b|01002/i.test(hay);
     if (hasDuty && !hasVat) return 'Таможенная пошлина и сборы';
-    if (hasVat && !hasDuty) return 'НДС (ввозной и уплаченный)';
+    if (hasVat && !hasDuty) return 'НДС ввозной (таможня)';
     return 'НДС и таможенные сборы';
 }
 
@@ -16601,7 +16601,7 @@ function renderAdminFinancePage() {
 
     const costCatRows = Object.entries(costCatTotals).sort((a, b) => b[1] - a[1]).map(([cat, sum]) => {
         const pct = fInCost > 0 ? (sum / fInCost) * 100 : 0;
-        const barCol = cat === 'Таможенная пошлина и сборы' ? '#b45309' : (cat === 'НДС и таможенные сборы' ? '#d97706' : (cat === 'НДС (ввозной и уплаченный)' ? '#0284c7' : '#64748b'));
+        const barCol = cat === 'Таможенная пошлина и сборы' ? '#b45309' : (cat === 'НДС и таможенные сборы' ? '#d97706' : (cat === 'НДС ввозной (таможня)' ? '#0284c7' : '#64748b'));
         return `<div style="margin-bottom:8px;">` +
             `<div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:3px;"><span>${escapeHtml(cat)}</span><strong>−${sum.toFixed(2)}${BYN_ICON} (${pct.toFixed(1)}%)</strong></div>` +
             `<div style="height:6px; background:#f1f5f9; border-radius:99px; overflow:hidden;"><div style="height:100%; width:${Math.min(100, pct).toFixed(1)}%; background:${barCol};"></div></div>` +
