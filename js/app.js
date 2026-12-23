@@ -6252,7 +6252,8 @@ async function restoreSupplyToTransit(supplyId) {
                 } else {
                     recentBody.innerHTML = recent.map(o => {
                         let st = '';
-                        if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
+                        if (o.isShipped) st = '<span class="badge crm-badge-blue">Отгружен</span>';
+                        else if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
                         else if (o.status === 'cancelled') st = o.autoExpired ? '<span class="badge crm-badge-gray">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
                         else if (isPurePreorderOrder(o)) st = '<span class="badge crm-badge-indigo">Под заказ</span>';
                         else if (o.expiresAt <= now) st = '<span class="badge crm-badge-red">Истек</span>';
@@ -6449,7 +6450,8 @@ async function restoreSupplyToTransit(supplyId) {
                 } else {
                     adminRecentBody.innerHTML = recentAll.map(o => {
                         let st = '';
-                        if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
+                        if (o.isShipped) st = '<span class="badge crm-badge-blue">Отгружен</span>';
+                        else if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
                         else if (o.status === 'cancelled') st = o.autoExpired ? '<span class="badge crm-badge-gray">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
                         else if (isPurePreorderOrder(o)) st = '<span class="badge crm-badge-indigo">Под заказ</span>';
                         else if (o.expiresAt <= now) st = '<span class="badge crm-badge-red">Истек</span>';
