@@ -1,3 +1,14 @@
+(function ensureNoNumberSpinnersCss() {
+    if (typeof document === 'undefined' || document.getElementById('crmNoNumberSpinnersStyle')) return;
+    const st = document.createElement('style');
+    st.id = 'crmNoNumberSpinnersStyle';
+    st.textContent =
+        'input[type="number"]::-webkit-outer-spin-button,' +
+        'input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}' +
+        'input[type="number"]{-moz-appearance:textfield;appearance:textfield;}';
+    (document.head || document.documentElement).appendChild(st);
+})();
+
 const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stroke="currentColor" stroke-width="46" stroke-linecap="square"><path d="M90 40H330M90 40V465H250C325 465 375 415 375 340C375 265 325 215 250 215H90M25 345H255"/></svg>`;
 
        let noticeOpenedAt = 0;
@@ -4458,6 +4469,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
                     `${(() => {
+                        if (!d.isShipped) return '';
                         const _allocsRaw = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
                         const _savedSidForFilter = (_allocsRaw[0] && _allocsRaw[0].supplyId !== undefined) ? String(_allocsRaw[0].supplyId) : '';
                         const _batchesAllDate = _getBatchesForDraft(it.sku, d);
@@ -4491,12 +4503,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     })()}` +
                 `</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
-                `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${reqInputStyle}"></td>` +
-                `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, false)" style="${naklInputStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftOrderReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftReqQty(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'qty', ${i})" style="${reqInputStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'qty', ${i})" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { return sum + (s.items || []).filter(x => String(x.sku || '').trim().toLowerCase() === _k).reduce((ss, x) => ss + (Number(x.qty) || 0), 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.001" min="0" value="${discEur.toFixed(3)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" step="0.001" min="0" value="${it.priceByn.toFixed(3)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftOrderPriceEur_${i}" step="0.001" min="0" value="${discEur.toFixed(3)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'priceEur', ${i})" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftOrderPriceByn_${i}" step="0.001" min="0" value="${it.priceByn.toFixed(3)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'priceByn', ${i})" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">${Math.round(getOrderVatRate(d) * 100)}%</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
@@ -5083,6 +5095,35 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         setTimeout(() => {
             if (el) { el.style.borderColor = ''; el.style.boxShadow = ''; }
         }, 550);
+    }
+
+    function handleDraftOrderFieldEnter(e, field, idx) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const el = e.target;
+        if (el) {
+            if (typeof el.onchange === 'function') el.onchange();
+            else el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        setTimeout(() => {
+            let nextEl = null;
+            if (field === 'qty') {
+                nextEl = document.getElementById('draftOrderPriceEur_' + idx);
+            } else if (field === 'priceEur') {
+                nextEl = document.getElementById('draftOrderPriceByn_' + idx);
+            } else if (field === 'priceByn') {
+                nextEl = document.getElementById('orderAddComboInput');
+            }
+            if (nextEl && !nextEl.disabled) {
+                nextEl.focus();
+                if (typeof nextEl.select === 'function' && field !== 'priceByn') {
+                    nextEl.select();
+                }
+                if (typeof nextEl.scrollIntoView === 'function') {
+                    nextEl.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        }, 30);
     }
 
     function handleDraftQtyEnter(e, forSupply) {
