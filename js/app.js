@@ -1320,6 +1320,21 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             if (settings.promoImage) { promoPrev.src = settings.promoImage; promoPrev.style.display = 'block'; }
             else { promoPrev.style.display = 'none'; }
         }
+        ensureStampAndSignatureSettingsFields();
+        const clearStampBtn = document.getElementById('clearStampBtn');
+        if (clearStampBtn) clearStampBtn.style.display = settings.stampImage ? 'inline-block' : 'none';
+        const stampPrev = document.getElementById('adminStampPreview');
+        if (stampPrev) {
+            if (settings.stampImage) { stampPrev.src = settings.stampImage; stampPrev.style.display = 'block'; }
+            else { stampPrev.style.display = 'none'; }
+        }
+        const clearSigBtn = document.getElementById('clearSignatureBtn');
+        if (clearSigBtn) clearSigBtn.style.display = settings.signatureImage ? 'inline-block' : 'none';
+        const sigPrev = document.getElementById('adminSignaturePreview');
+        if (sigPrev) {
+            if (settings.signatureImage) { sigPrev.src = settings.signatureImage; sigPrev.style.display = 'block'; }
+            else { sigPrev.style.display = 'none'; }
+        }
 
         updateRatePreview();
         const hintEl = document.getElementById('settingsSummaryHint');
@@ -1916,8 +1931,136 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         return s.charAt(0).toUpperCase() + s.slice(1);
     }
 
-    function downloadOrderExcel(orderId = currentOrderId) {
-        if (!requireXlsx()) return;
+    function _loadScriptOnce(src) {
+        return new Promise((resolve, reject) => {
+            const existing = document.querySelector(`script[src="${src}"]`);
+            if (existing) {
+                if (existing.dataset.loaded === '1') return resolve();
+                existing.addEventListener('load', () => resolve());
+                existing.addEventListener('error', () => reject(new Error('load failed')));
+                return;
+            }
+            const s = document.createElement('script');
+            s.src = src;
+            s.async = true;
+            s.onload = () => { s.dataset.loaded = '1'; resolve(); };
+            s.onerror = () => reject(new Error('load failed'));
+            document.head.appendChild(s);
+        });
+    }
+    async function ensureExcelJsLoaded() {
+        if (window.ExcelJS) return true;
+        const cdns = [
+            'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'
+        ];
+        for (const url of cdns) {
+            try {
+                await _loadScriptOnce(url);
+                if (window.ExcelJS) return true;
+            } catch (_) {}
+        }
+        return false;
+    }
+    function _getDataUrlImageMeta(dataUrl) {
+        return new Promise(resolve => {
+            if (!dataUrl || typeof dataUrl !== 'string') return resolve(null);
+            const extMatch = dataUrl.match(/^data:image\/(png|jpe?g|webp);base64,/i);
+            const ext = extMatch ? (extMatch[1].toLowerCase() === 'jpg' ? 'jpeg' : extMatch[1].toLowerCase()) : 'png';
+            const img = new Image();
+            img.onload = () => resolve({ width: img.naturalWidth || img.width || 100, height: img.naturalHeight || img.height || 100, ext });
+            img.onerror = () => resolve(null);
+            img.src = dataUrl;
+        });
+    }
+    async function _exportOrderExcelWithExcelJs(order, rows, totalRowNum, sigLineRowIdx) {
+        const wb = new window.ExcelJS.Workbook();
+        const ws = wb.addWorksheet('Счет');
+        ws.columns = [
+            { width: 5 }, { width: 58 }, { width: 14 }, { width: 12 },
+            { width: 12 }, { width: 14 }, { width: 12 }, { width: 14 }, { width: 16 }
+        ];
+        rows.forEach(r => ws.addRow(r));
+        ws.mergeCells('A4:I4');
+        ws.mergeCells('A6:I6');
+        const titleCell = ws.getCell('A4');
+        titleCell.font = { name: 'Arial', size: 13, bold: true };
+        titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getCell('A6').font = { name: 'Arial', size: 10, bold: true };
+
+        const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FF000000' } },
+            bottom: { style: 'thin', color: { argb: 'FF000000' } },
+            left: { style: 'thin', color: { argb: 'FF000000' } },
+            right: { style: 'thin', color: { argb: 'FF000000' } }
+        };
+        const headerRowNum = 8;
+        for (let r = headerRowNum; r <= totalRowNum; r++) {
+            for (let c = 1; c <= 9; c++) {
+                const cell = ws.getCell(r, c);
+                cell.border = thinBorder;
+                if (r === headerRowNum) {
+                    cell.font = { name: 'Arial', size: 10, bold: true };
+                    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF3F4F6' } };
+                    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+                } else if (r === totalRowNum) {
+                    cell.font = { name: 'Arial', size: 10, bold: true };
+                    cell.alignment = { vertical: 'middle', horizontal: (c === 1 || c === 2) ? 'left' : (c === 5 || c === 7 ? 'center' : 'right') };
+                } else {
+                    cell.font = { name: 'Arial', size: 10 };
+                    cell.alignment = { vertical: 'middle', wrapText: true, horizontal: (c === 1 || c === 3 || c === 7) ? 'center' : (c === 2 ? 'left' : 'right') };
+                }
+            }
+        }
+        // Make space for stamp & signature right above/on signature line
+        const spacerRow1Based = sigLineRowIdx; // blank row right above /_____/_____
+        ws.getRow(spacerRow1Based).height = 46;
+        ws.getRow(spacerRow1Based + 1).height = 20;
+        ws.getRow(spacerRow1Based + 2).height = 22;
+
+        // Place signature image on ПОСТАВЩИК line
+        if (settings.signatureImage) {
+            const meta = await _getDataUrlImageMeta(settings.signatureImage);
+            if (meta) {
+                const imgId = wb.addImage({ base64: settings.signatureImage, extension: meta.ext === 'jpeg' ? 'jpeg' : 'png' });
+                const maxH = 52;
+                const h = maxH;
+                const w = Math.max(40, Math.min(180, Math.round(maxH * (meta.width / meta.height))));
+                ws.addImage(imgId, {
+                    tl: { col: 1.05, row: spacerRow1Based - 0.85 },
+                    ext: { width: w, height: h }
+                });
+            }
+        }
+        // Place stamp image over М.П. / left of ПОСТАВЩИК signature line
+        if (settings.stampImage) {
+            const meta = await _getDataUrlImageMeta(settings.stampImage);
+            if (meta) {
+                const imgId = wb.addImage({ base64: settings.stampImage, extension: meta.ext === 'jpeg' ? 'jpeg' : 'png' });
+                const maxSide = 108;
+                const ratio = Math.min(maxSide / meta.width, maxSide / meta.height);
+                const w = Math.max(40, Math.round(meta.width * ratio));
+                const h = Math.max(40, Math.round(meta.height * ratio));
+                ws.addImage(imgId, {
+                    tl: { col: 0.35, row: spacerRow1Based - 1.05 },
+                    ext: { width: w, height: h }
+                });
+            }
+        }
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        const a = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = `Schet_${order.invoiceNum}_${order.clientName.replace(/[^a-zA-Zа-яА-Я0-9]/g, '_')}.xlsx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function downloadOrderExcel(orderId = currentOrderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) { showNotice('Заказ не найден!', 'Ошибка', '⚠️'); return; }
         const months = ['Января', 'Февраля', 'Марта', 'Апреля', 'Мая', 'Июня', 'Июля', 'Августа', 'Сентября', 'Октября', 'Ноября', 'Декабря'];
@@ -1951,10 +2094,27 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             rows.push([idx++, `${item.sku} ${item.name}${itemNote}${gtdNoteXls}`, item.unit || "шт.", item.qty, item.price, sumNoVat, Math.round(_vrXls * 100), vatSum, rowWithVat]);
         });
         rows.push(["Итого:", "", "", totalQty, "х", totalSumNoVat, "х", totalVat, totalWithVat]);
+        const totalRowNum1Based = rows.length;
         rows.push([`Сумма НДС: ${sumToWordsByn(totalVat)}`], [], [`Всего к оплате на сумму с НДС: ${sumToWordsByn(totalWithVat)}`], []);
         rows.push([`ПОСТАВЩИК :  ${settings.companyName}`, "", "", "", "", `ПОКУПАТЕЛЬ :  ${order.clientName}`], []);
+        const sigLineRowIdx = rows.length; // 1-based index of blank row right above /____/____
         rows.push(["/_____________________/__________________", "", "", "", "", "/_____________________/__________________"], ["М.П.", "", "", "", "", "М.П."]);
 
+        const hasStampOrSig = !!(settings.stampImage || settings.signatureImage);
+        if (hasStampOrSig) {
+            const loaded = await ensureExcelJsLoaded();
+            if (loaded) {
+                try {
+                    await _exportOrderExcelWithExcelJs(order, rows, totalRowNum1Based, sigLineRowIdx);
+                    closeOrderModal();
+                    return;
+                } catch (err) {
+                    console.warn('ExcelJS export failed, falling back to SheetJS:', err);
+                }
+            }
+        }
+
+        if (!requireXlsx()) return;
         const ws = XLSX.utils.aoa_to_sheet(rows);
         ws['!cols'] = [{ wch: 5 }, { wch: 58 }, { wch: 14 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 16 }];
         ws['!merges'] = [{ s: { r: 3, c: 0 }, e: { r: 3, c: 8 } }, { s: { r: 5, c: 0 }, e: { r: 5, c: 8 } }];
@@ -2169,6 +2329,73 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function clearSquareLogoImage() {
         settings.logoSquare = '';
         const inp = document.getElementById('adminLogoSquareInput');
+        if (inp) inp.value = '';
+        safeStorageSet('b2b_settings', settings);
+        applySettingsToUI();
+    }
+
+    function ensureStampAndSignatureSettingsFields() {
+        if (document.getElementById('adminStampInput')) return;
+        const anchor = document.getElementById('adminLogoSquareGroup')
+            || (document.getElementById('adminLogoInput') ? document.getElementById('adminLogoInput').closest('.form-group') : null);
+        if (!anchor || !anchor.parentElement) return;
+
+        const stampGroup = document.createElement('div');
+        stampGroup.className = 'form-group';
+        stampGroup.id = 'adminStampGroup';
+        stampGroup.innerHTML =
+            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                '<label for="adminStampInput" style="margin:0;">Печать организации (PNG/JPG для счёта Excel и PDF)</label>' +
+                '<button type="button" id="clearStampBtn" onclick="clearStampImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:10px;">' +
+                '<input type="file" id="adminStampInput" accept="image/png,image/jpeg,image/webp" onchange="handleStampUpload(event)" style="flex:1; padding:5px 8px; min-height:39px; font-size:13px;">' +
+                '<img id="adminStampPreview" alt="Печать" style="display:none; width:39px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:2px; flex-shrink:0;">' +
+            '</div>' +
+            '<div style="font-size:11px; color:#64748b; margin-top:4px;">Лучше PNG на прозрачном фоне — подставится в «Счет Excel» и «Печать / PDF»</div>';
+
+        const sigGroup = document.createElement('div');
+        sigGroup.className = 'form-group';
+        sigGroup.id = 'adminSignatureGroup';
+        sigGroup.innerHTML =
+            '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">' +
+                '<label for="adminSignatureInput" style="margin:0;">Подпись руководителя (PNG/JPG для счёта Excel и PDF)</label>' +
+                '<button type="button" id="clearSignatureBtn" onclick="clearSignatureImage()" style="display:none; background:none; border:0; color:var(--danger); font-size:11px; font-weight:600; cursor:pointer; padding:0 4px;">✕ удалить</button>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:10px;">' +
+                '<input type="file" id="adminSignatureInput" accept="image/png,image/jpeg,image/webp" onchange="handleSignatureUpload(event)" style="flex:1; padding:5px 8px; min-height:39px; font-size:13px;">' +
+                '<img id="adminSignaturePreview" alt="Подпись" style="display:none; width:84px; height:39px; object-fit:contain; border:1px solid #dfe6f0; background:#f8fafc; padding:2px; flex-shrink:0;">' +
+            '</div>' +
+            '<div style="font-size:11px; color:#64748b; margin-top:4px;">Лучше PNG на прозрачном фоне — подставится на линию подписи поставщика</div>';
+
+        anchor.after(stampGroup, sigGroup);
+    }
+    function handleStampUpload(e) {
+        const file = e.target.files[0]; if (!file) return;
+        compressImageFile(file, 360, 360, function(compressed) {
+            settings.stampImage = compressed;
+            safeStorageSet('b2b_settings', settings);
+            applySettingsToUI();
+        });
+    }
+    function clearStampImage() {
+        settings.stampImage = '';
+        const inp = document.getElementById('adminStampInput');
+        if (inp) inp.value = '';
+        safeStorageSet('b2b_settings', settings);
+        applySettingsToUI();
+    }
+    function handleSignatureUpload(e) {
+        const file = e.target.files[0]; if (!file) return;
+        compressImageFile(file, 420, 180, function(compressed) {
+            settings.signatureImage = compressed;
+            safeStorageSet('b2b_settings', settings);
+            applySettingsToUI();
+        });
+    }
+    function clearSignatureImage() {
+        settings.signatureImage = '';
+        const inp = document.getElementById('adminSignatureInput');
         if (inp) inp.value = '';
         safeStorageSet('b2b_settings', settings);
         applySettingsToUI();
@@ -4844,8 +5071,21 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             '<table><thead><tr><th>№</th><th>Наименование товара</th><th>Ед.</th><th>Кол-во</th><th>Цена, BYN</th><th>Сумма, BYN</th><th>НДС</th><th>Сумма НДС</th><th>Всего с НДС</th></tr></thead>' +
             `<tbody>${rowsHtml}</tbody><tfoot><tr style="font-weight:bold;background:#f8fafc;"><td class="crm-text-right" colspan="3">ИТОГО:</td><td class="crm-text-right">${totalQty}</td><td class="crm-text-center">х</td><td class="crm-text-right">${totalSumNoVat.toFixed(2)}</td><td class="crm-text-center">х</td><td class="crm-text-right">${totalVat.toFixed(2)}</td><td class="crm-text-right">${totalWithVat.toFixed(2)}</td></tr></tfoot></table>` +
             `<div class="totals"><div>Сумма НДС: <strong>${escapeHtml(sumToWordsByn(totalVat))}</strong></div><div style="margin-top:4px;">Всего к оплате с НДС: <strong>${escapeHtml(sumToWordsByn(totalWithVat))}</strong></div></div>` +
-            `<div class="signs"><div style="flex:1;"><strong>ПОСТАВЩИК:</strong> ${escapeHtml(settings.companyName || '')}<div class="sign-col">Подпись / М.П.</div></div>` +
-            `<div style="flex:1;"><strong>ПОКУПАТЕЛЬ:</strong> ${escapeHtml(order.clientName)}<div class="sign-col">Подпись / М.П.</div></div></div>` +
+            (() => {
+                const _sigHtml = settings.signatureImage
+                    ? `<img src="${escapeHtml(settings.signatureImage)}" style="position:absolute; left:18px; bottom:2px; max-height:56px; max-width:170px; object-fit:contain; pointer-events:none; mix-blend-mode:multiply;">`
+                    : '';
+                const _stampHtml = settings.stampImage
+                    ? `<img src="${escapeHtml(settings.stampImage)}" style="position:absolute; left:115px; bottom:-24px; max-height:112px; max-width:112px; object-fit:contain; pointer-events:none; mix-blend-mode:multiply; opacity:0.95;">`
+                    : '';
+                const _hasImgs = !!(settings.signatureImage || settings.stampImage);
+                return `<div class="signs"><div style="flex:1; position:relative;"><strong>ПОСТАВЩИК:</strong> ${escapeHtml(settings.companyName || '')}` +
+                    (`${_hasImgs ? `<div style="position:relative; height:58px; margin-top:4px;">${_sigHtml}${_stampHtml}</div><div class="sign-col" style="margin-top:0;">Подпись / М.П.</div>` : '<div class="sign-col">Подпись / М.П.</div>'}`) +
+                    `</div>` +
+                    `<div style="flex:1;"><strong>ПОКУПАТЕЛЬ:</strong> ${escapeHtml(order.clientName)}` +
+                    (`${_hasImgs ? '<div style="height:58px; margin-top:4px;"></div><div class="sign-col" style="margin-top:0;">Подпись / М.П.</div>' : '<div class="sign-col">Подпись / М.П.</div>'}`) +
+                    `</div></div>`;
+            })() +
             '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print();},250);};</scr' + 'ipt></body></html>');
         printWin.document.close();
     }
