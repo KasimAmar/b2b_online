@@ -111,6 +111,190 @@ function ensureUnifiedPageHeaderStyle() {
         setTimeout(ensureUnifiedPageHeaderStyle, 0);
     }
 
+
+/* === ЖУРНАЛ ДЕЙСТВИЙ (ЛОГИ / АУДИТ) === */
+const CRM_AUDIT_STORAGE_KEY = 'b2b_audit_logs';
+const CRM_AUDIT_MAX_ENTRIES = 2000;
+window._auditLogLimit = 50;
+
+function getAuditLogs() {
+    try {
+        const raw = localStorage.getItem(CRM_AUDIT_STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function logAuditEvent(category, action, summary, details = '', docRef = '', actorOverride = '') {
+    try {
+        const logs = getAuditLogs();
+        const now = new Date();
+        const dateStr = now.toLocaleString('ru-RU', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+        let actor = actorOverride || 'Администратор';
+        if (!actorOverride && document.body && document.body.classList.contains('furnova-buyer') && typeof currentClient !== 'undefined' && currentClient && currentClient.name) {
+            actor = `Покупатель: ${currentClient.name}`;
+        }
+        logs.unshift({
+            id: `${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`,
+            ts: now.getTime(),
+            dateStr,
+            actor: String(actor || 'Администратор'),
+            category: String(category || 'system'),
+            action: String(action || 'edit'),
+            docRef: String(docRef || ''),
+            summary: String(summary || ''),
+            details: String(details || '')
+        });
+        if (logs.length > CRM_AUDIT_MAX_ENTRIES) logs.length = CRM_AUDIT_MAX_ENTRIES;
+        localStorage.setItem(CRM_AUDIT_STORAGE_KEY, JSON.stringify(logs));
+    } catch (e) {
+        console.warn('Audit log write failed:', e);
+    }
+}
+
+function _getFilteredAuditLogs() {
+    const logs = getAuditLogs();
+    const q = (document.getElementById('auditLogSearch')?.value || '').trim().toLowerCase();
+    const cat = document.getElementById('auditLogCategory')?.value || 'all';
+    const act = document.getElementById('auditLogAction')?.value || 'all';
+    return logs.filter(item => {
+        if (!item) return false;
+        if (cat !== 'all' && item.category !== cat) return false;
+        if (act !== 'all' && item.action !== act) return false;
+        if (q) {
+            const hay = `${item.dateStr || ''} ${item.actor || ''} ${item.docRef || ''} ${item.summary || ''} ${item.details || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+        }
+        return true;
+    });
+}
+
+function _auditCategoryLabel(cat) {
+    const map = {
+        order: 'Заказ',
+        payment: 'Платёж',
+        supply: 'Поставка',
+        client: 'Клиент',
+        supplier: 'Поставщик',
+        system: 'Система'
+    };
+    return map[cat] || cat || 'Система';
+}
+
+function _auditActionMeta(act) {
+    const map = {
+        create:  { label: 'Создание',       bg: '#dcfce7', color: '#166534' },
+        edit:    { label: 'Изменение',      bg: '#dbeafe', color: '#1e40af' },
+        ship:    { label: 'Отгрузка',       bg: '#e0f2fe', color: '#0369a1' },
+        pay:     { label: 'Оплата',         bg: '#fef3c7', color: '#92400e' },
+        cancel:  { label: 'Отмена',         bg: '#f1f5f9', color: '#475569' },
+        delete:  { label: 'Удаление',       bg: '#fee2e2', color: '#991b1b' },
+        restore: { label: 'Восстановление', bg: '#ede9fe', color: '#5b21b6' },
+        backup:  { label: 'Бэкап',          bg: '#f3f4f6', color: '#374151' }
+    };
+    return map[act] || { label: act || 'Действие', bg: '#f1f5f9', color: '#334155' };
+}
+
+function renderAuditLogsTable(resetLimit = false) {
+    const tbody = document.getElementById('auditLogsTableBody');
+    if (!tbody) return;
+    if (resetLimit) window._auditLogLimit = 50;
+    const limit = Number(window._auditLogLimit) || 50;
+    const allLogs = getAuditLogs();
+    const filtered = _getFilteredAuditLogs();
+    const cntEl = document.getElementById('auditLogsCountInfo');
+    if (cntEl) cntEl.textContent = `Показано: ${Math.min(limit, filtered.length)} из ${filtered.length} (всего записей: ${allLogs.length})`;
+
+    const moreBtn = document.getElementById('auditLogsMoreBtn');
+    if (moreBtn) moreBtn.style.display = filtered.length > limit ? 'inline-flex' : 'none';
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">' +
+            (allLogs.length === 0 ? 'Журнал пока пуст — новые действия (создание, изменение, отгрузка, удаление) будут записываться автоматически.' : 'По выбранным фильтрам записи не найдены.') +
+            '</td></tr>';
+        return;
+    }
+
+    const slice = filtered.slice(0, limit);
+    tbody.innerHTML = slice.map(item => {
+        const am = _auditActionMeta(item.action);
+        const catLabel = _auditCategoryLabel(item.category);
+        const detailsHtml = item.details ? `<div style="font-size:12px; color:#64748b; margin-top:2px;">${escapeHtml(item.details)}</div>` : '';
+        const refBadge = item.docRef ? `<strong style="margin-right:6px;">${escapeHtml(item.docRef)}</strong>` : '';
+        return `<tr>` +
+            `<td style="white-space:nowrap; font-size:12.5px; color:#475569;">${escapeHtml(item.dateStr || '')}</td>` +
+            `<td style="font-size:12.5px; white-space:nowrap;">${escapeHtml(item.actor || 'Администратор')}</td>` +
+            `<td style="white-space:nowrap;"><span class="badge crm-badge-gray" style="font-size:11px;">${escapeHtml(catLabel)}</span></td>` +
+            `<td style="white-space:nowrap;"><span class="badge" style="background:${am.bg}; color:${am.color}; font-size:11px;">${escapeHtml(am.label)}</span></td>` +
+            `<td style="font-size:13px;">${refBadge}${escapeHtml(item.summary || '')}${detailsHtml}</td>` +
+        `</tr>`;
+    }).join('');
+}
+
+function showMoreAuditLogs() {
+    window._auditLogLimit = (Number(window._auditLogLimit) || 50) + 100;
+    renderAuditLogsTable(false);
+}
+
+function resetAuditLogFilters() {
+    const s = document.getElementById('auditLogSearch');
+    const c = document.getElementById('auditLogCategory');
+    const a = document.getElementById('auditLogAction');
+    if (s) s.value = '';
+    if (c) c.value = 'all';
+    if (a) a.value = 'all';
+    renderAuditLogsTable(true);
+}
+
+function exportAuditLogsExcel() {
+    if (typeof requireXlsx === 'function' && !requireXlsx()) return;
+    const rows = _getFilteredAuditLogs();
+    if (!rows.length) {
+        showNotice('Нет записей для выгрузки в Excel.', 'Пустой журнал', 'ℹ️');
+        return;
+    }
+    const aoa = [
+        ['ЖУРНАЛ ДЕЙСТВИЙ (ЛОГИ)'],
+        [`Сформировано: ${new Date().toLocaleString('ru-RU')}`],
+        [''],
+        ['Дата и время', 'Кто', 'Раздел', 'Действие', 'Документ', 'Описание', 'Детали']
+    ];
+    rows.forEach(r => {
+        aoa.push([
+            r.dateStr || '',
+            r.actor || '',
+            _auditCategoryLabel(r.category),
+            _auditActionMeta(r.action).label,
+            r.docRef || '',
+            r.summary || '',
+            r.details || ''
+        ]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 20 }, { wch: 20 }, { wch: 13 }, { wch: 16 }, { wch: 12 }, { wch: 44 }, { wch: 48 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Логи');
+    XLSX.writeFile(wb, `CRM_Audit_Logs_${new Date().toISOString().slice(0, 10)}.xlsx`);
+}
+
+async function clearAuditLogsWithPass() {
+    const pass = await showPrompt('Очистить весь журнал логов? Это действие нельзя отменить.', 'Очистка логов', 'password', 'Введите пароль администратора');
+    if (pass === null) return;
+    if (!(await isValidAdminPass(pass))) {
+        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+        return;
+    }
+    localStorage.removeItem(CRM_AUDIT_STORAGE_KEY);
+    logAuditEvent('system', 'delete', 'Журнал логов очищен администратором');
+    renderAuditLogsTable(true);
+    showNotice('Журнал логов очищен.', 'Готово', '🗑️');
+}
+
 (function ensureNoNumberSpinnersCss() {
     if (typeof document === 'undefined' || document.getElementById('crmNoNumberSpinnersStyle')) return;
     const st = document.createElement('style');
@@ -1061,8 +1245,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const gtdNote = order.gtdSummary ? ` Списано по ГТД: ${order.gtdSummary}.` : '';
         const note = deductedNow ? ' Складские остатки списаны.' : '';
         if (st.isEditExisting) {
+            logAuditEvent('order', 'edit', `Обновлены партии и ГТД накладной (${order.clientName || ''})`, gtdNote.trim(), `№ ${order.invoiceNum}`);
             showNotice(`Партии и ГТД по накладной № ${order.invoiceNum} обновлены.${gtdNote}`, 'Списание обновлено', '✅');
         } else {
+            logAuditEvent('order', 'ship', `Проведена накладная (${order.clientName || ''}) на сумму ${(Number(order.totalWithVat) || 0).toFixed(2)} ${order.currency || 'BYN'}`, `Дата отгрузки: ${order.shippedAt || ''}${order.ttnNumber ? ', ТТН: ' + order.ttnNumber : ''}${gtdNote}`, `№ ${order.invoiceNum}`);
             showNotice(`Заказ № ${order.invoiceNum} переведен в статус «Отгружен».${note}${gtdNote}`, 'Отгрузка оформлена', '🚚');
         }
     }
@@ -3239,6 +3425,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (window.crmNavigate) window.crmNavigate('admin-clients');
         else renderClientsTable();
         if (window.crmUpdateStats) window.crmUpdateStats();
+        logAuditEvent('client', 'delete', `Удалён клиент «${c.name}»`, c.unp ? `УНП: ${c.unp}` : '', '');
         showNotice(`Клиент «${c.name}» удалён.`, 'Удалено', '🗑️');
     }
 
@@ -6025,6 +6212,14 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         syncDraftMetaFromInputs();
         const order = orders.find(o => o.id === d.orderId);
         if (!order || order.status === 'deleted') return;
+        const _auditPrevOrd = {
+            total: Number(order.totalWithVat) || 0,
+            itemsCount: Array.isArray(order.items) ? order.items.length : 0,
+            clientName: order.clientName || '',
+            date: order.date || '',
+            ttnNumber: order.ttnNumber || '',
+            currency: order.currency || 'BYN'
+        };
 
         const cleanItems = d.items.filter(it => (d.isShipped ? Number(it.qty) : Number(it.reqQty)) > 0);
 
@@ -6204,6 +6399,17 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (window.crmUpdateStats) window.crmUpdateStats();
                if (!silent) {
             viewOrderDetails(order.id);
+            {
+                const diffs = [];
+                const newTot = Number(order.totalWithVat) || 0;
+                const newCnt = Array.isArray(order.items) ? order.items.length : 0;
+                if (Math.abs(newTot - _auditPrevOrd.total) > 0.009) diffs.push(`Сумма: ${_auditPrevOrd.total.toFixed(2)} → ${newTot.toFixed(2)} ${order.currency || 'BYN'}`);
+                if (newCnt !== _auditPrevOrd.itemsCount) diffs.push(`Позиций: ${_auditPrevOrd.itemsCount} → ${newCnt}`);
+                if ((order.clientName || '') !== _auditPrevOrd.clientName) diffs.push(`Клиент: ${_auditPrevOrd.clientName} → ${order.clientName || ''}`);
+                if ((order.date || '') !== _auditPrevOrd.date) diffs.push(`Дата: ${_auditPrevOrd.date} → ${order.date || ''}`);
+                if ((order.ttnNumber || '') !== _auditPrevOrd.ttnNumber) diffs.push(`ТТН: ${_auditPrevOrd.ttnNumber || '—'} → ${order.ttnNumber || '—'}`);
+                logAuditEvent('order', justConvertedToWaybill ? 'ship' : 'edit', `${justConvertedToWaybill ? 'Проведена накладная' : 'Изменён документ'} (${order.clientName || ''})`, diffs.join(' • ') || 'Сохранено без изменения ключевых полей', `№ ${order.invoiceNum}`);
+            }
             showNotice(
                 justConvertedToWaybill
                     ? `Расходная накладная № ${order.invoiceNum} проведена, остатки списаны со склада!`
@@ -6388,6 +6594,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
         if (typeof renderClientCard === 'function' && window.activeClientCardIdx !== null && window.activeClientCardIdx !== undefined) renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
+        logAuditEvent('order', 'cancel', `Отменён счёт / снят резерв (${order.clientName || ''})`, `Сумма: ${(Number(order.totalWithVat) || 0).toFixed(2)} ${order.currency || 'BYN'}`, `№ ${order.invoiceNum}`);
         showNotice(`Резерв по счету № ${order.invoiceNum} снят.`, 'Резерв отменен', '🔄');
     }
 
@@ -6462,6 +6669,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderOrdersTable();
 
+        logAuditEvent('order', 'delete', `Удалён/аннулирован заказ (${order.clientName || ''})`, `Причина: ${reasonText} • Сумма: ${(Number(order.totalWithVat) || 0).toFixed(2)} ${order.currency || 'BYN'}${wasDeducted ? ' • Остатки возвращены' : ''}`, `№ ${order.invoiceNum}`);
                 showNotice(
             `Заказ № ${order.invoiceNum} аннулирован (Причина: ${reasonText}).` +
             (wasDeducted ? ' Складские остатки возвращены.' : '') +
@@ -6596,6 +6804,7 @@ async function restoreOrderToInvoice(orderId) {
     if (typeof renderClientCard === 'function') renderClientCard();
     if (window.crmUpdateStats) window.crmUpdateStats();
 
+    logAuditEvent('order', 'restore', `Документ восстановлен / переведён в «Счёт» (${order.clientName || ''})`, `Сумма: ${(Number(order.totalWithVat) || 0).toFixed(2)} ${order.currency || 'BYN'}`, `№ ${order.invoiceNum}`);
     showNotice(`Документ № ${order.invoiceNum} переведён в состояние «Счёт»!`, 'Переведено в счёт', '♻️');
 }
 
@@ -6694,6 +6903,7 @@ async function restoreSupplyToTransit(supplyId) {
             '<nav class="crm-nav" style="margin-bottom: 10px;">' +
                 `<button type="button" id="crmBuyerLogoutBtn" data-buyer-only onclick="logoutBuyer()" style="display:none; color:#fca5a5;">${svgIco('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')}Сменить клиента / Выйти</button>` +
                 `<button type="button" data-page="admin-price" data-admin-only>${svgIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/>')}Прайс-лист</button>` +
+                `<button type="button" data-page="admin-logs" data-admin-only>${svgIco('<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/>')}Логи</button>` +
                 `<button type="button" data-page="admin-company" data-admin-only>${svgIco('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>')}Настройки</button>` +
             '</nav>' +
             '<div class="crm-side-switch" style="padding-bottom: 2px;"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>' +
@@ -7029,6 +7239,56 @@ async function restoreSupplyToTransit(supplyId) {
                             '</tr></thead>' +
                             '<tbody id="suppliesTableBody"></tbody>' +
                         '</table>' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
+
+        const aLogs = makePage(adminPages, 'admin-logs', 'Логи действий', 'История создания, изменений, отгрузок, оплат и удалений документов');
+        aLogs.insertAdjacentHTML('beforeend',
+            '<div class="card">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
+                    '<h3 style="margin:0;">Журнал событий (аудит)</h3>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-outline" onclick="exportAuditLogsExcel()" title="Выгрузить отфильтрованные логи в Excel">📊 Excel</button>' +
+                        '<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="clearAuditLogsWithPass()" title="Очистить историю логов">🗑 Очистить</button>' +
+                    '</div>' +
+                '</div>' +
+                '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
+                    '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">' +
+                        '<input type="text" id="auditLogSearch" placeholder="Поиск по № документа, описанию или деталям..." oninput="renderAuditLogsTable(true)" style="flex:2; min-width:220px;">' +
+                        '<select id="auditLogCategory" onchange="renderAuditLogsTable(true)" style="flex:0 0 170px; min-width:140px;">' +
+                            '<option value="all">Все разделы</option>' +
+                            '<option value="order">Заказы</option>' +
+                            '<option value="payment">Платежи</option>' +
+                            '<option value="supply">Поставки</option>' +
+                            '<option value="client">Клиенты</option>' +
+                            '<option value="supplier">Поставщики</option>' +
+                            '<option value="system">Система</option>' +
+                        '</select>' +
+                        '<select id="auditLogAction" onchange="renderAuditLogsTable(true)" style="flex:0 0 175px; min-width:145px;">' +
+                            '<option value="all">Все действия</option>' +
+                            '<option value="create">Создание</option>' +
+                            '<option value="edit">Изменение</option>' +
+                            '<option value="ship">Отгрузка</option>' +
+                            '<option value="pay">Оплата</option>' +
+                            '<option value="cancel">Отмена</option>' +
+                            '<option value="delete">Удаление</option>' +
+                            '<option value="restore">Восстановление</option>' +
+                            '<option value="backup">Бэкап</option>' +
+                        '</select>' +
+                        '<button type="button" class="btn btn-outline" onclick="resetAuditLogFilters()" style="white-space:nowrap;">↺ Сбросить</button>' +
+                    '</div>' +
+                    '<div id="auditLogsCountInfo" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;"></div>' +
+                    '<div style="overflow-x:auto;"><table><thead><tr>' +
+                        '<th style="width:155px;">Дата и время</th>' +
+                        '<th style="width:140px;">Кто</th>' +
+                        '<th style="width:110px;">Раздел</th>' +
+                        '<th style="width:130px;">Действие</th>' +
+                        '<th>Описание и детали</th>' +
+                    '</tr></thead><tbody id="auditLogsTableBody"></tbody></table></div>' +
+                    '<div style="text-align:center; margin-top:12px;">' +
+                        '<button type="button" id="auditLogsMoreBtn" class="btn btn-outline" style="display:none;" onclick="showMoreAuditLogs()">Показать ещё 100</button>' +
                     '</div>' +
                 '</div>' +
             '</div>'
@@ -7571,6 +7831,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-client-card' && typeof renderClientCard === 'function') renderClientCard();
             if (page === 'admin-payments' && typeof renderPaymentsTable === 'function') renderPaymentsTable();
             if (page === 'admin-finance' && typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
+            if (page === 'admin-logs' && typeof renderAuditLogsTable === 'function') renderAuditLogsTable(true);
                         if (page === 'admin-suppliers') { window.activeSupplierCardIdx = null; if (typeof renderSuppliersTable === 'function') renderSuppliersTable(); }
             if (page === 'admin-supplier-card' && typeof renderSupplierCard === 'function') renderSupplierCard();
                         if (page === 'admin-supplies' && typeof setSupplyStatusFilter === 'function') setSupplyStatusFilter('all');
@@ -8900,6 +9161,7 @@ async function restoreSupplyToTransit(supplyId) {
         renderOrdersTable();
         if (typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
+        logAuditEvent('order', 'create', `Создан счёт для клиента «${c.name}»`, `Сумма: ${totalWithVat.toFixed(2)} ${orderCurr || 'BYN'}`, `№ ${invoiceNum}`);
         showNotice(`Счет № ${invoiceNum} на сумму ${totalWithVat.toFixed(2)} BYN успешно создан для клиента «${c.name}»!`, 'Счёт выставлен', '✅');
     }
 
@@ -9297,6 +9559,7 @@ async function restoreSupplyToTransit(supplyId) {
         const msgParts = [];
         if (allocatedParts.length) msgParts.push(`Закрыто по документам: ${allocatedParts.join(', ')}.`);
         if (remaining > 0.009) msgParts.push(`В свободный аванс: ${remaining.toFixed(2)} ${payCurr}.`);
+        logAuditEvent('payment', 'pay', `Оплата от клиента «${c.name}» на сумму ${paySum.toFixed(2)} ${payCurr}`, msgParts.join(' '), '');
         showNotice(`Оплата от «${c.name}» на сумму ${paySum.toFixed(2)} ${payCurr} проведена. ${msgParts.join(' ')}`, 'Платёж зачислен', '✅');
     }
 
@@ -9910,6 +10173,7 @@ async function restoreSupplyToTransit(supplyId) {
         if ((editedMode === 'sup_order' || editedMode === 'sup_direct') && typeof renderSupplierCard === 'function') renderSupplierCard();
         if ((editedMode === 'order' || editedMode === 'direct') && typeof renderClientCard === 'function') renderClientCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
+        logAuditEvent('payment', 'edit', 'Изменён платёжный документ', '', '');
         showNotice('Изменения по платёжному документу сохранены!', 'Платёж обновлён', '✅');
     }
 
@@ -9977,6 +10241,7 @@ async function restoreSupplyToTransit(supplyId) {
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
         if (window.crmUpdateStats) window.crmUpdateStats();
         renderClientCard();
+        logAuditEvent('payment', 'delete', 'Удалён платёжный документ', '', '');
         showNotice('Платёж удалён, расчёты обновлены.', 'Удалено', '🗑️');
     }
 
@@ -10409,6 +10674,7 @@ async function restoreSupplyToTransit(supplyId) {
         safeStorageSet('b2b_suppliers', suppliers);
         if (window.crmNavigate) window.crmNavigate('admin-suppliers');
         else renderSuppliersTable();
+        logAuditEvent('supplier', 'delete', `Удалён поставщик «${s.name}»`, s.unp ? `УНП: ${s.unp}` : '', '');
         showNotice(`Поставщик «${s.name}» удалён.`, 'Удалено', '🗑️');
     }
 
@@ -10859,6 +11125,7 @@ async function restoreSupplyToTransit(supplyId) {
                 '📦'
             );
         } else {
+            logAuditEvent('supply', 'ship', `Оприходована поставка на склад (${sup.supplierName || ''})`, `Сумма: ${(Number(sup.totalAmount) || 0).toFixed(2)} ${sup.currency || 'EUR'}`, `№ ${sup.docNum || sup.id}`);
             showNotice(`Поставка № ${sup.docNum || sup.id} оприходована, складские остатки обновлены!`, 'Товар на складе', '✅');
         }
     }
@@ -10993,6 +11260,7 @@ async function restoreSupplyToTransit(supplyId) {
                 renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
+        logAuditEvent('supply', 'delete', `Аннулирована поставка (${sup.supplierName || ''})`, `Сумма: ${(Number(sup.totalAmount) || 0).toFixed(2)} ${sup.currency || 'EUR'}`, `№ ${sup.docNum || sup.id}`);
         showNotice(`Документ поставки № ${sup.docNum || sup.id} аннулирован.`, 'Аннулировано', '🗑️');
     }
 
@@ -11807,6 +12075,7 @@ async function restoreSupplyToTransit(supplyId) {
         renderSuppliersTable();
         if (typeof renderSuppliesTable === 'function') renderSuppliesTable();
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
+        logAuditEvent('supply', 'create', `Создана поставка (${status === 'received' ? 'приход на склад' : 'в пути'})`, `Сумма: ${totalAmount.toFixed(2)} ${curr}`, `№ ${docNum}`);
         showNotice(`Документ № ${docNum} на сумму ${totalAmount.toFixed(2)} ${curr} проведён!${status === 'received' ? ' Остатки на складе пополнены.' : ''}`, 'Поставка оформлена', '✅');
     }
 
@@ -12370,6 +12639,7 @@ let editingSupplyDraft = null;
         if (typeof renderSupplierCard === 'function') renderSupplierCard();
         if (!silent) {
             viewSupplyDetails(sup.id);
+            logAuditEvent('supply', 'edit', `Изменена поставка (${sup.supplierName || ''})`, `Сумма: ${(Number(sup.totalAmount) || 0).toFixed(2)} ${sup.currency || 'EUR'}`, `№ ${sup.docNum || sup.id}`);
             showNotice(`Изменения по поставке № ${sup.docNum} сохранены!`, 'Поставка обновлена', '✅');
         }
     }
@@ -15940,6 +16210,7 @@ function exportFullJsonBackup() {
     URL.revokeObjectURL(url);
     localStorage.setItem('b2b_last_backup_at', String(Date.now()));
     updateCrmLastBackupHint();
+    logAuditEvent('system', 'backup', `Создана резервная копия JSON (${keysCount} разделов)`, '');
     showNotice(`Резервная копия сохранена (${keysCount} разделов базы).`, 'Бэкап готов', '💾');
 }
 
@@ -15976,6 +16247,7 @@ async function handleJsonBackupFileSelect(e) {
         );
         if (!ok) return;
         b2bKeys.forEach(k => localStorage.setItem(k, String(dataObj[k])));
+        logAuditEvent('system', 'backup', `Восстановлена база из JSON «${file.name}»`, `Разделов: ${b2bKeys.length}`);
         showNotice('База успешно восстановлена! Страница будет перезагружена.', 'Готово', '✅');
         setTimeout(() => location.reload(), 900);
     } catch (err) {
