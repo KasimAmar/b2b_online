@@ -45,8 +45,62 @@ function ensureUnifiedPageHeaderStyle() {
             }
             /* Единый отступ от фильтра до таблицы */
             .crm-page > .card input[type="text"],
-            .crm-page > .card select {
+            .crm-page > .card select,
+            .crm-page .buyer-layout > .card input[type="text"],
+            .crm-page .buyer-layout > .card select,
+            .crm-page .buyer-layout .cart-panel input[type="text"],
+            .crm-page .buyer-layout .cart-panel select {
                 min-height: 36px;
+            }
+            /* Единые отступы карточек и шапок в кабинете покупателя (каталог, заказы, резервы, профиль) */
+            .crm-page .buyer-layout {
+                gap: 14px !important;
+                margin-top: 0 !important;
+            }
+            .crm-page .buyer-layout > .card,
+            .crm-page .buyer-layout .cart-panel {
+                padding: 18px 22px !important;
+                margin-top: 0 !important;
+                margin-bottom: 14px !important;
+            }
+            .crm-page .buyer-layout > .card > div:first-child:has(h3),
+            .crm-page .buyer-layout .cart-panel > div:first-child:has(h3) {
+                min-height: 38px !important;
+                margin-bottom: 14px !important;
+                align-items: center !important;
+            }
+            .crm-page .buyer-layout > .card > h3:first-child,
+            .crm-page .buyer-layout .cart-panel > h3:first-child {
+                min-height: 38px !important;
+                display: flex !important;
+                align-items: center !important;
+                margin: 0 0 14px 0 !important;
+                line-height: 1.25 !important;
+            }
+            .crm-page .buyer-layout > .card > div:first-child h3,
+            .crm-page .buyer-layout .cart-panel > div:first-child h3 {
+                margin: 0 !important;
+                line-height: 1.25 !important;
+            }
+            .crm-page .buyer-layout > .card > div:first-child .btn,
+            .crm-page .buyer-layout .cart-panel > div:first-child .btn {
+                min-height: 36px;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .crm-page .buyer-layout > .card > div[style*="border-top"],
+            .crm-page .buyer-layout .cart-panel > div[style*="border-top"] {
+                padding-top: 14px !important;
+            }
+            .crm-page[data-page="buyer-orders"] > .card > h3:first-child,
+            .crm-page[data-page="buyer-reserves"] > .card > h3:first-child,
+            .crm-page[data-page="buyer-profile"] > .card > h3:first-child {
+                min-height: 38px !important;
+                display: flex !important;
+                align-items: center !important;
+                margin: 0 0 14px 0 !important;
+                line-height: 1.25 !important;
             }
         `;
         document.head.appendChild(st);
@@ -6653,10 +6707,14 @@ async function restoreSupplyToTransit(supplyId) {
         const bOrders = makePage(buyerPages, 'buyer-orders', 'Мои заказы', 'История состоявшихся и отмененных заказов');
         const bReserves = makePage(buyerPages, 'buyer-reserves', 'Активные резервы', 'Товары, забронированные по вашим счетам');
         bReserves.insertAdjacentHTML('beforeend',
-            '<div class="card"><h3>Действующие резервы по счетам</h3>' +
-            '<div style="overflow-x: auto;"><table><thead><tr>' +
-            '<th style="width:74px;">Сост.</th><th style="width:96px;">№ Счета</th><th style="width:148px;">Дата</th><th>Состав заказа</th><th style="width:152px;">Сумма с НДС, BYN</th><th style="width:265px;">Статус / Оплата</th><th style="width:240px;">Документ</th>' +
-            '</tr></thead><tbody id="buyerReservesTableBody"></tbody></table></div></div>'
+            '<div class="card">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
+                    '<h3 style="margin:0;">Действующие резервы по счетам</h3>' +
+                '</div>' +
+                '<div style="border-top: 1px solid var(--border); padding-top: 14px; overflow-x: auto;"><table><thead><tr>' +
+                    '<th style="width:74px;">Сост.</th><th style="width:96px;">№ Счета</th><th style="width:148px;">Дата</th><th>Состав заказа</th><th style="width:152px;">Сумма с НДС, BYN</th><th style="width:265px;">Статус / Оплата</th><th style="width:240px;">Документ</th>' +
+                '</tr></thead><tbody id="buyerReservesTableBody"></tbody></table></div>' +
+            '</div>'
         );
                 const bProfile = makePage(buyerPages, 'buyer-profile', 'Профиль и реквизиты', 'Данные вашей организации, персональные условия и безопасность');
         bProfile.insertAdjacentHTML('beforeend',
@@ -6668,7 +6726,9 @@ async function restoreSupplyToTransit(supplyId) {
                         '<button type="button" class="btn" onclick="printClientPricePdf()">🖨️ Прайс-лист PDF</button>' +
                     '</div>' +
                 '</div>' +
-                '<div id="buyerProfileContent"></div>' +
+                '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
+                    '<div id="buyerProfileContent"></div>' +
+                '</div>' +
             '</div>'
         );
 
@@ -6886,9 +6946,33 @@ async function restoreSupplyToTransit(supplyId) {
         if (dash) bHome.appendChild(dash);
         if (directBuyerCards[0]) directBuyerCards[0].style.display = 'none';
 
+        const _normalizeBuyerCardHeader = (cardEl) => {
+            if (!cardEl || cardEl.dataset.crmHeaderUnified === '1') return;
+            const firstH3 = cardEl.querySelector(':scope > h3:first-child');
+            if (firstH3) {
+                const headWrap = document.createElement('div');
+                headWrap.style.cssText = 'display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; min-height:38px; margin-bottom:14px;';
+                firstH3.style.margin = '0';
+                cardEl.insertBefore(headWrap, firstH3);
+                headWrap.appendChild(firstH3);
+            }
+            const headRow = cardEl.firstElementChild;
+            if (headRow && headRow.nextElementSibling && !String(headRow.nextElementSibling.getAttribute('style') || '').includes('border-top')) {
+                const nextEl = headRow.nextElementSibling;
+                nextEl.style.borderTop = '1px solid var(--border)';
+                nextEl.style.paddingTop = '14px';
+            }
+            cardEl.dataset.crmHeaderUnified = '1';
+        };
         const layout = catalogRoot.querySelector('.buyer-layout');
-        if (layout) bCatalog.appendChild(layout);
-        if (directBuyerCards[1]) bOrders.appendChild(directBuyerCards[1]);
+        if (layout) {
+            bCatalog.appendChild(layout);
+            layout.querySelectorAll(':scope > .card, :scope > .cart-panel').forEach(_normalizeBuyerCardHeader);
+        }
+        if (directBuyerCards[1]) {
+            bOrders.appendChild(directBuyerCards[1]);
+            _normalizeBuyerCardHeader(directBuyerCards[1]);
+        }
 
         [['crmAdminCompany', aCompany], ['crmAdminPrice', aPrice], ['crmAdminClients', aClients], ['crmAdminJournal', aJournal]]
             .forEach(([id, page]) => { const el = document.getElementById(id); if (el) page.appendChild(el); });
