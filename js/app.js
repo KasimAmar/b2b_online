@@ -6488,6 +6488,10 @@ async function restoreSupplyToTransit(supplyId) {
         const aCatalog = makePage(adminPages, 'admin-catalog', 'Каталог товаров', 'Просмотр витрины, свободных остатков и базовых цен без НДС');
         aCatalog.insertAdjacentHTML('beforeend',
             '<div class="card">' +
+                '<div class="crm-cat-export-row" style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:12px;">' +
+                    '<button type="button" class="btn btn-outline" onclick="recalculateAllStock()" title="Пересчитать остатки по всем артикулам: Приходы (received) − Отгрузки (накладные)">🔄 Пересчитать остатки</button>' +
+                    '<button type="button" class="btn btn-success" onclick="exportAdminCatalogExcel()" title="Выгрузить остатки и цены в Excel">📊 Выгрузить остатки</button>' +
+                '</div>' +
                 '<div style="display: flex; gap: 12px; margin-bottom: 16px; flex-wrap: wrap;">' +
                     '<input type="text" id="adminCatSearch" placeholder="Поиск по артикулу или названию..." oninput="renderAdminCatalogView()" style="flex: 2; min-width: 200px;">' +
                     '<select id="adminCatCategory" onchange="renderAdminCatalogView()" style="flex: 1; min-width: 160px;"><option value="">Все категории</option></select>' +
@@ -6502,10 +6506,6 @@ async function restoreSupplyToTransit(supplyId) {
                         '<option value="asc">Сначала дешевле ↑</option>' +
                         '<option value="desc">Сначала дороже ↓</option>' +
                     '</select>' +
-                '</div>' +
-                '<div class="crm-cat-export-row" style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; margin-bottom:10px;">' +
-                    '<button type="button" class="btn btn-outline" onclick="recalculateAllStock()" title="Пересчитать остатки по всем артикулам: Приходы (received) − Отгрузки (накладные)">🔄 Пересчитать остатки</button>' +
-                    '<button type="button" class="btn btn-success" onclick="exportAdminCatalogExcel()" title="Выгрузить остатки и цены в Excel">📊 Выгрузить остатки</button>' +
                 '</div>' +
                                 '<div style="overflow-x: auto;">' +
                     '<table><thead><tr>' +
