@@ -7909,7 +7909,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-clients') { window.activeClientCardIdx = null; renderClientsTable(); }
             if (page === 'admin-client-card' && typeof renderClientCard === 'function') renderClientCard();
             if (page === 'admin-payments') {
-                if (typeof _finTab !== 'undefined') _finTab = 'accounts';
+                if (typeof _finTab !== 'undefined') _finTab = 'payments';
                 navigate('admin-finance');
                 return;
             }
@@ -17110,7 +17110,7 @@ function onFinanceFilterChange() {
 function renderAdminFinancePage() {
     const _paySlot = document.getElementById('crmPaymentsEmbeddedSlot');
     if (_paySlot) {
-        if (_finTab === 'accounts') {
+        if (_finTab === 'payments') {
             _paySlot.style.display = 'block';
             if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
         } else {
@@ -17127,8 +17127,9 @@ function renderAdminFinancePage() {
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
                     `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
-                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('expenses')">🧾 Операции</button>` +
+                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
+                    `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
                 `</div>` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
                     `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()">📥 Выписка (DOCX / Excel)</button>` +
@@ -17136,6 +17137,11 @@ function renderAdminFinancePage() {
                 `</div>` +
             `</div>` +
         `</div>`;
+
+    if (_finTab === 'payments') {
+        root.innerHTML = tabsHtml;
+        return;
+    }
 
     if (_finTab === 'accounts') {
         const cardsHtml = balances.map(b => {
