@@ -1885,7 +1885,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const order = orders.find(o => o.id === orderId);
         if (!order) { showNotice('Заказ не найден!', 'Ошибка', '⚠️'); return; }
         const months = ['Января', 'Февраля', 'Марта', 'Апреля', 'Мая', 'Июня', 'Июля', 'Августа', 'Сентября', 'Октября', 'Ноября', 'Декабря'];
-        const now = new Date(), dateStr = `${String(now.getDate()).padStart(2, '0')} ${months[now.getMonth()]} ${now.getFullYear()} г.`;
+        const _ordTs = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(order.date || '', 0) : 0;
+        const _docDt = _ordTs ? new Date(_ordTs) : new Date();
+        const dateStr = `${String(_docDt.getDate()).padStart(2, '0')} ${months[_docDt.getMonth()]} ${_docDt.getFullYear()} г.`;
         const buyerObj = findClientForOrder(order) || currentClient;
         const buyerInfo = buyerObj && buyerObj.requisites ? `Покупатель: ${order.clientName}, адрес: ${buyerObj.requisites}` : `Покупатель: ${order.clientName}`;
         const rows = [
@@ -4654,7 +4656,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             `<div style="max-height: 42vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">В пути</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена ${getOrderCurrency(d)}</th><th class="crm-text-right">Сумма ${getOrderCurrency(d)}</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml}${(!isReadOnly && (d.items.length === 0 || d._showNewRow)) ? `<tr>` +
+                    `<tbody>${rowsHtml}${(!isReadOnly && !d.isShipped && (d.items.length === 0 || d._showNewRow)) ? `<tr>` +
                         `<td style="text-align:center; color:var(--text-muted);">${d.items.length + 1}</td>` +
                         `<td style="max-width:250px;"><input type="text" id="inlineOrderNewSkuInput" autocomplete="off" placeholder="Артикул или название..." ` +
                             `onfocus="openInlineOrderSkuDrop(this)" ` +
@@ -4686,7 +4688,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (footerEl) {
             footerEl.innerHTML =
                 (!isReadOnly ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
-                `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Скачать Excel</button>` +
+                `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Счет Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="printOrderPdf(${d.orderId})">🖨️ Печать / PDF</button>` +
                 `<button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
         }
@@ -5304,8 +5306,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const alreadyConfirmed = window._crmPriceBynConfirmed && window._crmPriceBynConfirmed.id === id && window._crmPriceBynConfirmed.val === val;
             if (alreadyConfirmed) {
                 window._crmPriceBynConfirmed = null;
+                if (!editingOrderDraft || editingOrderDraft.isShipped) return;
                 setTimeout(() => {
-                    if (editingOrderDraft && !editingOrderDraft._showNewRow) {
+                    if (editingOrderDraft && !editingOrderDraft.isShipped && !editingOrderDraft._showNewRow) {
                         editingOrderDraft._showNewRow = true;
                         renderAdminOrderEditor();
                     }
