@@ -4369,7 +4369,76 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             }
         });
 
-        const _ordersTblWrap = tbody.closest('.table-responsive') || tbody.closest('table');
+        const _ordersTblWrap = tbody.closest('.table-responsive') || tbody.closest('div[style*="overflow-x"]') || tbody.closest('table');
+
+        // Ensure filter bar above buyer orders table (created once so input focus is preserved)
+        let _filterBar = document.getElementById('buyerOrdersFilterBar');
+        if (_ordersTblWrap && !_filterBar && _ordersTblWrap.parentElement) {
+            _filterBar = document.createElement('div');
+            _filterBar.id = 'buyerOrdersFilterBar';
+            _filterBar.style.cssText = 'margin-bottom:12px; display:flex; flex-direction:column; gap:10px;';
+            _filterBar.innerHTML =
+                `<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">` +
+                    `<input type="text" id="buyerOrdersSearch" placeholder="Поиск по № счёта, ТТН, дате или артикулу..." style="flex:2; min-width:220px; height:36px;">` +
+                    `<select id="buyerOrdersSort" style="flex:0 0 190px; min-width:160px; height:36px;">` +
+                        `<option value="date_desc">Сначала новые ↓</option>` +
+                        `<option value="date_asc">Сначала старые ↑</option>` +
+                        `<option value="sum_desc">По сумме ↓</option>` +
+                        `<option value="sum_asc">По сумме ↑</option>` +
+                    `</select>` +
+                    `<button type="button" id="buyerOrdersResetFilter" class="btn btn-outline" style="white-space:nowrap; height:36px; padding:0 12px; font-size:13px;">↺ Сбросить фильтр</button>` +
+                `</div>` +
+                `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:space-between;">` +
+                    `<div id="buyerOrdersStatusChips" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="all" style="padding:4px 11px; font-size:12px; min-height:30px;">Все</button>` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="active" style="padding:4px 11px; font-size:12px; min-height:30px;">Счета / Резерв</button>` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="shipped" style="padding:4px 11px; font-size:12px; min-height:30px;">Отгруженные</button>` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="unpaid" style="padding:4px 11px; font-size:12px; min-height:30px;">Неоплаченные</button>` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="overdue" style="padding:4px 11px; font-size:12px; min-height:30px;">Просроченные</button>` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="preorder" style="padding:4px 11px; font-size:12px; min-height:30px;">Под заказ</button>` +
+                        `<button type="button" class="btn btn-outline" data-bstatus="cancelled" style="padding:4px 11px; font-size:12px; min-height:30px;">Отменённые</button>` +
+                    `</div>` +
+                    `<span id="buyerOrdersCountInfo" style="font-size:12px; color:var(--text-muted); white-space:nowrap;"></span>` +
+                `</div>`;
+            _ordersTblWrap.parentElement.insertBefore(_filterBar, _ordersTblWrap);
+            const _sEl = _filterBar.querySelector('#buyerOrdersSearch');
+            const _sortEl = _filterBar.querySelector('#buyerOrdersSort');
+            const _rstEl = _filterBar.querySelector('#buyerOrdersResetFilter');
+            if (_sEl) _sEl.addEventListener('input', () => renderBuyerOrders());
+            if (_sortEl) _sortEl.addEventListener('change', () => renderBuyerOrders());
+            if (_rstEl) _rstEl.addEventListener('click', () => {
+                if (_sEl) _sEl.value = '';
+                if (_sortEl) _sortEl.value = 'date_desc';
+                window._buyerOrdersStatusFilter = 'all';
+                renderBuyerOrders();
+            });
+            _filterBar.querySelectorAll('#buyerOrdersStatusChips button[data-bstatus]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    window._buyerOrdersStatusFilter = btn.getAttribute('data-bstatus') || 'all';
+                    renderBuyerOrders();
+                });
+            });
+        }
+
+        const _buyerSearch = (document.getElementById('buyerOrdersSearch')?.value || '').trim().toLowerCase();
+        const _buyerSort = document.getElementById('buyerOrdersSort')?.value || 'date_desc';
+        const _buyerStatus = window._buyerOrdersStatusFilter || 'all';
+
+        if (_filterBar) {
+            _filterBar.querySelectorAll('#buyerOrdersStatusChips button[data-bstatus]').forEach(btn => {
+                const st = btn.getAttribute('data-bstatus');
+                if (st === _buyerStatus) {
+                    btn.style.background = '#2C2C2C';
+                    btn.style.color = '#fff';
+                    btn.style.borderColor = '#2C2C2C';
+                } else {
+                    btn.style.background = '';
+                    btn.style.color = '';
+                    btn.style.borderColor = '';
+                }
+            });
+        }
+
         let _overdueBar = document.getElementById('buyerOrdersOverdueBar');
         if (_ordersTblWrap && !_overdueBar && _ordersTblWrap.parentElement) {
             _overdueBar = document.createElement('div');
@@ -4390,11 +4459,51 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
 
         if (clientOrders.length === 0) {
+            const _cntEl = document.getElementById('buyerOrdersCountInfo');
+            if (_cntEl) _cntEl.textContent = 'Показано: 0 из 0';
             tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
             return;
         }
 
-        tbody.innerHTML = clientOrders.map(o => {
+        let filteredOrders = clientOrders.filter(ord => {
+            const pInfo = getOrderPaidInfo(ord);
+            const isOverdueOrd = _isBuyerOrderOverdue(ord, pInfo.isFull, pInfo.left);
+            if (_buyerStatus === 'active' && (ord.isShipped || ord.status === 'deleted' || ord.status === 'cancelled')) return false;
+            if (_buyerStatus === 'shipped' && (!ord.isShipped || ord.status === 'deleted')) return false;
+            if (_buyerStatus === 'unpaid' && (!ord.isShipped || pInfo.isFull || ord.status === 'deleted' || ord.status === 'cancelled')) return false;
+            if (_buyerStatus === 'overdue' && !isOverdueOrd) return false;
+            if (_buyerStatus === 'preorder' && (!isPurePreorderOrder(ord) || ord.status === 'deleted' || ord.status === 'cancelled')) return false;
+            if (_buyerStatus === 'cancelled' && ord.status !== 'cancelled' && ord.status !== 'deleted') return false;
+            if (_buyerSearch) {
+                const itemsHay = (Array.isArray(ord.items) ? ord.items : []).map(it => `${it.sku || ''} ${it.name || ''}`).join(' ');
+                const hay = `${ord.invoiceNum || ''} ${ord.date || ''} ${ord.shippedAt || ''} ${ord.ttnNumber || ''} ${itemsHay}`.toLowerCase();
+                if (!hay.includes(_buyerSearch)) return false;
+            }
+            return true;
+        });
+
+        if (_buyerSort === 'date_asc') {
+            filteredOrders.sort((a, b) => {
+                const ta = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(a.shippedAt || a.date, Number(a.id) || 0) : (Number(a.id) || 0);
+                const tb = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(b.shippedAt || b.date, Number(b.id) || 0) : (Number(b.id) || 0);
+                if (ta !== tb) return ta - tb;
+                return (Number(a.invoiceNum) || Number(a.id) || 0) - (Number(b.invoiceNum) || Number(b.id) || 0);
+            });
+        } else if (_buyerSort === 'sum_desc') {
+            filteredOrders.sort((a, b) => (Number(b.totalWithVat) || 0) - (Number(a.totalWithVat) || 0));
+        } else if (_buyerSort === 'sum_asc') {
+            filteredOrders.sort((a, b) => (Number(a.totalWithVat) || 0) - (Number(b.totalWithVat) || 0));
+        }
+
+        const _cntEl = document.getElementById('buyerOrdersCountInfo');
+        if (_cntEl) _cntEl.textContent = `Показано: ${filteredOrders.length} из ${clientOrders.length}`;
+
+        if (filteredOrders.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">По выбранным фильтрам заказы не найдены</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = filteredOrders.map(o => {
                         const itemsSummary = o.items.map(i => {
                 if (i.preorderQty > 0) {
                     return i.stockQty > 0
