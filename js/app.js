@@ -2508,7 +2508,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const dpSum = +(Number(dp.amount) || 0).toFixed(2);
                 if (dpSum <= 0) return;
                 prihod = +(prihod + dpSum).toFixed(2);
-                ops.push({ sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx), kind: 'direct_pay', payment: dp, directIdx: dpIdx, amount: dpSum });
+                ops.push({ sortId: parseRuDateToTs(dp.date, dp.createdAt || dpIdx), kind: 'direct_pay', payment: dp, directIdx: dpIdx, amount: dpSum });
             });
         }
         if (Array.isArray(c.refundHistory)) {
@@ -2516,7 +2516,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const rSum = +(Number(r.amount) || 0).toFixed(2);
                 if (rSum <= 0) return;
                 rashod = +(rashod + rSum).toFixed(2);
-                ops.push({ sortId: r.createdAt || parseRuDateToTs(r.date, rIdx), kind: 'refund', refund: r, refundIdx: rIdx, amount: rSum });
+                ops.push({ sortId: parseRuDateToTs(r.date, r.createdAt || rIdx), kind: 'refund', refund: r, refundIdx: rIdx, amount: rSum });
             });
         }
         return { ops, prihod, rashod, saldo: +(prihod - rashod).toFixed(2) };
@@ -9632,7 +9632,7 @@ async function restoreSupplyToTransit(supplyId) {
                     if (amt <= 0) return;
                     totalIncome = +(totalIncome + amt).toFixed(2);
                     list.push({
-                        sortId: dp.createdAt || parseRuDateToTs(dp.date, (Number(c.id) || 0) + dpIdx * 0.01),
+                        sortId: parseRuDateToTs(dp.date, (Number(c.id) || 0) + dpIdx * 0.01),
                         kind: 'direct',
                         badge: '<span class="badge" style="background:#d1fae5; color:#065f46;">Предопл</span>',
                         date: dp.date || '',
@@ -9655,7 +9655,7 @@ async function restoreSupplyToTransit(supplyId) {
                     if (amt <= 0) return;
                     totalRefund = +(totalRefund + amt).toFixed(2);
                     list.push({
-                        sortId: r.createdAt || parseRuDateToTs(r.date, (Number(c.id) || 0) + 100 + rIdx * 0.01),
+                        sortId: parseRuDateToTs(r.date, (Number(c.id) || 0) + 100 + rIdx * 0.01),
                         kind: 'refund',
                         badge: '<span class="badge crm-badge-red">Возвр</span>',
                         date: r.date || '',
@@ -10036,7 +10036,7 @@ async function restoreSupplyToTransit(supplyId) {
                 const dv = +(Number(dp.amount) || 0).toFixed(2);
                 if (dv <= 0) return;
                 paidTotal = +(paidTotal + dv).toFixed(2);
-                ops.push({ sortId: dp.createdAt || parseRuDateToTs(dp.date, dpIdx), kind: 'sup_direct_pay', payment: dp, directIdx: dpIdx, amount: dv });
+                ops.push({ sortId: parseRuDateToTs(dp.date, dp.createdAt || dpIdx), kind: 'sup_direct_pay', payment: dp, directIdx: dpIdx, amount: dv });
             });
         }
         if (Array.isArray(s.refundHistory)) {
@@ -10044,7 +10044,7 @@ async function restoreSupplyToTransit(supplyId) {
                 const rv = +(Number(r.amount) || 0).toFixed(2);
                 if (rv <= 0) return;
                 receivedTotal = +(receivedTotal + rv).toFixed(2);
-                ops.push({ sortId: r.createdAt || parseRuDateToTs(r.date, rIdx), kind: 'sup_refund', refund: r, refundIdx: rIdx, amount: rv });
+                ops.push({ sortId: parseRuDateToTs(r.date, r.createdAt || rIdx), kind: 'sup_refund', refund: r, refundIdx: rIdx, amount: rv });
             });
         }
         return { ops, paidTotal, receivedTotal, saldo: +(paidTotal - receivedTotal).toFixed(2) };
