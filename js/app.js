@@ -770,8 +770,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `</div>` +
             `</div>`;
 
+        const _prevScrollBox = document.getElementById('shipOrderBatchScrollBox');
+        const _prevScrollTop = _prevScrollBox ? _prevScrollBox.scrollTop : 0;
+        const _prevScrollLeft = _prevScrollBox ? _prevScrollBox.scrollLeft : 0;
+
         body.innerHTML = warnBanner + _metaHeaderCard +
-            `<div style="flex:1 1 auto; min-height:220px; overflow-y:auto; overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">` +
+            `<div id="shipOrderBatchScrollBox" style="flex:1 1 auto; min-height:220px; overflow-y:auto; overflow-x:auto; border:1px solid #e2e8f0; border-radius:10px;">` +
                 `<table style="width:100%; border-collapse:collapse;">` +
                     `<thead><tr>` +
                         `<th style="text-align:left; padding:10px 12px; background:#f8fafc; border-bottom:1px solid #e2e8f0;">Артикул / Наименование</th>` +
@@ -782,6 +786,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `</table>` +
             `</div>`;
 
+        const _newScrollBox = document.getElementById('shipOrderBatchScrollBox');
+        if (_newScrollBox && (_prevScrollTop > 0 || _prevScrollLeft > 0)) {
+            _newScrollBox.scrollTop = _prevScrollTop;
+            _newScrollBox.scrollLeft = _prevScrollLeft;
+        }
         const hintEl = document.getElementById('shipOrderModalHint');
         if (hintEl) {
             const withBatches = st.rows.filter(r => r.batches.some(b => b.remainingQty > 0)).length;
@@ -4474,7 +4483,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const isReadOnly = isLocked || isCancelled;
         const disAttr = isReadOnly ? 'disabled' : '';
         const reqDisAttr = (isReadOnly || d.isShipped) ? 'disabled' : '';
-        const naklDisAttr = (isReadOnly || !d.isShipped) ? 'disabled' : '';
+        const _origForLock = (typeof orders !== 'undefined' ? orders.find(o => o.id === d.orderId) : null);
+        const isPostedWaybill = Boolean(d.isShipped && _origForLock && _origForLock.isShipped);
+        const itemEditDisAttr = (isReadOnly || isPostedWaybill) ? 'disabled' : '';
+        const naklDisAttr = (isReadOnly || !d.isShipped || isPostedWaybill) ? 'disabled' : '';
         const canReturnToInvoice = isLocked || d.isShipped || isCancelled;
         const isActiveInvoice = !d.isShipped && !isLocked && !isCancelled;
         const statusPills =
@@ -4507,8 +4519,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const reqInputStyle = (d.isShipped || isReadOnly)
                 ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
                 : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#2C2C2C;';
-            const naklInputStyle = !d.isShipped
-                ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#94a3b8; border-color:#e2e8f0;'
+            const naklInputStyle = (!d.isShipped || isPostedWaybill || isReadOnly)
+                ? 'width:68px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; color:#64748b; border-color:#e2e8f0;'
                 : 'width:68px; min-height:30px; padding:3px 6px; text-align:center; font-weight:700; color:#111b35;';
             return `<tr>` +
                 `<td style="text-align:center; color:var(--text-muted);">${i + 1}</td>` +
@@ -4517,36 +4529,18 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
                     `${(() => {
                         if (!d.isShipped || !origOrder || !origOrder.isShipped) return '';
-                        const _allocsRaw = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
-                        const _savedSidForFilter = (_allocsRaw[0] && _allocsRaw[0].supplyId !== undefined) ? String(_allocsRaw[0].supplyId) : '';
-                        const _batchesAllDate = _getBatchesForDraft(it.sku, d);
-                        const _batchesAvail = _batchesAllDate.filter(b => b.remainingQty > 0 || String(b.supplyId) === _savedSidForFilter);
-                        const _batches = _batchesAvail.length > 0 ? _batchesAvail : _batchesAllDate;
                         const _allocs = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
-                        if (isReadOnly || _batches.length === 0) {
-                            if (_allocs.length === 0) return '';
-                            return `<div style="display:flex; flex-wrap:wrap; gap:4px; margin-top:3px;">` +
-                                _allocs.map(a => `<span class="badge" style="background:#eff6ff; color:#2C2C2C; border:1px solid #bfdbfe; font-size:10px; padding:1px 6px;">${a.gtdNum ? 'ГТД ' + escapeHtml(a.gtdNum) : 'Без ГТД'} • ${escapeHtml(a.docNum)} (${a.qty} ${escapeHtml(it.unit || 'шт.')})</span>`).join('') +
-                                `</div>`;
+                        if (_allocs.length > 0) {
+                            const _lbls = Array.from(new Set(_allocs.map(a => a.gtdNum ? ('ГТД ' + a.gtdNum) : ('Приход ' + (a.docNum || ''))).filter(Boolean)));
+                            const _tip = _allocs.map(a => (a.gtdNum ? ('ГТД ' + a.gtdNum) : 'Без ГТД') + (a.docNum ? (' • Приход ' + a.docNum) : '') + (a.date ? (' • ' + a.date) : '') + ' (' + a.qty + ' ' + (it.unit || 'шт.') + ')').join('\n');
+                            if (_lbls.length === 0) return '';
+                            return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_tip)}">${escapeHtml(_lbls.join(', '))}</div>`;
                         }
-                        if (_batches.length === 1) {
-                            const _b = _batches[0];
-                            const _lbl = _b.gtdNum ? ('ГТД ' + _b.gtdNum) : ('Приход ' + _b.docNum);
-                            return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_lbl + (_b.date ? ' • ' + _b.date : ''))}">${escapeHtml(_lbl)}</div>`;
-                        }
-                        const _savedSid = (_allocs[0] && _allocs[0].supplyId !== undefined) ? String(_allocs[0].supplyId) : '';
-                        const _selSid = (_savedSid && _batches.some(x => String(x.supplyId) === _savedSid))
-                            ? _savedSid
-                            : String((_batches.find(x => x.remainingQty > 0) || _batches[0]).supplyId);
-                        const _opts = _batches.map(b => {
-                            const _txt = (b.gtdNum ? ('ГТД ' + b.gtdNum) : b.docNum) + (b.date ? ' • ' + b.date : '') + ' • ост. ' + b.remainingQty;
-                            return `<option value="${escapeHtml(String(b.supplyId))}" ${String(b.supplyId) === _selSid ? 'selected' : ''}>${escapeHtml(_txt)}</option>`;
-                        }).join('');
-                        const _canSplit = activeQty >= 2;
-                        return `<div style="display:flex; align-items:center; gap:4px; margin-top:3px; max-width:244px;">` +
-                            `<select onchange="onDraftItemSupplyChange(${i}, this.value)" title="Выбор поставки (ГТД) для этой строки" style="flex:1; min-width:0; height:22px; min-height:22px; padding:0 4px; font-size:10px; color:#334155; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px;">${_opts}</select>` +
-                            (_canSplit ? `<button type="button" onclick="splitDraftOrderItem(${i})" title="Разбить строку на две поставки (разные ГТД)" style="flex:0 0 auto; height:22px; padding:0 5px; font-size:10px; font-weight:600; color:#2C2C2C; background:#fff; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; white-space:nowrap;">⇄</button>` : '') +
-                            `</div>`;
+                        const _batches = _getBatchesForDraft(it.sku, d);
+                        const _b = _batches.find(x => x.remainingQty > 0) || _batches[0];
+                        if (!_b) return '';
+                        const _lbl = _b.gtdNum ? ('ГТД ' + _b.gtdNum) : ('Приход ' + _b.docNum);
+                        return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_lbl + (_b.date ? ' • ' + _b.date : ''))}">${escapeHtml(_lbl)}</div>`;
                     })()}` +
                 `</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
@@ -4554,13 +4548,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td class="crm-text-center"><input type="number" id="draftOrderQty_${i}" min="0" value="${showWaybillQty ? it.qty : ''}" placeholder="—" ${naklDisAttr} onchange="updateDraftItemQty(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'qty', ${i})" style="${naklInputStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge ${avail > 0 ? 'badge-green' : 'badge-yellow'}" style="font-size:11px;">${avail}</span></td>` +
                 `<td style="text-align:center; white-space:nowrap;">${(() => { const _k = String(it.sku || '').trim().toLowerCase(); const _t = (supplies || []).filter(s => s && s.status === 'in_transit').reduce((sum, s) => { return sum + (s.items || []).filter(x => String(x.sku || '').trim().toLowerCase() === _k).reduce((ss, x) => ss + (Number(x.qty) || 0), 0); }, 0); return _t > 0 ? '<span class="badge crm-badge-indigo" style="font-size:11px;">🚚 ' + _t + '</span>' : '<span class="crm-muted">—</span>'; })()}</td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftOrderPriceEur_${i}" step="0.001" min="0" value="${discEur.toFixed(3)}" ${disAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'priceEur', ${i})" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; color:var(--text-main);"></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftOrderPriceByn_${i}" step="0.001" min="0" value="${it.priceByn.toFixed(3)}" ${disAttr} onchange="updateDraftItemPrice(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'priceByn', ${i})" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${isReadOnly ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftOrderPriceEur_${i}" step="0.001" min="0" value="${discEur.toFixed(3)}" ${itemEditDisAttr} onchange="updateDraftItemPriceEur(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'priceEur', ${i})" style="width:82px; min-height:30px; padding:3px 6px; text-align:right; ${(isReadOnly || isPostedWaybill) ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'color:var(--text-main);'}"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftOrderPriceByn_${i}" step="0.001" min="0" value="${it.priceByn.toFixed(3)}" ${itemEditDisAttr} onchange="updateDraftItemPrice(${i}, this.value)" onkeydown="handleDraftOrderFieldEnter(event, 'priceByn', ${i})" style="width:86px; min-height:30px; padding:3px 6px; text-align:right; ${(isReadOnly || isPostedWaybill) ? 'background:#f8fafc; color:#64748b; border-color:#e2e8f0;' : 'font-weight:700; color:var(--primary);'}"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
                 `<td style="text-align:center; color:var(--text-muted); white-space:nowrap;">${Math.round(getOrderVatRate(d) * 100)}%</td>` +
                 `<td style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
                 `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${getOrderCurrIcon(getOrderCurrency(d))}</td>` +
-                `<td class="crm-text-center">${!isReadOnly ? `<button type="button" onclick="removeDraftItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
+                `<td class="crm-text-center">${(!isReadOnly && !isPostedWaybill) ? `<button type="button" onclick="removeDraftItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
             `</tr>`;
 
         }).join('');
