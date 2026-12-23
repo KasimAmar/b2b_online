@@ -5492,21 +5492,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             return;
         }
         if (justConvertedToWaybill && !silent && typeof shipOrder === 'function') {
-            const shipDayTs = _toDayStartTs(d.shippedAt || '');
-            let needsBatchModal = false;
-            const autoSingleMap = {};
-            for (const it of cleanItems) {
-                const allB = (typeof getAvailableSupplyBatchesForSku === 'function')
-                    ? getAvailableSupplyBatchesForSku(it.sku, order.id)
-                    : [];
-                const availB = allB.filter(b => b.remainingQty > 0 && (!shipDayTs || !b.dayTs || b.dayTs <= shipDayTs));
-                if (availB.length >= 2) {
-                    needsBatchModal = true;
-                    break;
-                } else if (availB.length === 1) {
-                    autoSingleMap[String(it.sku)] = availB[0];
-                }
-            }
+            const needsBatchModal = true;
             if (needsBatchModal) {
                 let sumNV = 0, hasP = false;
                 order.items = cleanItems.map(it => {
