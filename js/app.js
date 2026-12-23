@@ -7176,15 +7176,15 @@ async function restoreSupplyToTransit(supplyId) {
                     '</select>' +
                 '</div>' +
                                '<div class="crm-overflow-x">' +
-                    '<table>' +
+                    '<table style="table-layout:fixed; width:100%; min-width:980px;">' +
                         '<thead><tr>' +
-                            '<th style="width:75px;">Вид</th>' +
-                            '<th style="width:130px; white-space:nowrap;">Счёт / Основание</th>' +
-                            '<th style="width:98px; white-space:nowrap;">Дата</th>' +
-                            '<th style="min-width:240px; width:26%;">Покупатель</th>' +
-                            '<th style="width:108px; white-space:nowrap;">Док. / п/п</th>' +
-                            '<th class="crm-text-right" style="width:128px; white-space:nowrap;">Сумма, BYN</th>' +
-                            '<th style="width:18%; max-width:220px;">Примечание</th>' +
+                            '<th style="width:68px;">Вид</th>' +
+                            '<th style="width:128px; white-space:nowrap;">Счёт / Основание</th>' +
+                            '<th style="width:96px; white-space:nowrap;">Дата</th>' +
+                            '<th style="width:215px;">Покупатель</th>' +
+                            '<th style="width:88px; white-space:nowrap;">Док. / п/п</th>' +
+                            '<th class="crm-text-right" style="width:118px; white-space:nowrap;">Сумма, BYN</th>' +
+                            '<th>Примечание</th>' +
                         '</tr></thead>' +
                         '<tbody id="paymentsTableBody"></tbody>' +
                     '</table>' +
@@ -17127,14 +17127,16 @@ function renderAdminFinancePage() {
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
                     `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
-                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
+                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
                     `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
                 `</div>` +
-                `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()">📥 Выписка (DOCX / Excel)</button>` +
-                    `<button type="button" class="btn btn-success crm-btn-xs" onclick="openAddExpenseModal()">+ Приход / Расход</button>` +
-                `</div>` +
+                (_finTab === 'expenses'
+                    ? `<div style="display:flex; gap:6px; flex-wrap:wrap;">` +
+                          `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()">📥 Выписка (DOCX / Excel)</button>` +
+                          `<button type="button" class="btn btn-success crm-btn-xs" onclick="openAddExpenseModal()">+ Приход / Расход</button>` +
+                      `</div>`
+                    : '') +
             `</div>` +
         `</div>`;
 
