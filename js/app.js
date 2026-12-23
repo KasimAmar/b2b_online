@@ -937,7 +937,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         const rows = (order.items || []).map((it, itemIdx) => {
             const needQty = Number(it.qty) || 0;
-            const batches = getAvailableSupplyBatchesForSku(it.sku, order.id);
+            const _shipRefTs = (typeof _toDayStartTs === 'function') ? _toDayStartTs(order.shippedAt || '') : 0;
+            const batchesAll = getAvailableSupplyBatchesForSku(it.sku, order.id);
+            const batches = _shipRefTs > 0
+                ? batchesAll.filter(b => !b.dayTs || b.dayTs <= _shipRefTs)
+                : batchesAll;
             const availBatches = batches.filter(b => b.remainingQty > 0);
             let defaultBatch = availBatches.find(b => b.remainingQty >= needQty) || availBatches[0] || null;
             return {
@@ -4323,8 +4327,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
     function onDraftShipDateChange(isoVal) {
         if (!editingOrderDraft) return;
+        const v = String(isoVal || '').trim();
+        // Не перерисовываем форму, пока пользователь ещё вводит год (напр. 0002, 0020)
+        if (v && !/^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(v)) return;
         syncDraftMetaFromInputs();
-        editingOrderDraft.shippedAt = isoVal ? (_isoDateToRu(isoVal) || '') : '';
+        editingOrderDraft.shippedAt = v ? (_isoDateToRu(v) || '') : '';
         renderAdminOrderEditor();
     }
 
@@ -4469,7 +4476,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
                     `${(() => {
-                        if (!d.isShipped) return '';
+                        if (!d.isShipped || !origOrder || !origOrder.isShipped) return '';
                         const _allocsRaw = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
                         const _savedSidForFilter = (_allocsRaw[0] && _allocsRaw[0].supplyId !== undefined) ? String(_allocsRaw[0].supplyId) : '';
                         const _batchesAllDate = _getBatchesForDraft(it.sku, d);
@@ -4609,7 +4616,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             `<div style="max-height: 42vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                               `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th style="max-width:250px;">Артикул / Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заяв.</th><th class="crm-text-center">Накл.</th><th class="crm-text-center">Склад</th><th class="crm-text-center">В пути</th><th class="crm-text-right">Цена EUR</th><th class="crm-text-right">Цена ${getOrderCurrency(d)}</th><th class="crm-text-right">Сумма ${getOrderCurrency(d)}</th><th class="crm-text-center">НДС, %</th><th class="crm-text-right">Сумма НДС</th><th class="crm-text-right">Всего с НДС</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml}${!isReadOnly ? `<tr>` +
+                    `<tbody>${rowsHtml}${(!isReadOnly && (d.items.length === 0 || d._showNewRow)) ? `<tr>` +
                         `<td style="text-align:center; color:var(--text-muted);">${d.items.length + 1}</td>` +
                         `<td style="max-width:250px;"><input type="text" id="inlineOrderNewSkuInput" autocomplete="off" placeholder="Артикул или название..." ` +
                             `onfocus="openInlineOrderSkuDrop(this)" ` +
@@ -5082,6 +5089,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const it = _inlineSkuState.items && _inlineSkuState.items[idx];
         if (!it || !editingOrderDraft) return;
         closeInlineOrderSkuDrop();
+        editingOrderDraft._showNewRow = false;
         const sku = it.sku;
         addDraftItemFromSelect({ value: sku });
         setTimeout(() => {
@@ -5262,6 +5270,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             } else if (field === 'priceEur') {
                 nextEl = document.getElementById('draftOrderPriceByn_' + idx);
             } else if (field === 'priceByn') {
+                if (editingOrderDraft && !editingOrderDraft._showNewRow) {
+                    editingOrderDraft._showNewRow = true;
+                    renderAdminOrderEditor();
+                }
                 nextEl = document.getElementById('inlineOrderNewSkuInput') || document.getElementById('orderAddComboInput');
             }
             if (nextEl && !nextEl.disabled) {
@@ -5388,6 +5400,68 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (justConvertedToWaybill && (!String(d.ttnNumber || '').trim() || !String(d.shippedAt || '').trim())) {
             showNotice('Чтобы провести накладную и списать товар со склада, укажите «№ ТТН / Накладной» и «Дата отгрузки» в шапке документа.', 'Укажите номер и дату накладной', '⚠️');
             return;
+        }
+        if (justConvertedToWaybill && !silent && typeof shipOrder === 'function') {
+            const shipDayTs = _toDayStartTs(d.shippedAt || '');
+            let needsBatchModal = false;
+            const autoSingleMap = {};
+            for (const it of cleanItems) {
+                const allB = (typeof getAvailableSupplyBatchesForSku === 'function')
+                    ? getAvailableSupplyBatchesForSku(it.sku, order.id)
+                    : [];
+                const availB = allB.filter(b => b.remainingQty > 0 && (!shipDayTs || !b.dayTs || b.dayTs <= shipDayTs));
+                if (availB.length >= 2) {
+                    needsBatchModal = true;
+                    break;
+                } else if (availB.length === 1) {
+                    autoSingleMap[String(it.sku)] = availB[0];
+                }
+            }
+            if (needsBatchModal) {
+                let sumNV = 0, hasP = false;
+                order.items = cleanItems.map(it => {
+                    const finalQty = Number(it.qty) || 0;
+                    sumNV += it.priceByn * finalQty;
+                    return {
+                        sku: it.sku, name: it.name, unit: it.unit,
+                        reqQty: it.reqQty, qty: finalQty,
+                        stockQty: it.stockQty !== undefined ? it.stockQty : finalQty,
+                        preorderQty: 0, baseEur: it.baseEur, price: it.priceByn
+                    };
+                });
+                const _vr = getOrderVatRate(d);
+                order.currency = getOrderCurrency(d);
+                order.vatRate = _vr;
+                order.totalWithoutVat = +sumNV.toFixed(2);
+                order.totalWithVat = +((+sumNV.toFixed(2)) * (1 + _vr)).toFixed(2);
+                order.hasPreorder = hasP;
+                if (d.invoiceNum !== undefined && String(d.invoiceNum).trim() !== '') order.invoiceNum = d.invoiceNum;
+                if (d.date) order.date = d.date;
+                order.docRate = d.rate;
+                order.docDiscount = d.discount;
+                order.ttnNumber = d.ttnNumber;
+                order.shippedAt = d.shippedAt;
+                order.adminNote = d.note;
+                safeStorageSet('b2b_orders', orders);
+                editingOrderDraft = null;
+                closeOrderModal();
+                shipOrder(order.id);
+                return;
+            }
+            cleanItems.forEach(it => {
+                const sb = autoSingleMap[String(it.sku)];
+                if (sb && (!Array.isArray(it.batchAllocations) || it.batchAllocations.length === 0)) {
+                    it.batchAllocations = [{
+                        supplyId: sb.supplyId,
+                        docNum: sb.docNum,
+                        gtdNum: sb.gtdNum || '',
+                        date: sb.date || '',
+                        supplierName: sb.supplierName || '',
+                        cost: sb.cost || 0,
+                        qty: Number(it.qty) || 0
+                    }];
+                }
+            });
         }
         const wasDeducted = Boolean(order.stockDeducted);
         const origIsReserved = !wasDeducted && order.status === 'reserved' && !order.isShipped && order.expiresAt > Date.now();
