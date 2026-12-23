@@ -484,42 +484,97 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function getAvailableSupplyBatchesForSku(sku, excludeOrderId) {
         const key = String(sku || '').trim().toLowerCase();
         if (!key) return [];
-        const usedMap = {};
-        (orders || []).forEach(o => {
-            if (!o || o.id === excludeOrderId || o.status === 'deleted' || !o.isShipped) return;
-            (o.items || []).forEach(it => {
-                if (String(it.sku || '').trim().toLowerCase() !== key) return;
-                if (!Array.isArray(it.batchAllocations)) return;
-                it.batchAllocations.forEach(a => {
-                    const sid = String(a.supplyId);
-                    usedMap[sid] = (usedMap[sid] || 0) + (Number(a.qty) || 0);
-                });
-            });
-        });
+        const dayTs = (ds) => {
+            const ts = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(ds, 0) : 0;
+            if (!ts) return 0;
+            const dt = new Date(ts);
+            return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, 0, 0, 0).getTime();
+        };
+
         const recSupplies = (supplies || [])
             .filter(s => s && s.status === 'received')
             .slice()
-            .sort((a, b) => (Number(a.id) || 0) - (Number(b.id) || 0)); // FIFO: старые приходы первыми
+            .sort((a, b) => {
+                const ta = dayTs(a.receivedAt || a.date || '') || 0;
+                const tb = dayTs(b.receivedAt || b.date || '') || 0;
+                if (ta !== tb) return ta - tb;
+                return (Number(a.id) || 0) - (Number(b.id) || 0);
+            });
 
         const batches = [];
+        const batchById = {};
         recSupplies.forEach(s => {
             const matchItems = (s.items || []).filter(it => String(it.sku || '').trim().toLowerCase() === key);
             if (matchItems.length === 0) return;
             const receivedQty = matchItems.reduce((sum, it) => sum + (Number(it.qty) || 0), 0);
             if (receivedQty <= 0) return;
-            const shippedQty = usedMap[String(s.id)] || 0;
-            const remainingQty = Math.max(0, receivedQty - shippedQty);
-            batches.push({
+            const b = {
                 supplyId: s.id,
                 docNum: s.docNum || String(s.id),
                 gtdNum: s.gtdNum || '',
                 date: s.receivedAt || s.date || '',
+                dayTs: dayTs(s.receivedAt || s.date || ''),
                 supplierName: s.supplierName || '',
                 cost: Number(matchItems[0].cost) || 0,
                 receivedQty,
-                shippedQty,
-                remainingQty
+                shippedQty: 0,
+                remainingQty: receivedQty
+            };
+            batches.push(b);
+            batchById[String(s.id)] = b;
+        });
+        if (batches.length === 0) return batches;
+
+        // 1. Сначала списываем позиции с явной привязкой batchAllocations
+        const legacyShipped = [];
+        (orders || []).forEach(o => {
+            if (!o || o.id === excludeOrderId || o.status === 'deleted' || o.status === 'cancelled' || !o.isShipped) return;
+            const oDayTs = dayTs(o.shippedAt || o.date || '');
+            (o.items || []).forEach(it => {
+                if (String(it.sku || '').trim().toLowerCase() !== key) return;
+                const qty = Number(it.qty) || 0;
+                if (qty <= 0) return;
+                if (Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0) {
+                    it.batchAllocations.forEach(a => {
+                        const b = batchById[String(a.supplyId)];
+                        if (b) b.shippedQty += (Number(a.qty) || 0);
+                    });
+                } else {
+                    legacyShipped.push({ qty, oDayTs, id: Number(o.id) || 0 });
+                }
             });
+        });
+
+        // 2. Старые отгрузки без batchAllocations списываем автоматически по FIFO (с учётом даты прихода)
+        legacyShipped.sort((a, b) => {
+            if (a.oDayTs !== b.oDayTs) return a.oDayTs - b.oDayTs;
+            return a.id - b.id;
+        });
+        legacyShipped.forEach(ls => {
+            let need = ls.qty;
+            for (const b of batches) {
+                if (need <= 0) break;
+                if (ls.oDayTs > 0 && b.dayTs > 0 && b.dayTs > ls.oDayTs) continue;
+                const avail = Math.max(0, b.receivedQty - b.shippedQty);
+                if (avail <= 0) continue;
+                const take = Math.min(avail, need);
+                b.shippedQty += take;
+                need -= take;
+            }
+            if (need > 0) {
+                for (const b of batches) {
+                    if (need <= 0) break;
+                    const avail = Math.max(0, b.receivedQty - b.shippedQty);
+                    if (avail <= 0) continue;
+                    const take = Math.min(avail, need);
+                    b.shippedQty += take;
+                    need -= take;
+                }
+            }
+        });
+
+        batches.forEach(b => {
+            b.remainingQty = Math.max(0, b.receivedQty - b.shippedQty);
         });
         return batches;
     }
@@ -4403,7 +4458,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
                     `${(() => {
-                        const _batches = _getBatchesForDraft(it.sku, d);
+                        const _allocsRaw = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
+                        const _savedSidForFilter = (_allocsRaw[0] && _allocsRaw[0].supplyId !== undefined) ? String(_allocsRaw[0].supplyId) : '';
+                        const _batchesAllDate = _getBatchesForDraft(it.sku, d);
+                        const _batchesAvail = _batchesAllDate.filter(b => b.remainingQty > 0 || String(b.supplyId) === _savedSidForFilter);
+                        const _batches = _batchesAvail.length > 0 ? _batchesAvail : _batchesAllDate;
                         const _allocs = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
                         if (isReadOnly || _batches.length === 0) {
                             if (_allocs.length === 0) return '';
