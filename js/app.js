@@ -17297,12 +17297,12 @@ function _finRecomputeStmtDuplicates() {
             const matched = _finMatchClientByUnp(r.payee, r.note);
             if (matched) {
                 r.clientId = String(matched.id);
-                r.allocMode = 'fifo';
+                r.allocMode = 'direct';
                 r.orderId = '';
                 r._unpMatched = true;
             } else {
                 r.clientId = '';
-                r.allocMode = 'fifo';
+                r.allocMode = 'direct';
                 r.orderId = '';
                 r._unpMatched = false;
             }
@@ -17311,12 +17311,12 @@ function _finRecomputeStmtDuplicates() {
             const matchedSup = _finMatchSupplierByContract(r.payee, r.note);
             if (matchedSup) {
                 r.supplierId = String(matchedSup.id);
-                r.supAllocMode = 'fifo';
+                r.supAllocMode = 'direct';
                 r.supplyId = '';
                 r._contractMatched = true;
             } else {
                 r.supplierId = '';
-                r.supAllocMode = 'fifo';
+                r.supAllocMode = 'direct';
                 r.supplyId = '';
                 r._contractMatched = false;
             }
@@ -17373,7 +17373,7 @@ function renderBankStatementPreview() {
                     const selSup = r.supplierId ? (suppliers || []).find(s => String(s.id) === String(r.supplierId)) : null;
                     let supAllocHtml = '';
                     if (selSup) {
-                        const smode = r.supAllocMode || 'fifo';
+                        const smode = r.supAllocMode || 'direct';
                         let supDocHtml = '';
                         if (smode === 'supply') {
                             const unpaidSups = typeof getSupplierUnpaidSuppliesForAllocation === 'function' ? getSupplierUnpaidSuppliesForAllocation(selSup) : [];
@@ -17389,7 +17389,7 @@ function renderBankStatementPreview() {
                             `<select onchange="_finStatementDraft[${i}].supAllocMode=this.value; renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; margin-top:3px;">` +
                                 `<option value="fifo" ${smode === 'fifo' ? 'selected' : ''}>Автоматически закрывать неоплаченные (FIFO)</option>` +
                                 `<option value="supply" ${smode === 'supply' ? 'selected' : ''}>Конкретная поставка / приход</option>` +
-                                `<option value="direct" ${smode === 'direct' ? 'selected' : ''}>Без привязки (в свободный аванс)</option>` +
+                                `<option value="direct" ${smode === 'direct' ? 'selected' : ''}>Одной суммой (без дробления, в аванс)</option>` +
                             `</select>` + supDocHtml;
                     }
                     const contractTag = r._contractMatched && selSup ? `<div style="font-size:10.5px; color:#065f46; margin-top:2px;">✓ Поставщик найден по договору</div>` : '';
@@ -17403,7 +17403,7 @@ function renderBankStatementPreview() {
                     const selCli = r.clientId ? (clients || []).find(c => String(c.id) === String(r.clientId)) : null;
                     let allocHtml = '';
                     if (selCli) {
-                        const mode = r.allocMode || 'fifo';
+                        const mode = r.allocMode || 'direct';
                         let ordHtml = '';
                         if (mode === 'order') {
                             const unpaid = typeof getClientUnpaidOrdersForAllocation === 'function' ? getClientUnpaidOrdersForAllocation(selCli) : [];
@@ -17419,7 +17419,7 @@ function renderBankStatementPreview() {
                             `<select onchange="_finStatementDraft[${i}].allocMode=this.value; renderBankStatementPreview();" style="font-size:11.5px; padding:3px 5px; min-height:26px; width:100%; margin-top:3px;">` +
                                 `<option value="fifo" ${mode === 'fifo' ? 'selected' : ''}>Автоматически закрывать неоплаченные (FIFO)</option>` +
                                 `<option value="order" ${mode === 'order' ? 'selected' : ''}>Конкретный счёт / накладная</option>` +
-                                `<option value="direct" ${mode === 'direct' ? 'selected' : ''}>Без привязки (в свободный аванс)</option>` +
+                                `<option value="direct" ${mode === 'direct' ? 'selected' : ''}>Одной суммой (без дробления, в аванс)</option>` +
                             `</select>` + ordHtml;
                     }
                     const unpTag = r._unpMatched && selCli ? `<div style="font-size:10.5px; color:#065f46; margin-top:2px;">✓ Клиент найден по УНП</div>` : '';
@@ -17475,7 +17475,7 @@ function commitBankStatementImport() {
 
         if (linkedClient) {
             let remaining = +Number(r.amount || 0).toFixed(2);
-            const mode = r.allocMode || 'fifo';
+            const mode = r.allocMode || 'direct';
             const docNum = r.docNum || 'п/п';
             const allocatedParts = [];
 
