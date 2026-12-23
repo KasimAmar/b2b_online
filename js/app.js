@@ -616,10 +616,18 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         return modal;
     }
 
-    function closeShipOrderModal() {
+    function closeShipOrderModal(fromConfirm = false) {
         const modal = document.getElementById('shipOrderBatchModal');
         if (modal) modal.style.display = 'none';
         _shipOrderModalState = null;
+        const savedDraft = window._returnToOrderEditorDraft;
+        window._returnToOrderEditorDraft = null;
+        if (!fromConfirm && savedDraft && typeof renderAdminOrderEditor === 'function') {
+            editingOrderDraft = savedDraft;
+            renderAdminOrderEditor();
+            const orderModal = document.getElementById('orderModal');
+            if (orderModal) orderModal.style.display = 'flex';
+        }
     }
 
     function formatBatchOptionLabel(b) {
@@ -666,13 +674,28 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const assigned = row.allocs.reduce((s, a) => s + (Number(a.qty) || 0), 0);
                 const selectedBatch = availBatches.find(b => String(b.supplyId) === String(row.allocs[0]?.supplyId));
                 const shortSingle = row.allocs.length === 1 && selectedBatch && selectedBatch.remainingQty < row.needQty;
-                const statusBadge = row.allocs.length > 1
-                    ? (assigned === row.needQty
-                        ? `<span style="font-size:11px; color:#059669; font-weight:600;">✓ Распределено: ${assigned}/${row.needQty}</span>`
-                        : `<span style="font-size:11px; color:#d97706; font-weight:600;">⚠ Распределено: ${assigned}/${row.needQty}</span>`)
-                    : (shortSingle
-                        ? `<span style="font-size:11px; color:#d97706; font-weight:600;">В выбранном приходе только ${selectedBatch.remainingQty} из ${row.needQty} — разбейте на несколько партий</span>`
-                        : '');
+                let overBatchMsg = '';
+                const usedBySid = {};
+                row.allocs.forEach(a => {
+                    const sid = String(a.supplyId);
+                    usedBySid[sid] = (usedBySid[sid] || 0) + (Number(a.qty) || 0);
+                });
+                for (const sid of Object.keys(usedBySid)) {
+                    const b = availBatches.find(x => String(x.supplyId) === sid);
+                    if (b && usedBySid[sid] > b.remainingQty) {
+                        overBatchMsg = `⚠ В приходе №${escapeHtml(b.docNum)} доступно только ${b.remainingQty}, указано ${usedBySid[sid]}`;
+                        break;
+                    }
+                }
+                const statusBadge = overBatchMsg
+                    ? `<span style="font-size:11px; color:#dc2626; font-weight:600;">${overBatchMsg}</span>`
+                    : (row.allocs.length > 1
+                        ? (assigned === row.needQty
+                            ? `<span style="font-size:11px; color:#059669; font-weight:600;">✓ Распределено: ${assigned}/${row.needQty}</span>`
+                            : `<span style="font-size:11px; color:#d97706; font-weight:600;">⚠ Распределено: ${assigned}/${row.needQty}</span>`)
+                        : (shortSingle
+                            ? `<span style="font-size:11px; color:#d97706; font-weight:600;">В выбранном приходе только ${selectedBatch.remainingQty} из ${row.needQty} — разбейте на несколько партий</span>`
+                            : ''));
                 const splitBtn = availBatches.length > 1
                     ? `<button type="button" class="btn btn-outline crm-btn-sm" onclick="addShipBatchLine(${rIdx})" style="font-size:11px; padding:2px 8px;">+ Разбить по партиям</button>`
                     : '';
@@ -771,14 +794,29 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     function updateShipBatchSelect(rIdx, aIdx, supplyId) {
         const st = _shipOrderModalState;
         if (!st || !st.rows[rIdx] || !st.rows[rIdx].allocs[aIdx]) return;
-        st.rows[rIdx].allocs[aIdx].supplyId = supplyId;
+        const row = st.rows[rIdx];
+        const al = row.allocs[aIdx];
+        al.supplyId = supplyId;
+        if (row.allocs.length > 1) {
+            const b = row.batches.find(x => String(x.supplyId) === String(supplyId));
+            if (b && (Number(al.qty) || 0) > b.remainingQty) {
+                al.qty = Math.max(0, Number(b.remainingQty) || 0);
+            }
+        }
         renderShipOrderModalBody();
     }
 
     function updateShipBatchQty(rIdx, aIdx, val) {
         const st = _shipOrderModalState;
         if (!st || !st.rows[rIdx] || !st.rows[rIdx].allocs[aIdx]) return;
-        st.rows[rIdx].allocs[aIdx].qty = Math.max(0, parseInt(val, 10) || 0);
+        const row = st.rows[rIdx];
+        const al = row.allocs[aIdx];
+        let q = Math.max(0, parseInt(val, 10) || 0);
+        const b = row.batches.find(x => String(x.supplyId) === String(al.supplyId));
+        if (b && q > b.remainingQty) {
+            q = Math.max(0, Number(b.remainingQty) || 0);
+        }
+        al.qty = q;
         renderShipOrderModalBody();
     }
 
@@ -891,7 +929,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (ttnVal) order.ttnNumber = ttnVal;
 
         safeStorageSet('b2b_orders', orders);
-        closeShipOrderModal();
+        closeShipOrderModal(true);
         renderOrdersTable();
         renderAdminProducts();
         if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
@@ -5470,6 +5508,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 order.shippedAt = d.shippedAt;
                 order.adminNote = d.note;
                 safeStorageSet('b2b_orders', orders);
+                window._returnToOrderEditorDraft = {
+                    ...d,
+                    items: Array.isArray(d.items) ? d.items.map(x => ({ ...x })) : []
+                };
                 editingOrderDraft = null;
                 closeOrderModal();
                 shipOrder(order.id);
