@@ -7870,7 +7870,40 @@ async function restoreSupplyToTransit(supplyId) {
 
         ops.sort((a, b) => b.sortId - a.sortId);
 
-        const bottomRowsHtml = ops.map(op => {
+        const _clDelayDays = Number(c.delayDays) || 0;
+        const _clNowTs = Date.now();
+        let _clOverdueSum = 0;
+        ops.forEach(op => {
+            op._isOverdue = false;
+            if (op.type !== 'Плат' && !op.isRefund && op.orderId) {
+                const _ord = orders.find(x => x.id === op.orderId);
+                if (_ord) {
+                    const _pi = getOrderPaidInfo(_ord);
+                    if (_pi.left > 0.009 && _clDelayDays > 0) {
+                        const _baseTs = parseRuDateToTs(_ord.shippedAt || _ord.date || '', 0);
+                        if (_baseTs > 0 && (_clNowTs - _baseTs) > (_clDelayDays * 86400000)) {
+                            op._isOverdue = true;
+                            _clOverdueSum = +(_clOverdueSum + _pi.left).toFixed(2);
+                        }
+                    }
+                }
+            }
+        });
+
+        const _clFilterMode = window._clientCardLedgerFilter || 'all';
+        const _clSearchRaw = window._clientCardLedgerSearch || '';
+        const _clSearch = _clSearchRaw.trim().toLowerCase();
+        const filteredOps = ops.filter(op => {
+            if (_clFilterMode === 'docs' && (op.type === 'Плат' || op.isRefund)) return false;
+            if (_clFilterMode === 'pays' && op.type !== 'Плат') return false;
+            if (_clSearch) {
+                const hay = `${op.invoiceNum || ''} ${op.docNum || ''} ${op.date || ''} ${op.note || ''} ${op.type || ''}`.toLowerCase();
+                if (!hay.includes(_clSearch)) return false;
+            }
+            return true;
+        });
+
+        const bottomRowsHtml = filteredOps.map(op => {
             let invLink = '—';
             if (op.type === 'Плат' && op.orderId) {
                 invLink = `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="openEditPaymentModal(${op.orderId}, ${op.paymentIdx})" title="Открыть и редактировать платёж">№ ${escapeHtml(op.invoiceNum)}</a>`;
@@ -7881,9 +7914,9 @@ async function restoreSupplyToTransit(supplyId) {
             } else if (op.orderId) {
                 invLink = `<a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${op.orderId})" title="Открыть состав накладной">№ ${escapeHtml(op.invoiceNum)}</a>`;
             }
-            const payAction = '';
 
-            return '<tr>' +
+            const _rowBg = op._isOverdue ? ' style="background:#fff5f5;"' : '';
+            return `<tr${_rowBg}>` +
                 `<td>${(() => {
                     let act = '';
                     let tip = '';
@@ -7915,7 +7948,7 @@ async function restoreSupplyToTransit(supplyId) {
                         if (_ord) {
                             const _pi = getOrderPaidInfo(_ord);
                             if (_pi.left > 0.009) {
-                                return `<strong style="color:#dc2626;" title="Остаток к оплате по счёту №${escapeHtml(_ord.invoiceNum)}">${_pi.left.toFixed(2)}${BYN_ICON}</strong>`;
+                                return `<strong style="color:#dc2626;" title="Остаток к оплате по счёту №${escapeHtml(_ord.invoiceNum)}">${_pi.left.toFixed(2)}${BYN_ICON}</strong>` + (op._isOverdue ? ' <span class="badge crm-badge-red" style="font-size:10px; padding:1px 5px;">просроч.</span>' : '');
                             }
                             return '<span class="badge badge-green" style="font-size:11px;">Оплачен</span>';
                         }
@@ -7923,7 +7956,6 @@ async function restoreSupplyToTransit(supplyId) {
                     return '';
                 })()}</td>` +
                 `<td class="crm-muted-sm">${escapeHtml(op.note)}</td>` +
-                `<td class="crm-text-right">${payAction}</td>` +
             '</tr>';
         }).join('');
 
@@ -7957,8 +7989,11 @@ async function restoreSupplyToTransit(supplyId) {
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
                     '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
                         '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" data-page="admin-clients">← К списку</button>' +
+                        `<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" onclick="editClient(${idx})" title="Редактировать реквизиты, скидку и отсрочку">✎ Редактировать</button>` +
                         `<span class="badge badge-green">Скидка: ${c.discount}%</span>` +
                         `<span class="badge badge-yellow">Отсрочка: ${c.delayDays} дн.</span>` +
+                        (freeAdvanceForBtn > 0.009 ? `<span class="badge" style="background:#d1fae5; color:#065f46;">Свободный аванс: ${freeAdvanceForBtn.toFixed(2)}${BYN_ICON}</span>` : '') +
+                        (_clOverdueSum > 0.009 ? `<span class="badge crm-badge-red">Просрочено: ${_clOverdueSum.toFixed(2)}${BYN_ICON}</span>` : '') +
                     '</div>' +
                         '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewOrderModal(${idx})">+ Новый счёт</button>` +
@@ -7993,21 +8028,40 @@ async function restoreSupplyToTransit(supplyId) {
                         `<span>Сальдо: <strong style="font-size:14px;">${saldoLabel}</strong></span>` +
                     '</div>' +
                 '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">' +
+                    '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+                        `<button type="button" class="btn ${_clFilterMode === 'all' ? '' : 'btn-outline'}" style="padding:4px 10px; font-size:12px;" onclick="setClientCardLedgerFilter('all')">Все</button>` +
+                        `<button type="button" class="btn ${_clFilterMode === 'docs' ? '' : 'btn-outline'}" style="padding:4px 10px; font-size:12px;" onclick="setClientCardLedgerFilter('docs')">Накладные</button>` +
+                        `<button type="button" class="btn ${_clFilterMode === 'pays' ? '' : 'btn-outline'}" style="padding:4px 10px; font-size:12px;" onclick="setClientCardLedgerFilter('pays')">Платежи</button>` +
+                    '</div>' +
+                    `<input type="text" id="clientCardLedgerSearchInput" value="${escapeHtml(_clSearchRaw)}" placeholder="Поиск по счёту, ТТН, п/п..." oninput="onClientCardLedgerSearch(this)" style="min-width:220px; max-width:280px; padding:5px 10px; min-height:32px; font-size:12.5px;">` +
+                '</div>' +
                 '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th class="crm-text-right">Приход (оплаты), BYN</th><th class="crm-text-right">Расход (отгрузки), BYN</th><th class="crm-text-right">Долг по счёту, BYN</th><th>Примечание</th><th></th></tr></thead>' +
-                        `<tbody id="clientCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="9">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
+                        '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th class="crm-text-right">Приход (оплаты), BYN</th><th class="crm-text-right">Расход (отгрузки), BYN</th><th class="crm-text-right">Долг по счёту, BYN</th><th>Примечание</th></tr></thead>' +
+                        `<tbody id="clientCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="8">Отгрузок и платежей не найдено</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
             '</div>';
         if (window._lastClientCardPagerIdx !== idx) {
             window._lastClientCardPagerIdx = idx;
+            window._clientCardLedgerFilter = 'all';
+            window._clientCardLedgerSearch = '';
             const _pages = ensureCrmTablePages();
             _pages.clientCardTop = 1;
             _pages.clientCardLedger = 1;
         }
         applyTablePagination('clientCardTopTableBody', 'clientCardTop');
         applyTablePagination('clientCardLedgerTableBody', 'clientCardLedger');
+        if (window._restoreClientCardSearchFocus) {
+            const _inp = document.getElementById('clientCardLedgerSearchInput');
+            if (_inp) {
+                const _pos = window._restoreClientCardSearchPos ?? _inp.value.length;
+                _inp.focus();
+                try { _inp.setSelectionRange(_pos, _pos); } catch (_) {}
+            }
+            window._restoreClientCardSearchFocus = false;
+        }
     }
 
     function _todayIsoDate() {
@@ -10120,6 +10174,12 @@ async function restoreSupplyToTransit(supplyId) {
             if (item.kind === 'receipt') {
                 const x = item.supply;
                 const { isFull, left } = getSupplierPaidInfo(x);
+                const _gtdStr = String(x.gtdNum || '').trim();
+                const _gtdRateNum = Number(x.costs && x.costs.gtdRate) || 0;
+                const _gtdMeta = [_gtdStr ? `ГТД: ${_gtdStr}` : '', _gtdRateNum > 0 ? `курс ${_gtdRateNum.toFixed(4)}` : ''].filter(Boolean).join(' • ');
+                const _supDelay = Number(s.delayDays) || 0;
+                const _supBaseTs = parseRuDateToTs(x.receivedAt || x.date || '', 0);
+                const _isSupOverdue = (!isFull && left > 0.009 && _supDelay > 0 && _supBaseTs > 0 && (Date.now() - _supBaseTs) > (_supDelay * 86400000));
                 return {
                     sortId: item.sortId,
                     type: 'Приход',
@@ -10132,6 +10192,10 @@ async function restoreSupplyToTransit(supplyId) {
                     paidSum: 0,
                     supplySum: item.amount,
                     note: isFull ? 'Оплачена' : `Наш долг: ${left.toFixed(2)} ${curr}`,
+                    gtdMeta: _gtdMeta,
+                    gtdSearch: _gtdStr,
+                    isOverdue: _isSupOverdue,
+                    overdueLeft: _isSupOverdue ? left : 0,
                     canPay: !isFull,
                     supplyId: x.id
                 };
@@ -10208,17 +10272,33 @@ async function restoreSupplyToTransit(supplyId) {
         });
 
         ops.sort((a, b) => b.sortId - a.sortId);
-        const bottomRowsHtml = ops.map(op => {
-            const payBtn = '';
-            return '<tr>' +
+        const _supOverdueSum = +ops.reduce((sum, op) => sum + (Number(op.overdueLeft) || 0), 0).toFixed(2);
+        const _supFilterMode = window._supplierCardLedgerFilter || 'all';
+        const _supSearchRaw = window._supplierCardLedgerSearch || '';
+        const _supSearch = _supSearchRaw.trim().toLowerCase();
+        const filteredSupOps = ops.filter(op => {
+            if (_supFilterMode === 'docs' && (op.type === 'Плат' || op.isRefund)) return false;
+            if (_supFilterMode === 'pays' && op.type !== 'Плат') return false;
+            if (_supSearch) {
+                const hay = `${op.docNum || ''} ${op.date || ''} ${op.note || ''} ${op.gtdSearch || ''} ${op.type || ''}`.toLowerCase();
+                if (!hay.includes(_supSearch)) return false;
+            }
+            return true;
+        });
+
+        const bottomRowsHtml = filteredSupOps.map(op => {
+            const _rowBg = op.isOverdue ? ' style="background:#fff5f5;"' : '';
+            const _noteHtml = escapeHtml(op.note)
+                + (op.isOverdue ? ' <span class="badge crm-badge-red" style="font-size:10px; padding:1px 5px;">просроч.</span>' : '')
+                + (op.gtdMeta ? `<div style="font-size:11px; color:#64748b; margin-top:2px;">${escapeHtml(op.gtdMeta)}</div>` : '');
+            return `<tr${_rowBg}>` +
                 `<td><span class="badge" role="button" tabindex="0" style="${op.badgeStyle} cursor:pointer;" onclick="${op.badgeClick}" title="${op.badgeTitle}">${op.type}</span></td>` +
                 `<td style="white-space:nowrap;">${op.docTitle}</td>` +
                 `<td class="crm-fs-12" style="white-space:nowrap;">${escapeHtml(op.docNum)}</td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date || '')}</td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.paidSum > 0 ? '+' + op.paidSum.toFixed(2) + ' ' + curr : ''}</td>` +
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.supplySum > 0 ? (op.isRefund ? '-' : '') + op.supplySum.toFixed(2) + ' ' + curr : ''}</td>` +
-                `<td class="crm-muted-sm">${escapeHtml(op.note)}</td>` +
-                `<td class="crm-text-right">${payBtn}</td>` +
+                `<td class="crm-muted-sm">${_noteHtml}</td>` +
             '</tr>';
         }).join('');
 
@@ -10251,8 +10331,10 @@ async function restoreSupplyToTransit(supplyId) {
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
                     '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
                         '<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" data-page="admin-suppliers">← К списку</button>' +
+                        `<button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px;" onclick="editSupplier(${idx})" title="Редактировать реквизиты и отсрочку поставщика">✎ Редактировать</button>` +
                         `<span class="badge badge-yellow">Валюта: ${curr}</span>` +
                         `<span class="badge badge-green">Отсрочка: ${s.delayDays || 0} дн.</span>` +
+                        (_supOverdueSum > 0.009 ? `<span class="badge crm-badge-red">Просрочено: ${_supOverdueSum.toFixed(2)} ${curr}</span>` : '') +
                     '</div>' +
                         '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         `<button type="button" class="btn btn-success" onclick="openAdminNewSupplyModal(${idx})">+ Новая поставка</button>` +
@@ -10285,21 +10367,64 @@ async function restoreSupplyToTransit(supplyId) {
                         `<span>Сальдо: <strong style="font-size:14px;">${saldoLabel}</strong></span>` +
                     '</div>' +
                 '</div>' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">' +
+                    '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+                        `<button type="button" class="btn ${_supFilterMode === 'all' ? '' : 'btn-outline'}" style="padding:4px 10px; font-size:12px;" onclick="setSupplierCardLedgerFilter('all')">Все</button>` +
+                        `<button type="button" class="btn ${_supFilterMode === 'docs' ? '' : 'btn-outline'}" style="padding:4px 10px; font-size:12px;" onclick="setSupplierCardLedgerFilter('docs')">Приходы</button>` +
+                        `<button type="button" class="btn ${_supFilterMode === 'pays' ? '' : 'btn-outline'}" style="padding:4px 10px; font-size:12px;" onclick="setSupplierCardLedgerFilter('pays')">Оплаты</button>` +
+                    '</div>' +
+                    `<input type="text" id="supplierCardLedgerSearchInput" value="${escapeHtml(_supSearchRaw)}" placeholder="Поиск по поставке, ГТД, п/п..." oninput="onSupplierCardLedgerSearch(this)" style="min-width:220px; max-width:280px; padding:5px 10px; min-height:32px; font-size:12.5px;">` +
+                '</div>' +
                 '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
-                        '<thead><tr><th style="width:65px;">Вид</th><th>Документ</th><th>Док. / п/п</th><th>Дата док.</th><th class="crm-text-right">Оплачено нами, ${curr}</th><th class="crm-text-right">Приход товара, ${curr}</th><th>Примечание</th><th></th></tr></thead>' +
-                        `<tbody id="supplierCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="8">Приходных накладных и оплат пока нет</td></tr>'}</tbody>` +
+                        '<thead><tr><th style="width:65px;">Вид</th><th>Документ</th><th>Док. / п/п</th><th>Дата док.</th><th class="crm-text-right">Оплачено нами, ${curr}</th><th class="crm-text-right">Приход товара, ${curr}</th><th>Примечание</th></tr></thead>' +
+                        `<tbody id="supplierCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="7">Приходных накладных и оплат не найдено</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
             '</div>';
         if (window._lastSupplierCardPagerIdx !== idx) {
             window._lastSupplierCardPagerIdx = idx;
+            window._supplierCardLedgerFilter = 'all';
+            window._supplierCardLedgerSearch = '';
             const _pages = ensureCrmTablePages();
             _pages.supplierCardTop = 1;
             _pages.supplierCardLedger = 1;
         }
         applyTablePagination('supplierCardTopTableBody', 'supplierCardTop');
         applyTablePagination('supplierCardLedgerTableBody', 'supplierCardLedger');
+        if (window._restoreSupplierCardSearchFocus) {
+            const _inp = document.getElementById('supplierCardLedgerSearchInput');
+            if (_inp) {
+                const _pos = window._restoreSupplierCardSearchPos ?? _inp.value.length;
+                _inp.focus();
+                try { _inp.setSelectionRange(_pos, _pos); } catch (_) {}
+            }
+            window._restoreSupplierCardSearchFocus = false;
+        }
+    }
+    function setClientCardLedgerFilter(mode) {
+        window._clientCardLedgerFilter = mode || 'all';
+        ensureCrmTablePages().clientCardLedger = 1;
+        renderClientCard();
+    }
+    function onClientCardLedgerSearch(inp) {
+        window._clientCardLedgerSearch = inp ? inp.value : '';
+        window._restoreClientCardSearchFocus = true;
+        window._restoreClientCardSearchPos = inp ? inp.selectionStart : 0;
+        ensureCrmTablePages().clientCardLedger = 1;
+        renderClientCard();
+    }
+    function setSupplierCardLedgerFilter(mode) {
+        window._supplierCardLedgerFilter = mode || 'all';
+        ensureCrmTablePages().supplierCardLedger = 1;
+        renderSupplierCard();
+    }
+    function onSupplierCardLedgerSearch(inp) {
+        window._supplierCardLedgerSearch = inp ? inp.value : '';
+        window._restoreSupplierCardSearchFocus = true;
+        window._restoreSupplierCardSearchPos = inp ? inp.selectionStart : 0;
+        ensureCrmTablePages().supplierCardLedger = 1;
+        renderSupplierCard();
     }
     async function receiveSupplyToStock(supplyId) {
         const sup = supplies.find(x => x.id === supplyId);
