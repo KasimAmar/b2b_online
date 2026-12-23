@@ -1645,9 +1645,52 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const tbody = document.getElementById('catalogTableBody');
         if (!tbody) return;
 
+        // Ensure "⭐ Заказанные ранее" quick filter button next to #priceSort
+        const sortEl = document.getElementById('priceSort');
+        let ordBeforeBtn = document.getElementById('buyerOrderedBeforeBtn');
+        if (sortEl && !ordBeforeBtn && sortEl.parentElement) {
+            ordBeforeBtn = document.createElement('button');
+            ordBeforeBtn.type = 'button';
+            ordBeforeBtn.id = 'buyerOrderedBeforeBtn';
+            ordBeforeBtn.className = 'btn btn-outline';
+            ordBeforeBtn.style.cssText = 'white-space:nowrap; height:36px; padding:0 12px; font-size:13px; display:inline-flex; align-items:center; gap:5px;';
+            ordBeforeBtn.innerHTML = '⭐ Заказанные ранее';
+            ordBeforeBtn.title = 'Показать только позиции, которые вы уже заказывали';
+            ordBeforeBtn.onclick = function() {
+                window._buyerOnlyOrderedBefore = !window._buyerOnlyOrderedBefore;
+                renderCatalog(true);
+            };
+            sortEl.insertAdjacentElement('afterend', ordBeforeBtn);
+        }
+        const onlyOrderedBefore = !!(window._buyerOnlyOrderedBefore && currentClient);
+        if (ordBeforeBtn) {
+            ordBeforeBtn.style.display = currentClient ? 'inline-flex' : 'none';
+            if (onlyOrderedBefore) {
+                ordBeforeBtn.style.background = '#2C2C2C';
+                ordBeforeBtn.style.color = '#fff';
+                ordBeforeBtn.style.borderColor = '#2C2C2C';
+            } else {
+                ordBeforeBtn.style.background = '';
+                ordBeforeBtn.style.color = '';
+                ordBeforeBtn.style.borderColor = '';
+            }
+        }
+        let orderedSkuSet = null;
+        if (onlyOrderedBefore) {
+            orderedSkuSet = new Set();
+            (orders || []).forEach(o => {
+                if (!isOrderForClient(o, currentClient) || o.status === 'deleted') return;
+                (Array.isArray(o.items) ? o.items : []).forEach(it => {
+                    const k = String(it.sku || '').trim().toLowerCase();
+                    if (k) orderedSkuSet.add(k);
+                });
+            });
+        }
+
         let filtered = (products || []).filter(p => {
             if (isServiceProduct(p)) return false;
             const sku = String(p.sku || '').toLowerCase(), name = String(p.name || '').toLowerCase();
+            if (orderedSkuSet && !orderedSkuSet.has(sku.trim())) return false;
             const matchText = !search || sku.includes(search) || name.includes(search);
             const matchCat = !cat || String(p.category || '').trim() === cat;
             const avail = Number(getAvailableStock(p.sku)) || 0;
@@ -4256,6 +4299,42 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 return (Number(b.invoiceNum) || Number(b.id) || 0) - (Number(a.invoiceNum) || Number(a.id) || 0);
             });
 
+        const _buyerDelayDays = Number(currentClient.delayDays) || 0;
+        let _overdueTotal = 0;
+        let _overdueCount = 0;
+        const _isBuyerOrderOverdue = (ord, isFullFlag, leftAmt) => {
+            if (!ord || ord.status === 'deleted' || ord.status === 'cancelled' || !ord.isShipped || isFullFlag || leftAmt <= 0.009 || _buyerDelayDays <= 0) return false;
+            const shipTs = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(ord.shippedAt || ord.date, 0) : 0;
+            return shipTs > 0 && (shipTs + _buyerDelayDays * 86400000) < now;
+        };
+        clientOrders.forEach(ord => {
+            const pInfo = getOrderPaidInfo(ord);
+            if (_isBuyerOrderOverdue(ord, pInfo.isFull, pInfo.left)) {
+                _overdueTotal = +(_overdueTotal + pInfo.left).toFixed(2);
+                _overdueCount += 1;
+            }
+        });
+
+        const _ordersTblWrap = tbody.closest('.table-responsive') || tbody.closest('table');
+        let _overdueBar = document.getElementById('buyerOrdersOverdueBar');
+        if (_ordersTblWrap && !_overdueBar && _ordersTblWrap.parentElement) {
+            _overdueBar = document.createElement('div');
+            _overdueBar.id = 'buyerOrdersOverdueBar';
+            _overdueBar.style.cssText = 'display:none; margin-bottom:10px; padding:9px 14px; border-radius:10px; background:#fef2f2; border:1px solid #fecaca; color:#991b1b; font-size:13px; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;';
+            _ordersTblWrap.parentElement.insertBefore(_overdueBar, _ordersTblWrap);
+        }
+        if (_overdueBar) {
+            if (_overdueTotal > 0.009) {
+                _overdueBar.style.display = 'flex';
+                _overdueBar.innerHTML =
+                    `<span><strong>Просрочено: ${_overdueTotal.toFixed(2)}${BYN_ICON}</strong> <span style="color:#b91c1c;">(${_overdueCount} ${_overdueCount === 1 ? 'накладная' : (_overdueCount < 5 ? 'накладные' : 'накладных')} свыше отсрочки ${_buyerDelayDays} дн.)</span></span>` +
+                    `<span style="font-size:12px; color:#7f1d1d;">Просроченные строки подсвечены в таблице</span>`;
+            } else {
+                _overdueBar.style.display = 'none';
+                _overdueBar.innerHTML = '';
+            }
+        }
+
         if (clientOrders.length === 0) {
             tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 20px;">У вас пока нет заказов</td></tr>';
             return;
@@ -4272,6 +4351,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             }).join(', ');
 
             const { paid, left, isFull, isPartial } = getOrderPaidInfo(o);
+            const isOverdue = _isBuyerOrderOverdue(o, isFull, left);
+            const overdueBadgeHtml = isOverdue ? `<span class="badge crm-badge-red" style="font-size:10px; padding:1px 6px;">просроч.</span>` : '';
             const payBadgeHtml = isPartial
                 ? `<span class="badge" style="background:#fef3c7; color:#92400e;">${o.isShipped ? 'Оплачено' : 'Аванс'} ${paid.toFixed(2)}${BYN_ICON}</span>`
                 : '';
@@ -4289,7 +4370,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Удалён</span></div><div style="font-size:11px; color:#991b1b; margin-top:3px;">${escapeHtml(delNote)}</div>`;
             } else if (o.isShipped && !isFull) {
                 const unpaidBadge = isPartial ? payBadgeHtml : `<span class="badge crm-badge-red">Не оплачен</span>`;
-                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-blue">Отгружен</span>${unpaidBadge}</div>${payLeftHint}${shipNote}`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-blue">Отгружен</span>${unpaidBadge}${overdueBadgeHtml}</div>${payLeftHint}${shipNote}`;
             } else if (o.status === 'paid' || isFull) {
                 statusHtml = o.isShipped
                     ? `<div class="crm-flex-badges"><span class="badge badge-green">Оплачен</span><span class="badge crm-badge-blue">Отгружен</span></div>${shipNote}`
@@ -4305,11 +4386,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}${extBtn}</div>${payLeftHint}${resMeta}`;
             }
 
-            const rowStyle = o.status === 'deleted' ? ' style="background:#fff9f9; opacity:0.8;"' : '';
+            const rowStyle = o.status === 'deleted'
+                ? ' style="background:#fff9f9; opacity:0.8;"'
+                : (isOverdue ? ' style="background:#fff5f5;"' : '');
+            const dateCellText = (o.isShipped && o.shippedAt) ? escapeHtml(o.shippedAt) : escapeHtml(o.date);
+            const dateCellTitle = (o.isShipped && o.shippedAt && o.date) ? ` title="Счёт от ${escapeHtml(o.date)}"` : '';
             return `<tr${rowStyle}>
                 <td>${getOrderKindBadge(o)}</td>
                 <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть состав заказа">№ ${escapeHtml(o.invoiceNum)}</a></td>
-                <td style="font-size: 13px;">${escapeHtml(o.date)}</td>
+                <td style="font-size: 13px; white-space:nowrap;"${dateCellTitle}>${dateCellText}</td>
 
                 <td style="font-size: 13px; max-width: 340px; white-space: nowrap;">${(() => {
                     const itemsList = Array.isArray(o.items) ? o.items : [];
@@ -5972,8 +6057,52 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (!box || !currentClient) return;
         const delayText = currentClient.delayDays > 0 ? `Отсрочка платежа: ${currentClient.delayDays} дн.` : 'Предоплата 100%';
         const legalAddr = currentClient.legalAddress || currentClient.requisites || '—';
+        const clientIdx = (Array.isArray(clients) ? clients : []).findIndex(c => c && (
+            (currentClient.code && c.code === currentClient.code) ||
+            (currentClient.unp && c.unp === currentClient.unp) ||
+            c.name === currentClient.name
+        ));
+        const _ledger = (typeof buildClientLedger === 'function') ? buildClientLedger(currentClient) : { prihod: 0, rashod: 0, saldo: 0 };
+        const _saldo = +(Number(_ledger.saldo) || 0).toFixed(2);
+        const _freeAdv = (typeof getClientFreeAdvance === 'function') ? getClientFreeAdvance(currentClient) : 0;
+        const _delayDays = Number(currentClient.delayDays) || 0;
+        const _nowTs = Date.now();
+        let _overdueSum = 0;
+        if (_delayDays > 0) {
+            (orders || []).forEach(o => {
+                if (!isOrderForClient(o, currentClient) || o.status === 'deleted' || o.status === 'cancelled' || !o.isShipped) return;
+                const pInfo = getOrderPaidInfo(o);
+                if (pInfo.isFull || pInfo.left <= 0.009) return;
+                const shipTs = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(o.shippedAt || o.date, 0) : 0;
+                if (shipTs > 0 && (shipTs + _delayDays * 86400000) < _nowTs) {
+                    _overdueSum = +(_overdueSum + pInfo.left).toFixed(2);
+                }
+            });
+        }
+        let _saldoLabel = `Закрыто: 0.00${BYN_ICON}`;
+        let _saldoColor = '#16a34a';
+        if (_saldo < -0.009) {
+            _saldoLabel = `Долг: ${Math.abs(_saldo).toFixed(2)}${BYN_ICON}`;
+            _saldoColor = '#dc2626';
+        } else if (_saldo > 0.009) {
+            _saldoLabel = `Аванс: +${_saldo.toFixed(2)}${BYN_ICON}`;
+            _saldoColor = '#16a34a';
+        }
+        const _reconBtn = clientIdx >= 0
+            ? `<button type="button" class="btn btn-outline" style="white-space:nowrap;" onclick="exportClientReconciliationExcel(${clientIdx})" title="Скачать акт сверки взаиморасчётов в Excel">📊 Сверка Excel</button>`
+            : '';
+        const _balanceStripHtml =
+            `<div style="margin-bottom:20px; padding:14px 16px; border:1px solid var(--border); border-radius:12px; background:#fafaf9; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">` +
+                `<div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap;">` +
+                    `<div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px;">Сальдо</div><div style="font-size:18px; font-weight:700; color:${_saldoColor};">${_saldoLabel}</div></div>` +
+                    (_freeAdv > 0.009 ? `<div><div style="font-size:11px; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px;">Свободный аванс</div><div style="font-size:15px; font-weight:600; color:#15803d;">+${_freeAdv.toFixed(2)}${BYN_ICON}</div></div>` : '') +
+                    (_overdueSum > 0.009 ? `<div><div style="font-size:11px; color:#991b1b; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:2px;">Просрочено</div><div style="font-size:15px; font-weight:700; color:#dc2626;">${_overdueSum.toFixed(2)}${BYN_ICON}</div></div>` : '') +
+                `</div>` +
+                `<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">${_reconBtn}</div>` +
+            `</div>`;
 
         box.innerHTML =
+            _balanceStripHtml +
             `<div style="display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start;">` +
                 `<div style="display: flex; flex-direction: column; gap: 12px;">` +
                     `<div class="crm-profile-item"><small>Наименование организации</small><strong>${escapeHtml(currentClient.name)}</strong></div>` +
