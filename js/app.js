@@ -7745,19 +7745,19 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
             '</div>' +
             '<div class="card" style="padding:16px 20px; margin-bottom:0;">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">' +
                     '<h3 style="margin:0; font-size:15px;">2. Отгруженные накладные и платежи (Движение по контрагенту)</h3>' +
+                    '<div class="crm-fs-13" style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">' +
+                        `<span>Приход: <strong class="crm-success" style="font-size:14px;">${totalPrihod.toFixed(2)}${BYN_ICON}</strong></span>` +
+                        `<span>Расход: <strong style="color:#2C2C2C; font-size:14px;">${totalRashod.toFixed(2)}${BYN_ICON}</strong></span>` +
+                        `<span>Сальдо: <strong style="font-size:14px;">${saldoLabel}</strong></span>` +
+                    '</div>' +
                 '</div>' +
-                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
                         '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th class="crm-text-right">Приход (оплаты), BYN</th><th class="crm-text-right">Расход (отгрузки), BYN</th><th class="crm-text-right">Долг по счёту, BYN</th><th>Примечание</th><th></th></tr></thead>' +
                         `<tbody id="clientCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="9">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
                     '</table>' +
-                '</div>' +
-                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px; margin-top:12px;">' +
-                    `<span>Приход: <strong class="crm-success">${totalPrihod.toFixed(2)}${BYN_ICON}</strong></span>` +
-                    `<span>Расход: <strong style="color:#2C2C2C;">${totalRashod.toFixed(2)}${BYN_ICON}</strong></span>` +
-                    `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
                 '</div>' +
             '</div>';
         if (window._lastClientCardPagerIdx !== idx) {
@@ -9963,19 +9963,19 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
             '</div>' +
             '<div class="card" style="padding:16px 20px; margin-bottom:0;">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:10px;">' +
                     '<h3 style="margin:0; font-size:15px;">2. Приходные накладные и оплаты (Движение по поставщику)</h3>' +
+                    '<div class="crm-fs-13" style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">' +
+                        `<span>Оплачено: <strong class="crm-success" style="font-size:14px;">${totalPaidOut.toFixed(2)} ${curr}</strong></span>` +
+                        `<span>Поставлено: <strong style="color:#2C2C2C; font-size:14px;">${totalReceivedIn.toFixed(2)} ${curr}</strong></span>` +
+                        `<span>Сальдо: <strong style="font-size:14px;">${saldoLabel}</strong></span>` +
+                    '</div>' +
                 '</div>' +
-                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
                         '<thead><tr><th style="width:65px;">Вид</th><th>Документ</th><th>Док. / п/п</th><th>Дата док.</th><th class="crm-text-right">Оплачено нами, ${curr}</th><th class="crm-text-right">Приход товара, ${curr}</th><th>Примечание</th><th></th></tr></thead>' +
                         `<tbody id="supplierCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="8">Приходных накладных и оплат пока нет</td></tr>'}</tbody>` +
                     '</table>' +
-                '</div>' +
-                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px; margin-top:12px;">' +
-                    `<span>Оплачено: <strong class="crm-success">${totalPaidOut.toFixed(2)} ${curr}</strong></span>` +
-                    `<span>Поставлено: <strong style="color:#2C2C2C;">${totalReceivedIn.toFixed(2)} ${curr}</strong></span>` +
-                    `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
                 '</div>' +
             '</div>';
         if (window._lastSupplierCardPagerIdx !== idx) {
