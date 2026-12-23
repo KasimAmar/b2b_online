@@ -9024,6 +9024,28 @@ async function restoreSupplyToTransit(supplyId) {
                 `<div><div style="color:#64748b; font-size:11px;">Всего оплачено</div><strong style="color:#059669;">${_pi.paid.toFixed(2)}${BYN_ICON}</strong></div>` +
                 `<div><div style="color:#64748b; font-size:11px;">Остаток долга</div><strong style="color:${_pi.left > 0.009 ? '#dc2626' : '#059669'};">${_pi.left.toFixed(2)}${BYN_ICON}</strong></div>`;
         }
+        const _moveBox = _ensureEditPayAllocContainer();
+        if (_moveBox) {
+            const _otherOrders = (orders || []).filter(o =>
+                o && o.id !== order.id && o.status !== 'deleted' && o.status !== 'cancelled' &&
+                String(o.clientName || '').trim().toLowerCase() === String(order.clientName || '').trim().toLowerCase()
+            ).sort((a, b) => (parseRuDateToTs(b.date, b.id) - parseRuDateToTs(a.date, a.id)));
+            const _opts = [
+                `<option value="current">Оставить на счёте № ${escapeHtml(String(order.invoiceNum))}</option>`,
+                `<option value="direct">→ В свободный аванс (предоплата по договору)</option>`
+            ];
+            _otherOrders.forEach(o => {
+                const _opi = getOrderPaidInfo(o);
+                const _kind = o.isShipped ? 'Накл.' : 'Счёт';
+                const _leftTxt = _opi.left > 0.009 ? `ост. ${_opi.left.toFixed(2)}` : 'оплачен';
+                _opts.push(`<option value="order:${o.id}">→ ${_kind} № ${escapeHtml(String(o.invoiceNum))} от ${escapeHtml(String(o.date || '').split(',')[0])} (${_leftTxt})</option>`);
+            });
+            _moveBox.style.display = 'block';
+            _moveBox.innerHTML =
+                '<div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:6px;">Привязка / перенос платежа</div>' +
+                `<select id="editPayTargetSelect" style="width:100%; padding:8px 10px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px; background:#fff; box-sizing:border-box;">${_opts.join('')}</select>` +
+                '<div style="font-size:11px; color:#64748b; margin-top:4px;">Чтобы разбить сумму между несколькими счетами — перенесите её в «свободный аванс», а потом разнесите вручную.</div>';
+        }
         _epModal.style.display = 'flex';
     }
 
@@ -9250,28 +9272,9 @@ async function restoreSupplyToTransit(supplyId) {
             const order = orders.find(o => o.id === editingPaymentCtx.orderId);
             if (!order || !order.payments[editingPaymentCtx.paymentIdx]) return;
 
-            const oldAmt = Number(order.payments[editingPaymentCtx.paymentIdx].amount) || 0;
-            const total = +(Number(order.totalWithVat) || 0).toFixed(2);
-            const otherPaid = +((order.payments || []).reduce((s, it, i) => i === editingPaymentCtx.paymentIdx ? s : s + (Number(it.amount) || 0), 0)).toFixed(2);
-            const maxAllowed = Math.max(0, +(total - otherPaid).toFixed(2));
-
-            if (newAmt > maxAllowed + 0.01) {
-                showNotice(`Сумма по этому счёту не может превышать ${maxAllowed.toFixed(2)} BYN (с учётом других оплат).`, 'Превышена сумма счёта', '⚠️');
-                return;
-            }
-
-            if (order.status === 'deleted' && order.refundedToBalance > 0) {
-                const clientObj = findClientForOrder(order);
-                const diff = +(newAmt - oldAmt).toFixed(2);
-                order.refundedToBalance = Math.max(0, +((Number(order.refundedToBalance) || 0) + diff).toFixed(2));
-                if (clientObj) {
-                    syncClientBalance(clientObj);
-                    safeStorageSet('b2b_clients', clients);
-                }
-            }
-
+            const _targetVal = document.getElementById('editPayTargetSelect')?.value || 'current';
             const _prevOrdPay = order.payments[editingPaymentCtx.paymentIdx] || {};
-            order.payments[editingPaymentCtx.paymentIdx] = {
+            const _updatedPayObj = {
                 date: newDate,
                 amount: +newAmt.toFixed(2),
                 docNum: newDoc,
@@ -9280,10 +9283,76 @@ async function restoreSupplyToTransit(supplyId) {
                 currency: _epSelAcc ? _epSelAcc.currency : (_prevOrdPay.currency || order.currency || 'BYN'),
                 note: newNote || 'Оплата по счёту'
             };
-            recalcOrderAfterPaymentEdit(order);
-            safeStorageSet('b2b_orders', orders);
-            const cl = findClientForOrder(order);
-            if (cl) { syncClientBalance(cl); safeStorageSet('b2b_clients', clients); }
+
+            if (_targetVal === 'direct') {
+                const cl = findClientForOrder(order);
+                if (!cl) {
+                    showNotice('Не найден клиент для переноса в аванс.', 'Ошибка', '⚠️');
+                    return;
+                }
+                order.payments.splice(editingPaymentCtx.paymentIdx, 1);
+                recalcOrderAfterPaymentEdit(order);
+                if (!Array.isArray(cl.directPayments)) cl.directPayments = [];
+                cl.directPayments.push({
+                    createdAt: parseRuDateToTs(newDate, Date.now()),
+                    date: newDate,
+                    amount: _updatedPayObj.amount,
+                    docNum: _updatedPayObj.docNum,
+                    accountId: _updatedPayObj.accountId,
+                    method: _updatedPayObj.method,
+                    currency: _updatedPayObj.currency,
+                    note: _updatedPayObj.note || 'Перенесено в аванс'
+                });
+                safeStorageSet('b2b_orders', orders);
+                syncClientBalance(cl);
+                safeStorageSet('b2b_clients', clients);
+            } else if (_targetVal.startsWith('order:')) {
+                const targetId = parseInt(_targetVal.slice(6), 10);
+                const targetOrder = orders.find(o => o.id === targetId);
+                if (!targetOrder) {
+                    showNotice('Выбранный счёт не найден.', 'Ошибка', '⚠️');
+                    return;
+                }
+                const targetPi = getOrderPaidInfo(targetOrder);
+                if (newAmt > targetPi.left + 0.01) {
+                    showNotice(`Сумма (${newAmt.toFixed(2)}) превышает остаток долга по счёту № ${targetOrder.invoiceNum} (${targetPi.left.toFixed(2)}). Уменьшите сумму или перенесите в свободный аванс.`, 'Превышена сумма счёта', '⚠️');
+                    return;
+                }
+                order.payments.splice(editingPaymentCtx.paymentIdx, 1);
+                recalcOrderAfterPaymentEdit(order);
+                if (!Array.isArray(targetOrder.payments)) targetOrder.payments = [];
+                targetOrder.payments.push(_updatedPayObj);
+                recalcOrderAfterPaymentEdit(targetOrder);
+                safeStorageSet('b2b_orders', orders);
+                const cl = findClientForOrder(order);
+                if (cl) { syncClientBalance(cl); safeStorageSet('b2b_clients', clients); }
+            } else {
+                const oldAmt = Number(_prevOrdPay.amount) || 0;
+                const total = +(Number(order.totalWithVat) || 0).toFixed(2);
+                const otherPaid = +((order.payments || []).reduce((s, it, i) => i === editingPaymentCtx.paymentIdx ? s : s + (Number(it.amount) || 0), 0)).toFixed(2);
+                const maxAllowed = Math.max(0, +(total - otherPaid).toFixed(2));
+
+                if (newAmt > maxAllowed + 0.01) {
+                    showNotice(`Сумма по этому счёту не может превышать ${maxAllowed.toFixed(2)} BYN (с учётом других оплат).`, 'Превышена сумма счёта', '⚠️');
+                    return;
+                }
+
+                if (order.status === 'deleted' && order.refundedToBalance > 0) {
+                    const clientObj = findClientForOrder(order);
+                    const diff = +(newAmt - oldAmt).toFixed(2);
+                    order.refundedToBalance = Math.max(0, +((Number(order.refundedToBalance) || 0) + diff).toFixed(2));
+                    if (clientObj) {
+                        syncClientBalance(clientObj);
+                        safeStorageSet('b2b_clients', clients);
+                    }
+                }
+
+                order.payments[editingPaymentCtx.paymentIdx] = _updatedPayObj;
+                recalcOrderAfterPaymentEdit(order);
+                safeStorageSet('b2b_orders', orders);
+                const cl = findClientForOrder(order);
+                if (cl) { syncClientBalance(cl); safeStorageSet('b2b_clients', clients); }
+            }
         } else if (editingPaymentCtx.mode === 'direct') {
             const c = clients[editingPaymentCtx.clientIdx];
             if (!c || !c.directPayments[editingPaymentCtx.directIdx]) return;
@@ -9651,10 +9720,15 @@ async function restoreSupplyToTransit(supplyId) {
                 : escapeHtml(item.clientName);
 
             let baseCell = '—';
+            let badgeCell = item.badge;
             if (item.orderId) {
-                baseCell = `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="openEditPaymentModal(${item.orderId}, ${item.paymentIdx})" title="Редактировать платёж">Счёт № ${escapeHtml(item.invoiceNum)}</a>`;
+                const _clickOrd = `openEditPaymentModal(${item.orderId}, ${item.paymentIdx})`;
+                baseCell = `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="${_clickOrd}" title="Редактировать или перенести платёж">Счёт № ${escapeHtml(item.invoiceNum)}</a>`;
+                badgeCell = `<span class="badge badge-green" role="button" tabindex="0" style="cursor:pointer;" onclick="${_clickOrd}" title="Редактировать или перенести платёж">Плат</span>`;
             } else if (item.kind === 'direct' && item.directIdx !== undefined) {
-                baseCell = `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="window.activeClientCardIdx=${item.clientIdx}; openEditDirectPaymentModal(${item.directIdx})" title="Редактировать предоплату">Предоплата по договору</a>`;
+                const _clickDir = `window.activeClientCardIdx=${item.clientIdx}; openEditDirectPaymentModal(${item.directIdx})`;
+                baseCell = `<a class="crm-doc-link-ok" href="javascript:void(0)" onclick="${_clickDir}" title="Редактировать или разнести предоплату">Предоплата по договору</a>`;
+                badgeCell = `<span class="badge" role="button" tabindex="0" style="background:#d1fae5; color:#065f46; cursor:pointer;" onclick="${_clickDir}" title="Редактировать или разнести предоплату">Предопл</span>`;
             } else if (item.kind === 'refund') {
                 baseCell = 'Возврат переплаты';
             }
@@ -9663,7 +9737,7 @@ async function restoreSupplyToTransit(supplyId) {
             const sumPrefix = item.isNegative ? '-' : (item.isOffset ? '' : '+');
 
             return `<tr>
-                <td>${item.badge}</td>
+                <td>${badgeCell}</td>
                 <td>${baseCell}</td>
                 <td class="crm-nowrap-sm">${escapeHtml(item.date)}</td>
                 <td>${clientCell}</td>
