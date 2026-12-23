@@ -6903,7 +6903,6 @@ async function restoreSupplyToTransit(supplyId) {
             '<nav class="crm-nav" style="margin-bottom: 10px;">' +
                 `<button type="button" id="crmBuyerLogoutBtn" data-buyer-only onclick="logoutBuyer()" style="display:none; color:#fca5a5;">${svgIco('<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>')}Сменить клиента / Выйти</button>` +
                 `<button type="button" data-page="admin-price" data-admin-only>${svgIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="8" y1="13" x2="16" y2="13"/>')}Прайс-лист</button>` +
-                `<button type="button" data-page="admin-logs" data-admin-only>${svgIco('<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/>')}Логи</button>` +
                 `<button type="button" data-page="admin-company" data-admin-only>${svgIco('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>')}Настройки</button>` +
             '</nav>' +
             '<div class="crm-side-switch" style="padding-bottom: 2px;"><button type="button" id="crmSwitchBuyer" class="is-active">Кабинет<br>покупателя</button><button type="button" id="crmSwitchAdmin">Кабинет<br>поставщика</button></div>' +
@@ -7244,11 +7243,33 @@ async function restoreSupplyToTransit(supplyId) {
             '</div>'
         );
 
-        const aLogs = makePage(adminPages, 'admin-logs', 'Логи действий', 'История создания, изменений, отгрузок, оплат и удалений документов');
-        aLogs.insertAdjacentHTML('beforeend',
-            '<div class="card">' +
+        const aCompany = makePage(adminPages, 'admin-company', 'Компания и настройки', 'Реквизиты, брендирование, параметры системы и логи действий');
+        {
+            const _acHead = aCompany.querySelector('.crm-page-heading');
+            if (_acHead) {
+                _acHead.style.display = 'flex';
+                _acHead.style.justifyContent = 'space-between';
+                _acHead.style.alignItems = 'center';
+                _acHead.style.gap = '12px';
+                _acHead.style.flexWrap = 'wrap';
+                const _lockBtn = document.createElement('button');
+                _lockBtn.type = 'button';
+                _lockBtn.className = 'btn btn-outline';
+                _lockBtn.style.cssText = 'white-space:nowrap; height:36px; padding:0 14px; font-size:13px;';
+                _lockBtn.innerHTML = '🔒 Заблокировать';
+                _lockBtn.title = 'Закрыть доступ к настройкам и логам до следующего ввода пароля';
+                _lockBtn.onclick = () => {
+                    window._crmSettingsUnlocked = false;
+                    navigate('admin-home');
+                    showNotice('Настройки и журнал логов заблокированы.', 'Заблокировано', '🔒');
+                };
+                _acHead.appendChild(_lockBtn);
+            }
+        }
+        aCompany.insertAdjacentHTML('beforeend',
+            '<div class="card" id="crmAuditLogsCard" style="margin-bottom:14px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
-                    '<h3 style="margin:0;">Журнал событий (аудит)</h3>' +
+                    '<h3 style="margin:0;">🧾 Логи действий (аудит)</h3>' +
                     '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
                         '<button type="button" class="btn btn-outline" onclick="exportAuditLogsExcel()" title="Выгрузить отфильтрованные логи в Excel">📊 Excel</button>' +
                         '<button type="button" class="btn btn-outline" style="color:var(--danger);" onclick="clearAuditLogsWithPass()" title="Очистить историю логов">🗑 Очистить</button>' +
@@ -7280,7 +7301,7 @@ async function restoreSupplyToTransit(supplyId) {
                         '<button type="button" class="btn btn-outline" onclick="resetAuditLogFilters()" style="white-space:nowrap;">↺ Сбросить</button>' +
                     '</div>' +
                     '<div id="auditLogsCountInfo" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;"></div>' +
-                    '<div style="overflow-x:auto;"><table><thead><tr>' +
+                    '<div style="overflow-x:auto; max-height:420px; overflow-y:auto;"><table><thead><tr>' +
                         '<th style="width:155px;">Дата и время</th>' +
                         '<th style="width:140px;">Кто</th>' +
                         '<th style="width:110px;">Раздел</th>' +
@@ -7293,8 +7314,6 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
             '</div>'
         );
-
-        const aCompany = makePage(adminPages, 'admin-company', 'Компания и настройки', 'Реквизиты, брендирование и параметры системы');
         aCompany.insertAdjacentHTML('beforeend',
             '<div class="card" id="crmJsonBackupCard" style="margin-bottom:14px; border:1px solid #cbd5e1; background:#f8fafd;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
@@ -7802,6 +7821,24 @@ async function restoreSupplyToTransit(supplyId) {
         }
 
                     function navigate(page) {
+            if (page === 'admin-company' && !window._crmSettingsUnlocked) {
+                (async () => {
+                    const pass = await showPrompt(
+                        'Введите пароль администратора для доступа к настройкам и логам действий.',
+                        'Защищённый раздел',
+                        'password',
+                        'Пароль администратора'
+                    );
+                    if (pass === null) return;
+                    if (!(await isValidAdminPass(pass))) {
+                        showNotice('Неверный пароль администратора!', 'Ошибка доступа', '🔒');
+                        return;
+                    }
+                    window._crmSettingsUnlocked = true;
+                    navigate('admin-company');
+                })();
+                return;
+            }
             const isAdmin = page.startsWith('admin-');
             document.body.classList.toggle('furnova-buyer', !isAdmin);
             const targetDomPage = page === 'admin-reserves' ? 'admin-journal' : page;
@@ -7831,7 +7868,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-client-card' && typeof renderClientCard === 'function') renderClientCard();
             if (page === 'admin-payments' && typeof renderPaymentsTable === 'function') renderPaymentsTable();
             if (page === 'admin-finance' && typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
-            if (page === 'admin-logs' && typeof renderAuditLogsTable === 'function') renderAuditLogsTable(true);
+            if (page === 'admin-company' && typeof renderAuditLogsTable === 'function') renderAuditLogsTable(true);
                         if (page === 'admin-suppliers') { window.activeSupplierCardIdx = null; if (typeof renderSuppliersTable === 'function') renderSuppliersTable(); }
             if (page === 'admin-supplier-card' && typeof renderSupplierCard === 'function') renderSupplierCard();
                         if (page === 'admin-supplies' && typeof setSupplyStatusFilter === 'function') setSupplyStatusFilter('all');
