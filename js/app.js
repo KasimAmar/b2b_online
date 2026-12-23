@@ -200,27 +200,67 @@ function _auditActionMeta(act) {
     return map[act] || { label: act || 'Действие', bg: '#f1f5f9', color: '#334155' };
 }
 
-function renderAuditLogsTable(resetLimit = false) {
+window._auditLogPage = 1;
+window._auditLogPageSize = 50;
+
+function setAuditLogPage(p) {
+    window._auditLogPage = Math.max(1, Number(p) || 1);
+    renderAuditLogsTable(false);
+}
+
+function setAuditLogPageSize(sz) {
+    window._auditLogPageSize = Number(sz) || 0;
+    window._auditLogPage = 1;
+    renderAuditLogsTable(false);
+}
+
+function renderAuditLogsTable(resetPage = false) {
     const tbody = document.getElementById('auditLogsTableBody');
     if (!tbody) return;
-    if (resetLimit) window._auditLogLimit = 50;
-    const limit = Number(window._auditLogLimit) || 50;
+    if (resetPage) window._auditLogPage = 1;
+    const pageSize = window._auditLogPageSize !== undefined ? Number(window._auditLogPageSize) : 50;
     const allLogs = getAuditLogs();
     const filtered = _getFilteredAuditLogs();
+    const totalItems = filtered.length;
+    const effectiveSize = pageSize > 0 ? pageSize : Math.max(1, totalItems);
+    const totalPages = pageSize > 0 ? (Math.ceil(totalItems / effectiveSize) || 1) : 1;
+    let curPage = Math.max(1, Number(window._auditLogPage) || 1);
+    if (curPage > totalPages) curPage = totalPages;
+    window._auditLogPage = curPage;
+    const startIdx = (curPage - 1) * effectiveSize;
+    const endIdx = pageSize > 0 ? Math.min(startIdx + effectiveSize, totalItems) : totalItems;
+
     const cntEl = document.getElementById('auditLogsCountInfo');
-    if (cntEl) cntEl.textContent = `Показано: ${Math.min(limit, filtered.length)} из ${filtered.length} (всего записей: ${allLogs.length})`;
+    if (cntEl) {
+        cntEl.textContent = totalItems === 0
+            ? `Записей не найдено (всего в журнале: ${allLogs.length})`
+            : `Показано ${startIdx + 1}–${endIdx} из ${totalItems} (всего в журнале: ${allLogs.length})`;
+    }
 
-    const moreBtn = document.getElementById('auditLogsMoreBtn');
-    if (moreBtn) moreBtn.style.display = filtered.length > limit ? 'inline-flex' : 'none';
+    const pager = document.getElementById('auditLogsPager');
+    if (pager) {
+        const sizeOpts = [25, 50, 100, 0].map(sz => `<option value="${sz}" ${pageSize === sz ? 'selected' : ''}>${sz === 0 ? 'Все' : sz}</option>`).join('');
+        const rangeText = totalItems === 0 ? 'Записи не найдены' : `Показано <strong>${startIdx + 1}–${endIdx}</strong> из <strong>${totalItems}</strong>`;
+        pager.innerHTML =
+            `<div class="crm-pager-left">` +
+                `<span>${rangeText}</span>` +
+                `<label class="crm-pager-size-wrap">Показывать: <select class="crm-pager-size" onchange="setAuditLogPageSize(this.value)">${sizeOpts}</select></label>` +
+            `</div>` +
+            `<div class="crm-pager-nav">` +
+                `<button type="button" class="btn btn-outline" ${curPage <= 1 ? 'disabled' : ''} onclick="setAuditLogPage(${curPage - 1})">← Назад</button>` +
+                `<span class="crm-pager-page">Стр. ${curPage} из ${totalPages}</span>` +
+                `<button type="button" class="btn btn-outline" ${curPage >= totalPages ? 'disabled' : ''} onclick="setAuditLogPage(${curPage + 1})">Вперед →</button>` +
+            `</div>`;
+    }
 
-    if (filtered.length === 0) {
+    if (totalItems === 0) {
         tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:var(--text-muted); padding:24px;">' +
             (allLogs.length === 0 ? 'Журнал пока пуст — новые действия (создание, изменение, отгрузка, удаление) будут записываться автоматически.' : 'По выбранным фильтрам записи не найдены.') +
             '</td></tr>';
         return;
     }
 
-    const slice = filtered.slice(0, limit);
+    const slice = pageSize > 0 ? filtered.slice(startIdx, endIdx) : filtered;
     tbody.innerHTML = slice.map(item => {
         const am = _auditActionMeta(item.action);
         const catLabel = _auditCategoryLabel(item.category);
@@ -7267,6 +7307,21 @@ async function restoreSupplyToTransit(supplyId) {
             }
         }
         aCompany.insertAdjacentHTML('beforeend',
+            '<div class="card" id="crmJsonBackupCard" style="margin-bottom:14px; border:1px solid #cbd5e1; background:#f8fafd;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
+                    '<div>' +
+                        '<h3 style="margin:0; font-size:15px;">💾 Резервное копирование базы (JSON)</h3>' +
+                        '<div id="crmLastBackupHint" style="font-size:12px; color:#64748b; margin-top:4px;">Сохраняйте копию базы на компьютер или телефон — защита от очистки браузера.</div>' +
+                    '</div>' +
+                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
+                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="exportFullJsonBackup()">💾 Скачать копию (JSON)</button>' +
+                        '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="triggerJsonBackupRestore()">📥 Восстановить из файла</button>' +
+                        '<input type="file" id="crmJsonBackupFileInput" accept=".json,application/json" style="display:none;" onchange="handleJsonBackupFileSelect(event)">' +
+                    '</div>' +
+                '</div>' +
+            '</div>'
+        );
+        aCompany.insertAdjacentHTML('beforeend',
             '<div class="card" id="crmAuditLogsCard" style="margin-bottom:14px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
                     '<h3 style="margin:0;">🧾 Логи действий (аудит)</h3>' +
@@ -7301,31 +7356,14 @@ async function restoreSupplyToTransit(supplyId) {
                         '<button type="button" class="btn btn-outline" onclick="resetAuditLogFilters()" style="white-space:nowrap;">↺ Сбросить</button>' +
                     '</div>' +
                     '<div id="auditLogsCountInfo" style="font-size:12px; color:var(--text-muted); margin-bottom:8px;"></div>' +
-                    '<div style="overflow-x:auto; max-height:420px; overflow-y:auto;"><table><thead><tr>' +
+                    '<div style="overflow-x:auto;"><table><thead><tr>' +
                         '<th style="width:155px;">Дата и время</th>' +
                         '<th style="width:140px;">Кто</th>' +
                         '<th style="width:110px;">Раздел</th>' +
                         '<th style="width:130px;">Действие</th>' +
                         '<th>Описание и детали</th>' +
                     '</tr></thead><tbody id="auditLogsTableBody"></tbody></table></div>' +
-                    '<div style="text-align:center; margin-top:12px;">' +
-                        '<button type="button" id="auditLogsMoreBtn" class="btn btn-outline" style="display:none;" onclick="showMoreAuditLogs()">Показать ещё 100</button>' +
-                    '</div>' +
-                '</div>' +
-            '</div>'
-        );
-        aCompany.insertAdjacentHTML('beforeend',
-            '<div class="card" id="crmJsonBackupCard" style="margin-bottom:14px; border:1px solid #cbd5e1; background:#f8fafd;">' +
-                '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">' +
-                    '<div>' +
-                        '<h3 style="margin:0; font-size:15px;">💾 Резервное копирование базы (JSON)</h3>' +
-                        '<div id="crmLastBackupHint" style="font-size:12px; color:#64748b; margin-top:4px;">Сохраняйте копию базы на компьютер или телефон — защита от очистки браузера.</div>' +
-                    '</div>' +
-                    '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
-                        '<button type="button" class="btn btn-success" style="padding:8px 14px; font-size:13px;" onclick="exportFullJsonBackup()">💾 Скачать копию (JSON)</button>' +
-                        '<button type="button" class="btn btn-outline" style="padding:8px 14px; font-size:13px;" onclick="triggerJsonBackupRestore()">📥 Восстановить из файла</button>' +
-                        '<input type="file" id="crmJsonBackupFileInput" accept=".json,application/json" style="display:none;" onchange="handleJsonBackupFileSelect(event)">' +
-                    '</div>' +
+                    '<div id="auditLogsPager" class="crm-pager-bar" style="margin-top:12px;"></div>' +
                 '</div>' +
             '</div>'
         );
