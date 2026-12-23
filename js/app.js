@@ -7179,12 +7179,12 @@ async function restoreSupplyToTransit(supplyId) {
                     '<table>' +
                         '<thead><tr>' +
                             '<th style="width:75px;">Вид</th>' +
-                            '<th>Счёт / Основание</th>' +
-                            '<th>Дата</th>' +
-                            '<th>Покупатель</th>' +
-                            '<th>Док. / п/п</th>' +
-                            '<th class="crm-text-right">Сумма, BYN</th>' +
-                            '<th>Примечание</th>' +
+                            '<th style="width:130px; white-space:nowrap;">Счёт / Основание</th>' +
+                            '<th style="width:98px; white-space:nowrap;">Дата</th>' +
+                            '<th style="min-width:240px; width:26%;">Покупатель</th>' +
+                            '<th style="width:108px; white-space:nowrap;">Док. / п/п</th>' +
+                            '<th class="crm-text-right" style="width:128px; white-space:nowrap;">Сумма, BYN</th>' +
+                            '<th style="width:18%; max-width:220px;">Примечание</th>' +
                         '</tr></thead>' +
                         '<tbody id="paymentsTableBody"></tbody>' +
                     '</table>' +
