@@ -7737,10 +7737,10 @@ async function restoreSupplyToTransit(supplyId) {
                     '<h3 style="margin:0; font-size:15px;">1. Счета на резерве, под заказ и аннулированные</h3>' +
                     `<span class="crm-fs-13">Активные счета: <strong style="color:var(--primary); font-size:15px;">${activeBillsSum.toFixed(2)}${BYN_ICON}</strong></span>` +
                 '</div>' +
-                '<div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
                         '<thead><tr><th style="width:70px;">Сост.</th><th>Счет</th><th>Дата сч.</th><th class="crm-text-right">Сумма с НДС, BYN</th><th class="crm-text-right">Оплачено, BYN</th><th>Примечание</th><th class="crm-text-right">Действия</th></tr></thead>' +
-                        `<tbody>${topRowsHtml || '<tr><td class="crm-table-empty" colspan="7">Нет счетов на резерве или аннулированных</td></tr>'}</tbody>` +
+                        `<tbody id="clientCardTopTableBody">${topRowsHtml || '<tr><td class="crm-table-empty" colspan="7">Нет счетов на резерве или аннулированных</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
             '</div>' +
@@ -7748,18 +7748,26 @@ async function restoreSupplyToTransit(supplyId) {
                 '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
                     '<h3 style="margin:0; font-size:15px;">2. Отгруженные накладные и платежи (Движение по контрагенту)</h3>' +
                 '</div>' +
-                '<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
                     '<table>' +
                         '<thead><tr><th style="width:65px;">Вид</th><th>Счет</th><th>Док. / ТТН</th><th>Дата док.</th><th class="crm-text-right">Приход (оплаты), BYN</th><th class="crm-text-right">Расход (отгрузки), BYN</th><th class="crm-text-right">Долг по счёту, BYN</th><th>Примечание</th><th></th></tr></thead>' +
-                        `<tbody>${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="9">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
+                        `<tbody id="clientCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="9">Отгрузок и платежей пока нет</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
-                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">' +
+                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px; margin-top:12px;">' +
                     `<span>Приход: <strong class="crm-success">${totalPrihod.toFixed(2)}${BYN_ICON}</strong></span>` +
                     `<span>Расход: <strong style="color:#2C2C2C;">${totalRashod.toFixed(2)}${BYN_ICON}</strong></span>` +
                     `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
                 '</div>' +
             '</div>';
+        if (window._lastClientCardPagerIdx !== idx) {
+            window._lastClientCardPagerIdx = idx;
+            const _pages = ensureCrmTablePages();
+            _pages.clientCardTop = 1;
+            _pages.clientCardLedger = 1;
+        }
+        applyTablePagination('clientCardTopTableBody', 'clientCardTop');
+        applyTablePagination('clientCardLedgerTableBody', 'clientCardLedger');
     }
 
     function _todayIsoDate() {
@@ -9947,10 +9955,10 @@ async function restoreSupplyToTransit(supplyId) {
                     '<h3 style="margin:0; font-size:15px;">1. Заказы поставщику в пути и аннулированные</h3>' +
                     `<span class="crm-fs-13">Заказы в пути: <strong style="color:var(--primary); font-size:15px;">${inTransitSum.toFixed(2)} ${curr}</strong></span>` +
                 '</div>' +
-                '<div style="max-height:240px; overflow-y:auto; border:1px solid var(--border); border-radius:8px;">' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px;">' +
                     '<table>' +
                         '<thead><tr><th style="width:70px;">Сост.</th><th>Накладная</th><th>Дата</th><th class="crm-text-right">Сумма, ${curr}</th><th class="crm-text-right">Оплачено, ${curr}</th><th>Примечание</th><th class="crm-text-right">Действия</th></tr></thead>' +
-                        `<tbody>${topRowsHtml || '<tr><td class="crm-table-empty" colspan="7">Нет заказов в пути или аннулированных</td></tr>'}</tbody>` +
+                        `<tbody id="supplierCardTopTableBody">${topRowsHtml || '<tr><td class="crm-table-empty" colspan="7">Нет заказов в пути или аннулированных</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
             '</div>' +
@@ -9958,18 +9966,26 @@ async function restoreSupplyToTransit(supplyId) {
                 '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">' +
                     '<h3 style="margin:0; font-size:15px;">2. Приходные накладные и оплаты (Движение по поставщику)</h3>' +
                 '</div>' +
-                '<div style="max-height:270px; overflow-y:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
+                '<div style="overflow-x:auto; border:1px solid var(--border); border-radius:8px; margin-bottom:12px;">' +
                     '<table>' +
                         '<thead><tr><th style="width:65px;">Вид</th><th>Документ</th><th>Док. / п/п</th><th>Дата док.</th><th class="crm-text-right">Оплачено нами, ${curr}</th><th class="crm-text-right">Приход товара, ${curr}</th><th>Примечание</th><th></th></tr></thead>' +
-                        `<tbody>${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="8">Приходных накладных и оплат пока нет</td></tr>'}</tbody>` +
+                        `<tbody id="supplierCardLedgerTableBody">${bottomRowsHtml || '<tr><td class="crm-table-empty" colspan="8">Приходных накладных и оплат пока нет</td></tr>'}</tbody>` +
                     '</table>' +
                 '</div>' +
-                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px;">' +
+                '<div style="display:flex; justify-content:flex-end; align-items:center; gap:24px; flex-wrap:wrap; background:#f8fafd; padding:10px 16px; border-radius:10px; border:1px solid var(--border); font-size:14px; margin-top:12px;">' +
                     `<span>Оплачено: <strong class="crm-success">${totalPaidOut.toFixed(2)} ${curr}</strong></span>` +
                     `<span>Поставлено: <strong style="color:#2C2C2C;">${totalReceivedIn.toFixed(2)} ${curr}</strong></span>` +
                     `<span style="font-size:15px;">Сальдо: <strong>${saldoLabel}</strong></span>` +
                 '</div>' +
             '</div>';
+        if (window._lastSupplierCardPagerIdx !== idx) {
+            window._lastSupplierCardPagerIdx = idx;
+            const _pages = ensureCrmTablePages();
+            _pages.supplierCardTop = 1;
+            _pages.supplierCardLedger = 1;
+        }
+        applyTablePagination('supplierCardTopTableBody', 'supplierCardTop');
+        applyTablePagination('supplierCardLedgerTableBody', 'supplierCardLedger');
     }
     async function receiveSupplyToStock(supplyId) {
         const sup = supplies.find(x => x.id === supplyId);
@@ -13279,7 +13295,11 @@ let editingSupplyDraft = null;
         orders: { tbodyId: 'ordersTableBody' },
         payments: { tbodyId: 'paymentsTableBody' },
         suppliers: { tbodyId: 'suppliersTableBody' },
-        supplies: { tbodyId: 'suppliesTableBody' }
+        supplies: { tbodyId: 'suppliesTableBody' },
+        clientCardTop: { tbodyId: 'clientCardTopTableBody' },
+        clientCardLedger: { tbodyId: 'clientCardLedgerTableBody' },
+        supplierCardTop: { tbodyId: 'supplierCardTopTableBody' },
+        supplierCardLedger: { tbodyId: 'supplierCardLedgerTableBody' }
     };
 
     function applyTablePagination(tbodyId, key) {
