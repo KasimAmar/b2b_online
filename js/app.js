@@ -6933,7 +6933,6 @@ async function restoreSupplyToTransit(supplyId) {
             `<button type="button" data-page="admin-catalog" data-admin-only>${svgIco('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>')}Каталог</button>` +
             `<button type="button" data-page="admin-clients" data-admin-only>${svgIco('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>')}Клиенты</button>` +
             `<button type="button" data-page="admin-journal" data-admin-only>${svgIco('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>')}Заказы</button>` +
-            `<button type="button" data-page="admin-payments" data-admin-only>${svgIco('<rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>')}Платежи</button>` +
             `<button type="button" data-page="admin-finance" data-admin-only>${svgIco('<path d="M12 1v22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>')}Финансы</button>` +
             `<button type="button" data-page="admin-suppliers" data-admin-only>${svgIco('<path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/>')}Поставщики</button>` +
             `<button type="button" data-page="admin-supplies" data-admin-only>${svgIco('<rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>')}Поставки</button>` +
@@ -7139,10 +7138,10 @@ async function restoreSupplyToTransit(supplyId) {
 
                 const aJournal = makePage(adminPages, 'admin-journal', 'Заказы и резервы', 'Контроль заказов, оплат и сроков резервирования');
                         const aPayments = makePage(adminPages, 'admin-payments', 'Платежи', 'Журнал поступлений, авансов и возвратов по всем клиентам');
-        const aFinance = makePage(adminPages, 'admin-finance', 'Финансы', 'Расчётные счета (BYN / EUR / RUB), операционные расходы и чистая прибыль');
-        aFinance.insertAdjacentHTML('beforeend', '<div id="adminFinanceRoot"></div>');
+        const aFinance = makePage(adminPages, 'admin-finance', 'Финансы', 'Расчётные счета (BYN / EUR / RUB), переводы, платежи и чистая прибыль');
+        aFinance.insertAdjacentHTML('beforeend', '<div id="adminFinanceRoot"></div><div id="crmPaymentsEmbeddedSlot" style="margin-top:14px;"></div>');
                aPayments.insertAdjacentHTML('beforeend',
-            '<div class="card">' +
+            '<div class="card" id="crmPaymentsCard">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">' +
                     '<div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">' +
                         '<h3 style="margin:0;">Журнал платежей</h3>' +
@@ -7193,7 +7192,12 @@ async function restoreSupplyToTransit(supplyId) {
                 '</div>' +
             '</div>'
         );
-                const aSuppliers = makePage(adminPages, 'admin-suppliers', 'Поставщики', 'Управление поставщиками, условиями закупок и взаиморасчётами');
+                {
+            const _payCardEl = document.getElementById('crmPaymentsCard');
+            const _paySlotEl = document.getElementById('crmPaymentsEmbeddedSlot');
+            if (_payCardEl && _paySlotEl) _paySlotEl.appendChild(_payCardEl);
+        }
+        const aSuppliers = makePage(adminPages, 'admin-suppliers', 'Поставщики', 'Управление поставщиками, условиями закупок и взаиморасчётами');
         aSuppliers.insertAdjacentHTML('beforeend',
             '<div class="card">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">' +
@@ -7904,7 +7908,11 @@ async function restoreSupplyToTransit(supplyId) {
             if (page === 'admin-catalog') renderAdminCatalogView();
             if (page === 'admin-clients') { window.activeClientCardIdx = null; renderClientsTable(); }
             if (page === 'admin-client-card' && typeof renderClientCard === 'function') renderClientCard();
-            if (page === 'admin-payments' && typeof renderPaymentsTable === 'function') renderPaymentsTable();
+            if (page === 'admin-payments') {
+                if (typeof _finTab !== 'undefined') _finTab = 'accounts';
+                navigate('admin-finance');
+                return;
+            }
             if (page === 'admin-finance' && typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
             if (page === 'admin-company' && typeof renderAuditLogsTable === 'function') renderAuditLogsTable(true);
                         if (page === 'admin-suppliers') { window.activeSupplierCardIdx = null; if (typeof renderSuppliersTable === 'function') renderSuppliersTable(); }
@@ -17100,6 +17108,15 @@ function onFinanceFilterChange() {
 }
 
 function renderAdminFinancePage() {
+    const _paySlot = document.getElementById('crmPaymentsEmbeddedSlot');
+    if (_paySlot) {
+        if (_finTab === 'accounts') {
+            _paySlot.style.display = 'block';
+            if (typeof renderPaymentsTable === 'function') renderPaymentsTable();
+        } else {
+            _paySlot.style.display = 'none';
+        }
+    }
     const root = document.getElementById('adminFinanceRoot');
     if (!root) return;
     const { accounts, expenses, transfers } = ensureFinanceState();
