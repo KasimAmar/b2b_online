@@ -4227,13 +4227,46 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         renderAdminOrderEditor();
         document.getElementById('orderModal').style.display = 'flex';
     }
+    function _toDayStartTs(dateStr) {
+        const ts = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(dateStr, 0) : 0;
+        if (!ts) return 0;
+        const dt = new Date(ts);
+        return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 0, 0, 0, 0).getTime();
+    }
+
+    function _getBatchesForDraft(sku, d) {
+        const all = (typeof getAvailableSupplyBatchesForSku === 'function')
+            ? getAvailableSupplyBatchesForSku(sku, d ? d.orderId : undefined)
+            : [];
+        if (!d || all.length === 0) return all;
+        const refDateStr = d.shippedAt || '';
+        const refDayTs = refDateStr ? _toDayStartTs(refDateStr) : 0;
+        const filtered = refDayTs > 0
+            ? all.filter(b => {
+                const bDayTs = _toDayStartTs(b.date || '');
+                return !bDayTs || bDayTs <= refDayTs;
+            })
+            : all.slice();
+        return filtered.sort((a, b) => {
+            const ta = _toDayStartTs(a.date || '') || 0;
+            const tb = _toDayStartTs(b.date || '') || 0;
+            if (ta !== tb) return ta - tb;
+            return (Number(a.supplyId) || 0) - (Number(b.supplyId) || 0);
+        });
+    }
+
+    function onDraftShipDateChange(isoVal) {
+        if (!editingOrderDraft) return;
+        syncDraftMetaFromInputs();
+        editingOrderDraft.shippedAt = isoVal ? (_isoDateToRu(isoVal) || '') : '';
+        renderAdminOrderEditor();
+    }
+
     function onDraftItemSupplyChange(idx, supplyId) {
         const d = editingOrderDraft;
         if (!d || !d.items || !d.items[idx]) return;
         const it = d.items[idx];
-        const batches = (typeof getAvailableSupplyBatchesForSku === 'function')
-            ? getAvailableSupplyBatchesForSku(it.sku, d.orderId)
-            : [];
+        const batches = _getBatchesForDraft(it.sku, d);
         const b = batches.find(x => String(x.supplyId) === String(supplyId));
         const activeQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
         if (!b) {
@@ -4258,9 +4291,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const it = d.items[idx];
         const activeQty = d.isShipped ? (Number(it.qty) || 0) : (Number(it.reqQty) || 0);
         if (activeQty < 2) return;
-        const batches = (typeof getAvailableSupplyBatchesForSku === 'function')
-            ? getAvailableSupplyBatchesForSku(it.sku, d.orderId)
-            : [];
+        const batches = _getBatchesForDraft(it.sku, d);
         if (batches.length < 2) return;
         const curSid = (Array.isArray(it.batchAllocations) && it.batchAllocations[0])
             ? String(it.batchAllocations[0].supplyId)
@@ -4372,9 +4403,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     `<strong style="display:block; color:#0f172a; font-size:12.5px; line-height:1.25;">${escapeHtml(it.sku)}</strong>` +
                     `<div title="${escapeHtml(it.name)}" style="font-size:11.5px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; margin-top:2px; cursor:help;">${escapeHtml(it.name)}</div>` +
                     `${(() => {
-                        const _batches = (typeof getAvailableSupplyBatchesForSku === 'function')
-                            ? getAvailableSupplyBatchesForSku(it.sku, d.orderId)
-                            : [];
+                        const _batches = _getBatchesForDraft(it.sku, d);
                         const _allocs = Array.isArray(it.batchAllocations) ? it.batchAllocations : [];
                         if (isReadOnly || _batches.length === 0) {
                             if (_allocs.length === 0) return '';
@@ -4387,8 +4416,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                             const _lbl = _b.gtdNum ? ('ГТД ' + _b.gtdNum) : ('Приход ' + _b.docNum);
                             return `<div style="margin-top:3px; font-size:10px; color:#64748b; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px;" title="${escapeHtml(_lbl + ' • ' + (_b.date || '') + ' • ост. ' + _b.remainingQty)}">${escapeHtml(_lbl)} • ост. ${_b.remainingQty}</div>`;
                         }
-                        const _selSid = (_allocs[0] && _allocs[0].supplyId !== undefined)
-                            ? String(_allocs[0].supplyId)
+                        const _savedSid = (_allocs[0] && _allocs[0].supplyId !== undefined) ? String(_allocs[0].supplyId) : '';
+                        const _selSid = (_savedSid && _batches.some(x => String(x.supplyId) === _savedSid))
+                            ? _savedSid
                             : String((_batches.find(x => x.remainingQty > 0) || _batches[0]).supplyId);
                         const _opts = _batches.map(b => {
                             const _txt = (b.gtdNum ? ('ГТД ' + b.gtdNum) : b.docNum) + (b.date ? ' • ' + b.date : '') + ' • ост. ' + b.remainingQty;
@@ -4481,7 +4511,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Номер счёта</label><input type="text" id="draftInvNumInput" value="${escapeHtml(String(d.invoiceNum ?? ''))}" ${disAttr} placeholder="№ счёта" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px;"></div>` +
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата счёта</label><input type="date" id="draftDateInput" value="${escapeHtml(_ruDateToIso(d.date || ''))}" ${disAttr} style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;"></div>` +
                             `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">№ ТТН / Накладной${d.isShipped ? ' *' : ''}</label><input type="text" id="draftTtnInput" value="${escapeHtml(d.ttnNumber)}" ${disAttr} placeholder="№ ТТН" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px;${d.isShipped && !String(d.ttnNumber || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
-                            `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата отгрузки${d.isShipped ? ' *' : ''}</label><input type="date" id="draftShipDateInput" value="${escapeHtml(_ruDateToIso(d.shippedAt || ''))}" ${disAttr} style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;${d.isShipped && !String(d.shippedAt || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
+                            `<div><label style="font-size:10.5px; margin-bottom:2px; color:var(--text-muted);">Дата отгрузки${d.isShipped ? ' *' : ''}</label><input type="date" id="draftShipDateInput" value="${escapeHtml(_ruDateToIso(d.shippedAt || ''))}" ${disAttr} onchange="onDraftShipDateChange(this.value)" style="min-height:30px; height:30px; padding:0 6px; font-size:12.5px;${d.isShipped && !String(d.shippedAt || '').trim() ? ' border-color:#d97706;' : ''}"></div>` +
                             (d.currency !== 'BYN'
                                 ? `<div><label style="font-size:10.5px; margin-bottom:2px; color:#92400e;" title="Фиксированный курс ${escapeHtml(d.currency)} → BYN на дату отгрузки для стабильного P&L">Курс → BYN (P&L)</label><input type="number" step="0.0001" id="draftPnlRateInput" value="${d.pnlRateToByn ? escapeHtml(String(d.pnlRateToByn)) : ''}" ${disAttr} placeholder="${escapeHtml(String(d.currency === 'RUB' ? (settings.rubRate || 0.0366) : (settings.eurRate || 3.5)))}" style="min-height:30px; height:30px; padding:0 8px; font-size:12.5px; border-color:#e7d5a8;"></div>`
                                 : '') +
