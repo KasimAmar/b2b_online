@@ -11077,10 +11077,10 @@ let editingSupplyDraft = null;
                 `<td><strong>${escapeHtml(it.sku)}</strong></td>` +
                 `<td style="max-width:260px;">${escapeHtml(it.name)}</td>` +
                 `<td class="crm-text-center">${escapeHtml(it.unit)}${getProductPackQty(it.sku) > 0 ? `<div style="font-size:10px; color:#64748b; margin-top:2px;" title="Норма упаковки">уп: ${getProductPackQty(it.sku)}</div>` : ''}</td>` +
-                `<td class="crm-text-center"><input type="number" id="draftSupReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${reqStyle}"></td>` +
-                `<td class="crm-text-center"><input type="number" id="draftSupQty_${i}" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" onkeydown="handleDraftQtyEnter(event, true)" style="${recStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftSupReqQty_${i}" min="0" value="${it.reqQty}" ${reqDisAttr} onchange="updateDraftSupplyReqQty(${i}, this.value)" onkeydown="handleDraftSupFieldEnter(event, 'qty', ${i})" style="${reqStyle}"></td>` +
+                `<td class="crm-text-center"><input type="number" id="draftSupQty_${i}" min="0" value="${isReceived ? it.qty : ''}" placeholder="—" ${recDisAttr} onchange="updateDraftSupplyQty(${i}, this.value)" onkeydown="handleDraftSupFieldEnter(event, 'qty', ${i})" style="${recStyle}"></td>` +
                 `<td style="text-align:center; cursor:pointer; user-select:none;" title="Двойной клик — движение по артикулу" ondblclick="openSkuMovementModal('${escapeJsStr(it.sku)}')"><span class="badge badge-green" style="font-size:11px;">${stockNow}</span></td>` +
-                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftSupCost_${i}" step="0.001" min="0" value="${it.cost.toFixed(3)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" onkeydown="handleDraftSupCostKey(event, ${i})" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
+                `<td style="text-align:right; white-space:nowrap;"><input type="number" id="draftSupCost_${i}" step="0.001" min="0" value="${it.cost.toFixed(3)}" ${disAttr} onchange="updateDraftSupplyCost(${i}, this.value)" onkeydown="handleDraftSupFieldEnter(event, 'cost', ${i})" style="width:92px; min-height:30px; padding:3px 6px; text-align:right; font-weight:700; color:var(--primary);"></td>` +
                 `<td style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)} ${curr}</td>` +
                 `<td class="crm-text-center">${!isLocked ? `<button type="button" onclick="removeDraftSupplyItem(${i})" style="background:none; border:none; color:var(--danger); cursor:pointer; font-weight:bold;" title="Удалить строку">✕</button>` : ''}</td>` +
             `</tr>`;
@@ -11118,11 +11118,25 @@ let editingSupplyDraft = null;
                     `</div>` +
                 `</div>` +
             `</div>` +
-            (!isLocked ? buildProductComboHtml('supplyAddCombo', 'Начните вводить артикул или название...', true) : '') +
-            `<div id="supplyDetailScrollWrap" style="max-height: 36vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
+            `<div id="supplyDetailScrollWrap" style="max-height: 42vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px;">` +
                 `<table class="crm-fs-12">` +
                     `<thead><tr><th style="width:36px; text-align:center;">№</th><th>Артикул</th><th>Наименование</th><th class="crm-text-center">Ед.</th><th class="crm-text-center">Заказ</th><th class="crm-text-center">Приход</th><th class="crm-text-center">На складе</th><th class="crm-text-right">Цена, ${curr}</th><th class="crm-text-right">Сумма, ${curr}</th><th style="width:32px;"></th></tr></thead>` +
-                    `<tbody>${rowsHtml || '<tr><td colspan="10" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в поставке</td></tr>'}</tbody>` +
+                    `<tbody>${rowsHtml}${(!isLocked && !isReceived && (d.items.length === 0 || d._showNewRow)) ? `<tr>` +
+                        `<td style="text-align:center; color:var(--text-muted);">${d.items.length + 1}</td>` +
+                        `<td colspan="2"><input type="text" id="inlineSupNewSkuInput" autocomplete="off" placeholder="Артикул или название..." ` +
+                            `onfocus="openInlineSupSkuDrop(this)" ` +
+                            `oninput="openInlineSupSkuDrop(this)" ` +
+                            `onkeydown="handleInlineSupSkuKey(event)" ` +
+                            `onblur="closeInlineSupSkuDropDelayed()" ` +
+                            `style="width:100%; max-width:360px; min-height:30px; height:30px; padding:3px 8px; font-size:12.5px; border:1px solid #cbd5e1; border-radius:6px; background:#fff;"></td>` +
+                        `<td class="crm-text-center" style="color:var(--text-muted);">—</td>` +
+                        `<td class="crm-text-center"><input type="text" disabled style="width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td class="crm-text-center"><input type="text" disabled placeholder="—" style="width:70px; min-height:30px; padding:3px 6px; text-align:center; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td style="text-align:center; color:var(--text-muted);">—</td>` +
+                        `<td style="text-align:right;"><input type="text" disabled style="width:92px; min-height:30px; padding:3px 6px; background:#f8fafc; border-color:#e2e8f0;"></td>` +
+                        `<td style="text-align:right; color:var(--text-muted);"></td>` +
+                        `<td></td>` +
+                    `</tr>` : (!rowsHtml ? '<tr><td colspan="10" style="text-align:center; padding:14px; color:var(--text-muted);">Нет позиций в поставке</td></tr>' : '')}</tbody>` +
                 `</table>` +
             `</div>` +
             `<div><label style="font-size:11px; margin-bottom:2px;">Примечание к поставке</label><input type="text" id="draftSupNote" value="${escapeHtml(d.note)}" ${disAttr} placeholder="Комментарий, номер машины, ГТД..." style="min-height:34px; font-size:13px;"></div>`;
@@ -11194,6 +11208,195 @@ let editingSupplyDraft = null;
         syncDraftSupplyMeta();
         editingSupplyDraft.items.splice(idx, 1);
         renderSupplyDetailEditor();
+    }
+
+    var _inlineSupSkuState = { items: [], idx: 0 };
+
+    function _getInlineSupSkuDropEl() {
+        let el = document.getElementById('crmInlineSupSkuDrop');
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'crmInlineSupSkuDrop';
+            el.style.cssText = 'position:fixed; z-index:99999; background:#fff; border:1px solid #cbd5e1; border-radius:8px; box-shadow:0 10px 28px rgba(15,23,42,0.16); max-height:280px; overflow-y:auto; display:none; min-width:340px;';
+            document.body.appendChild(el);
+        }
+        return el;
+    }
+
+    function _positionInlineSupSkuDrop(inp) {
+        const drop = _getInlineSupSkuDropEl();
+        if (!inp) return;
+        const r = inp.getBoundingClientRect();
+        const maxW = Math.min(540, window.innerWidth - 24);
+        const left = Math.max(12, Math.min(r.left, window.innerWidth - maxW - 12));
+        const spaceBelow = window.innerHeight - r.bottom - 12;
+        drop.style.left = left + 'px';
+        drop.style.width = Math.max(r.width, 420) + 'px';
+        drop.style.maxWidth = maxW + 'px';
+        if (spaceBelow >= 180 || spaceBelow >= r.top) {
+            drop.style.top = (r.bottom + 4) + 'px';
+            drop.style.bottom = 'auto';
+        } else {
+            drop.style.top = 'auto';
+            drop.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+        }
+    }
+
+    function _renderInlineSupSkuDrop() {
+        const drop = _getInlineSupSkuDropEl();
+        const items = _inlineSupSkuState.items || [];
+        if (items.length === 0) {
+            drop.innerHTML = '<div style="padding:10px 12px; font-size:12px; color:#64748b;">Товар не найден</div>';
+            drop.style.display = 'block';
+            return;
+        }
+        drop.innerHTML = items.map((it, idx) => {
+            const act = idx === _inlineSupSkuState.idx;
+            const bg = act ? '#eff6ff' : '#fff';
+            const stColor = it.stock > 0 ? '#065f46' : '#64748b';
+            return `<div data-inline-sup-idx="${idx}" ` +
+                `onmouseenter="_inlineSupSkuState.idx=${idx}; _renderInlineSupSkuDropHighlight();" ` +
+                `onmousedown="event.preventDefault(); selectInlineSupSku(${idx});" ` +
+                `style="display:flex; align-items:center; gap:8px; padding:7px 10px; font-size:12px; cursor:pointer; background:${bg}; border-bottom:1px solid #f1f5f9;">` +
+                `<strong style="color:#0f172a; white-space:nowrap;">${escapeHtml(it.sku)}</strong>` +
+                `<span style="color:#475569; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(it.name)}</span>` +
+                `<span style="font-size:11px; color:${stColor}; white-space:nowrap;">ост: ${it.stock}</span>` +
+            `</div>`;
+        }).join('');
+        drop.style.display = 'block';
+    }
+
+    function _renderInlineSupSkuDropHighlight() {
+        const drop = document.getElementById('crmInlineSupSkuDrop');
+        if (!drop) return;
+        drop.querySelectorAll('[data-inline-sup-idx]').forEach(node => {
+            const idx = Number(node.getAttribute('data-inline-sup-idx'));
+            node.style.background = idx === _inlineSupSkuState.idx ? '#eff6ff' : '#fff';
+        });
+    }
+
+    function openInlineSupSkuDrop(inp) {
+        if (!inp) return;
+        const items = getFilteredComboProducts(inp.value, true);
+        _inlineSupSkuState.items = items;
+        _inlineSupSkuState.idx = items.length > 0 ? 0 : -1;
+        _positionInlineSupSkuDrop(inp);
+        _renderInlineSupSkuDrop();
+    }
+
+    function closeInlineSupSkuDrop() {
+        const drop = document.getElementById('crmInlineSupSkuDrop');
+        if (drop) drop.style.display = 'none';
+    }
+
+    function closeInlineSupSkuDropDelayed() {
+        setTimeout(closeInlineSupSkuDrop, 160);
+    }
+
+    function handleInlineSupSkuKey(e) {
+        const drop = _getInlineSupSkuDropEl();
+        const isOpen = drop.style.display === 'block';
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!isOpen) { openInlineSupSkuDrop(e.target); return; }
+            if (!_inlineSupSkuState.items.length) return;
+            _inlineSupSkuState.idx = Math.min(_inlineSupSkuState.items.length - 1, _inlineSupSkuState.idx + 1);
+            _renderInlineSupSkuDropHighlight();
+            const act = drop.querySelector(`[data-inline-sup-idx="${_inlineSupSkuState.idx}"]`);
+            if (act) act.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (!isOpen) { openInlineSupSkuDrop(e.target); return; }
+            if (!_inlineSupSkuState.items.length) return;
+            _inlineSupSkuState.idx = Math.max(0, _inlineSupSkuState.idx - 1);
+            _renderInlineSupSkuDropHighlight();
+            const act = drop.querySelector(`[data-inline-sup-idx="${_inlineSupSkuState.idx}"]`);
+            if (act) act.scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Enter') {
+            if (!isOpen) return;
+            e.preventDefault();
+            if (!_inlineSupSkuState.items.length) return;
+            selectInlineSupSku(_inlineSupSkuState.idx >= 0 ? _inlineSupSkuState.idx : 0);
+        } else if (e.key === 'Escape') {
+            if (isOpen) { e.preventDefault(); closeInlineSupSkuDrop(); }
+        }
+    }
+
+    function selectInlineSupSku(idx) {
+        const it = _inlineSupSkuState.items && _inlineSupSkuState.items[idx];
+        if (!it || !editingSupplyDraft) return;
+        closeInlineSupSkuDrop();
+        editingSupplyDraft._showNewRow = false;
+        const sku = it.sku;
+        addDraftSupplyItem({ value: sku });
+        setTimeout(() => {
+            const d = editingSupplyDraft;
+            if (!d || !Array.isArray(d.items)) return;
+            const rowIdx = d.items.length - 1;
+            const isRec = d.status === 'received';
+            const qtyEl = document.getElementById((isRec ? 'draftSupQty_' : 'draftSupReqQty_') + rowIdx);
+            if (qtyEl && !qtyEl.disabled) {
+                qtyEl.focus();
+                if (typeof qtyEl.select === 'function') qtyEl.select();
+                qtyEl.scrollIntoView({ block: 'nearest' });
+            }
+        }, 25);
+    }
+
+    function handleDraftSupFieldEnter(e, field, idx) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const el = e.target;
+        const id = el ? (el.id || '') : '';
+        const val = el ? String(el.value || '') : '';
+
+        if (field === 'cost') {
+            const alreadyConfirmed = window._crmSupCostConfirmed && window._crmSupCostConfirmed.id === id && window._crmSupCostConfirmed.val === val;
+            if (alreadyConfirmed) {
+                window._crmSupCostConfirmed = null;
+                if (!editingSupplyDraft || editingSupplyDraft.status === 'received') return;
+                setTimeout(() => {
+                    if (editingSupplyDraft && editingSupplyDraft.status !== 'received' && !editingSupplyDraft._showNewRow) {
+                        editingSupplyDraft._showNewRow = true;
+                        renderSupplyDetailEditor();
+                    }
+                    const nextEl = document.getElementById('inlineSupNewSkuInput') || document.getElementById('supplyAddComboInput');
+                    if (nextEl && !nextEl.disabled) {
+                        nextEl.focus();
+                        if (typeof nextEl.scrollIntoView === 'function') nextEl.scrollIntoView({ block: 'nearest' });
+                    }
+                }, 20);
+                return;
+            }
+            window._crmSupCostConfirmed = { id, val };
+            if (el) {
+                if (typeof el.onchange === 'function') el.onchange();
+                else el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            setTimeout(() => {
+                const sameEl = id ? document.getElementById(id) : null;
+                if (sameEl && !sameEl.disabled) {
+                    sameEl.focus();
+                    if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(sameEl);
+                    window._crmSupCostConfirmed = { id, val: String(sameEl.value || '') };
+                }
+            }, 30);
+            return;
+        }
+
+        window._crmSupCostConfirmed = null;
+        if (el) {
+            if (typeof el.onchange === 'function') el.onchange();
+            else el.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        setTimeout(() => {
+            const nextEl = document.getElementById('draftSupCost_' + idx);
+            if (nextEl && !nextEl.disabled) {
+                nextEl.focus();
+                if (typeof nextEl.select === 'function') nextEl.select();
+                if (typeof nextEl.scrollIntoView === 'function') nextEl.scrollIntoView({ block: 'nearest' });
+            }
+        }, 30);
     }
 
     function addDraftSupplyItem(sel) {
