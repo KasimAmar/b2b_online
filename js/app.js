@@ -171,6 +171,18 @@ function ensureUnifiedPageHeaderStyle() {
             }
         `;
         document.head.appendChild(st);
+        // Убираем лишнюю строку подсказки в карточке «Журнал заказов», чтобы шапка и фильтры совпадали с остальными вкладками
+        const _removeJournalHint = () => {
+            const jCard = document.getElementById('crmAdminJournal');
+            if (!jCard) return;
+            jCard.querySelectorAll('p, div, span, small').forEach(el => {
+                if (el.children.length === 0 && (el.textContent || '').includes('Активные резервы автоматически уменьшают')) {
+                    el.remove();
+                }
+            });
+        };
+        _removeJournalHint();
+        setTimeout(_removeJournalHint, 400);
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', ensureUnifiedPageHeaderStyle);
