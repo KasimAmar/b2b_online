@@ -4245,7 +4245,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-blue">Отгружен</span>${paidBadge}</div>${payLeftHint}${shipMeta}`;
                 actionsHtml = payActionBtn;
             } else if (o.status === 'paid' || isFull) {
-                statusHtml = `<span class="badge badge-green">Оплачен</span><div style="font-size:11px; color:var(--text-muted); margin-top:3px;">Ожидает отгрузки</div>`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-green">Оплачен</span></div><div style="font-size:11px; color:var(--text-muted); margin-top:4px;">Ожидает отгрузки</div>`;
                 actionsHtml = `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else if (o.status === 'cancelled') {
                 if (o.autoExpired) {
@@ -4257,7 +4257,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     actionsHtml = '<span style="color: var(--text-muted); font-size: 12px;">Возвращен</span>';
                 }
             } else if (isPurePreorder) {
-                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${buildPreorderReadyBadgeHtml(o)}${payLeftHint}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else if (hasValidExp && expTime <= now) {
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Резерв истек</span>${payBadgeHtml}</div>${payLeftHint}`;
@@ -4267,7 +4267,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const _resReadyBadge = buildPreorderReadyBadgeHtml(o, true);
-                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${_resReadyBadge}${payBadgeHtml}</div>${payLeftHint}${resMeta}`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}</div>${_resReadyBadge}${payLeftHint}${resMeta}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
 
@@ -4531,15 +4531,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const info = getPreorderReadyInfo(o);
         if (info.hasPreorder) {
             if (info.allReady) {
-                return ' <span class="badge badge-green" title="Все позиции из предзаказа уже на складе — можно отгружать">✓ Готов к отгрузке</span>';
+                return '<div style="margin-top:4px;"><span class="badge badge-green" title="Все позиции из предзаказа уже на складе — можно отгружать">✓ Готов к отгрузке</span></div>';
             }
             if (info.readyCount > 0) {
-                return ` <span class="badge crm-badge-blue" title="Часть позиций из предзаказа уже поступила на склад">На складе ${info.readyCount}/${info.totalPreorderCount}</span>`;
+                return `<div style="margin-top:4px;"><span class="badge crm-badge-blue" title="Часть позиций из предзаказа уже поступила на склад">На складе ${info.readyCount}/${info.totalPreorderCount}</span></div>`;
             }
             return '';
         }
         if (isReserveRow) {
-            return ' <span class="badge badge-green" title="Товар в резерве на складе — счёт готов к отгрузке">✓ Готов к отгрузке</span>';
+            return '<div style="margin-top:4px;"><span class="badge badge-green" title="Товар в резерве на складе — счёт готов к отгрузке">✓ Готов к отгрузке</span></div>';
         }
         return '';
     }
@@ -4788,7 +4788,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     ? `<div class="crm-flex-badges"><span class="badge badge-green">Оплачен</span><span class="badge crm-badge-blue">Отгружен</span></div>${shipNote}`
                     : '<span class="badge badge-green">Оплачен</span>';
             } else if (o.status === 'cancelled') statusHtml = o.autoExpired ? '<span class="badge crm-badge-gray" title="Срок резерва истёк, товар возвращён в продажу">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
-                       else if (isPurePreorderOrder(o)) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${payLeftHint}`;
+                       else if (isPurePreorderOrder(o)) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${buildPreorderReadyBadgeHtml(o)}${payLeftHint}`;
             else if (hasValidExp && expTime <= now) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
             else {
                 const resLabel = hasValidExp ? `Резерв (~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
@@ -4796,7 +4796,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const extBtn = !o.extended ? ` <button type="button" class="btn btn-outline" style="padding:2px 7px; font-size:11px; margin-left:4px;" onclick="extendBuyerReserve(${o.id})">↻ +1 дн.</button>` : '';
                 const _buyerResReadyBadge = buildPreorderReadyBadgeHtml(o, true);
-                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${_buyerResReadyBadge}${payBadgeHtml}${extBtn}</div>${payLeftHint}${resMeta}`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}${extBtn}</div>${_buyerResReadyBadge}${payLeftHint}${resMeta}`;
             }
 
             const rowStyle = o.status === 'deleted'
