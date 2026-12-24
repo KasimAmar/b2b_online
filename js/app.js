@@ -4265,7 +4265,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const resLabel = hasValidExp ? `Резерв (ост. ~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
                 const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
-                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}</div>${payLeftHint}${resMeta}`;
+                const _resReadyBadge = buildPreorderReadyBadgeHtml(o, true);
+                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${_resReadyBadge}${payBadgeHtml}</div>${payLeftHint}${resMeta}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
 
@@ -4293,7 +4294,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         `<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">${metaLine}</div>`;
                 })()}</td>
                 <td class="price-cell"><strong>${Number(o.totalWithVat || 0).toFixed(2)}${getOrderCurrIcon(getOrderCurrency(o))}</strong></td>
-                <td>${statusHtml}${buildPreorderReadyBadgeHtml(o)}</td>
+                <td>${statusHtml}${(statusHtml.includes('Готов к отгрузке') || statusHtml.includes('На складе ')) ? '' : buildPreorderReadyBadgeHtml(o)}</td>
                 <td><div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap;">${actionsHtml}</div></td>
             </tr>`;
         }).join('');
@@ -4524,14 +4525,20 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         };
     }
 
-    function buildPreorderReadyBadgeHtml(o) {
+    function buildPreorderReadyBadgeHtml(o, isReserveRow) {
+        if (!o || !Array.isArray(o.items) || o.isShipped || o.status === 'deleted' || o.status === 'cancelled') return '';
         const info = getPreorderReadyInfo(o);
-        if (!info.hasPreorder) return '';
-        if (info.allReady) {
-            return ' <span class="badge badge-green" title="Все позиции из предзаказа уже на складе — можно отгружать">✓ Готов к отгрузке</span>';
+        if (info.hasPreorder) {
+            if (info.allReady) {
+                return ' <span class="badge badge-green" title="Все позиции из предзаказа уже на складе — можно отгружать">✓ Готов к отгрузке</span>';
+            }
+            if (info.readyCount > 0) {
+                return ` <span class="badge crm-badge-blue" title="Часть позиций из предзаказа уже поступила на склад">На складе ${info.readyCount}/${info.totalPreorderCount}</span>`;
+            }
+            return '';
         }
-        if (info.readyCount > 0) {
-            return ` <span class="badge crm-badge-blue" title="Часть позиций из предзаказа уже поступила на склад">На складе ${info.readyCount}/${info.totalPreorderCount}</span>`;
+        if (isReserveRow) {
+            return ' <span class="badge badge-green" title="Товар в резерве на складе — счёт готов к отгрузке">✓ Готов к отгрузке</span>';
         }
         return '';
     }
@@ -4773,7 +4780,8 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const extBtn = !o.extended ? ` <button type="button" class="btn btn-outline" style="padding:2px 7px; font-size:11px; margin-left:4px;" onclick="extendBuyerReserve(${o.id})">↻ +1 дн.</button>` : '';
-                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}${extBtn}</div>${payLeftHint}${resMeta}`;
+                const _buyerResReadyBadge = buildPreorderReadyBadgeHtml(o, true);
+                statusHtml = `<div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;"><span class="badge badge-yellow">${resLabel}</span>${_buyerResReadyBadge}${payBadgeHtml}${extBtn}</div>${payLeftHint}${resMeta}`;
             }
 
             const rowStyle = o.status === 'deleted'
@@ -4803,7 +4811,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     return parts.join(' <span style="color:#94a3b8;">•</span> ');
                 })()}</td>
                 <td class="price-cell"><strong>${o.totalWithVat.toFixed(2)}${BYN_ICON}</strong></td>
-                <td>${statusHtml}${buildPreorderReadyBadgeHtml(o)}</td>
+                <td>${statusHtml}${(statusHtml.includes('Готов к отгрузке') || statusHtml.includes('На складе ')) ? '' : buildPreorderReadyBadgeHtml(o)}</td>
                 <td><div style="display:flex; gap:5px; flex-wrap:wrap;">
                     <button type="button" class="btn btn-outline" style="padding: 5px 9px; font-size: 12px;" onclick="downloadOrderExcel(${o.id})" title="Скачать счёт в Excel">Excel</button>
                     <button type="button" class="btn btn-outline" style="padding: 5px 9px; font-size: 12px;" onclick="printOrderPdf(${o.id})" title="Печать / PDF счёта">PDF</button>
