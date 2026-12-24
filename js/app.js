@@ -6099,36 +6099,38 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const val = el ? String(el.value || '') : '';
 
         if (field === 'priceByn') {
-            const alreadyConfirmed = window._crmPriceBynConfirmed && window._crmPriceBynConfirmed.id === id && window._crmPriceBynConfirmed.val === val;
+            const normNum = v => {
+                const n = parseFloat(String(v || '').replace(',', '.'));
+                return isNaN(n) ? String(v || '').trim() : n.toFixed(3);
+            };
+            const curNorm = normNum(val);
+            const alreadyConfirmed = window._crmPriceBynConfirmed && window._crmPriceBynConfirmed.id === id && window._crmPriceBynConfirmed.val === curNorm;
             if (alreadyConfirmed) {
                 window._crmPriceBynConfirmed = null;
                 if (!editingOrderDraft || editingOrderDraft.isShipped) return;
+                if (!editingOrderDraft._showNewRow) {
+                    editingOrderDraft._showNewRow = true;
+                    renderAdminOrderEditor();
+                }
                 setTimeout(() => {
-                    if (editingOrderDraft && !editingOrderDraft.isShipped && !editingOrderDraft._showNewRow) {
-                        editingOrderDraft._showNewRow = true;
-                        renderAdminOrderEditor();
-                    }
                     const nextEl = document.getElementById('inlineOrderNewSkuInput') || document.getElementById('orderAddComboInput');
                     if (nextEl && !nextEl.disabled) {
                         nextEl.focus();
                         if (typeof nextEl.scrollIntoView === 'function') nextEl.scrollIntoView({ block: 'nearest' });
                     }
-                }, 20);
+                }, 10);
                 return;
             }
-            window._crmPriceBynConfirmed = { id, val };
             if (el) {
                 if (typeof el.onchange === 'function') el.onchange();
                 else el.dispatchEvent(new Event('change', { bubbles: true }));
             }
-            setTimeout(() => {
-                const sameEl = id ? document.getElementById(id) : null;
-                if (sameEl && !sameEl.disabled) {
-                    sameEl.focus();
-                    if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(sameEl);
-                    window._crmPriceBynConfirmed = { id, val: String(sameEl.value || '') };
-                }
-            }, 30);
+            const syncEl = id ? document.getElementById(id) : null;
+            window._crmPriceBynConfirmed = { id, val: normNum(syncEl ? syncEl.value : val) };
+            if (syncEl && !syncEl.disabled) {
+                syncEl.focus();
+                if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(syncEl);
+            }
             return;
         }
 
@@ -12539,36 +12541,38 @@ let editingSupplyDraft = null;
         const val = el ? String(el.value || '') : '';
 
         if (field === 'cost') {
-            const alreadyConfirmed = window._crmSupCostConfirmed && window._crmSupCostConfirmed.id === id && window._crmSupCostConfirmed.val === val;
+            const normNum = v => {
+                const n = parseFloat(String(v || '').replace(',', '.'));
+                return isNaN(n) ? String(v || '').trim() : n.toFixed(3);
+            };
+            const curNorm = normNum(val);
+            const alreadyConfirmed = window._crmSupCostConfirmed && window._crmSupCostConfirmed.id === id && window._crmSupCostConfirmed.val === curNorm;
             if (alreadyConfirmed) {
                 window._crmSupCostConfirmed = null;
                 if (!editingSupplyDraft || editingSupplyDraft.status === 'received') return;
+                if (!editingSupplyDraft._showNewRow) {
+                    editingSupplyDraft._showNewRow = true;
+                    renderSupplyDetailEditor();
+                }
                 setTimeout(() => {
-                    if (editingSupplyDraft && editingSupplyDraft.status !== 'received' && !editingSupplyDraft._showNewRow) {
-                        editingSupplyDraft._showNewRow = true;
-                        renderSupplyDetailEditor();
-                    }
                     const nextEl = document.getElementById('inlineSupNewSkuInput') || document.getElementById('supplyAddComboInput');
                     if (nextEl && !nextEl.disabled) {
                         nextEl.focus();
                         if (typeof nextEl.scrollIntoView === 'function') nextEl.scrollIntoView({ block: 'nearest' });
                     }
-                }, 20);
+                }, 10);
                 return;
             }
-            window._crmSupCostConfirmed = { id, val };
             if (el) {
                 if (typeof el.onchange === 'function') el.onchange();
                 else el.dispatchEvent(new Event('change', { bubbles: true }));
             }
-            setTimeout(() => {
-                const sameEl = id ? document.getElementById(id) : null;
-                if (sameEl && !sameEl.disabled) {
-                    sameEl.focus();
-                    if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(sameEl);
-                    window._crmSupCostConfirmed = { id, val: String(sameEl.value || '') };
-                }
-            }, 30);
+            const syncEl = id ? document.getElementById(id) : null;
+            window._crmSupCostConfirmed = { id, val: normNum(syncEl ? syncEl.value : val) };
+            if (syncEl && !syncEl.disabled) {
+                syncEl.focus();
+                if (typeof flashQtyConfirmed === 'function') flashQtyConfirmed(syncEl);
+            }
             return;
         }
 
