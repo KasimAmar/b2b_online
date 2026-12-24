@@ -16966,7 +16966,7 @@ function _finCatLabel(c) {
 }
 function _finCatHtml(c) {
     return String(c || '') === 'Прочее'
-        ? '<span style="color:#dc2626; font-weight:800; margin-right:5px;">!</span><span style="color:#b91c1c; font-weight:600;">Разобрать</span>'
+        ? '<span style="color:#dc2626;">! Разобрать</span>'
         : escapeHtml(c);
 }
 function getCostPriceExpenseCategories() {
@@ -17983,7 +17983,7 @@ function renderAdminFinancePage() {
                     ? `<span class="badge badge-yellow">Поставщику</span>`
                     : (isInc
                         ? `<span class="badge badge-green">Приход</span>`
-                        : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; min-width:130px; max-width:210px; border-radius:6px; border:1px solid ${curCat === 'Прочее' ? '#fca5a5' : (isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)')}; background:${curCat === 'Прочее' ? '#fef2f2' : (isCost ? '#fdf9ee' : '#fff')}; color:${curCat === 'Прочее' ? '#b91c1c' : 'inherit'}; font-weight:${curCat === 'Прочее' ? '600' : '400'};">${rowCatOpts}</select>` +
+                        : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; min-width:130px; max-width:210px; border-radius:6px; border:1px solid ${curCat === 'Прочее' ? '#fca5a5' : (isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)')}; background:${curCat === 'Прочее' ? '#fef2f2' : (isCost ? '#fdf9ee' : '#fff')}; color:${curCat === 'Прочее' ? '#dc2626' : 'inherit'}; font-weight:400;">${rowCatOpts}</select>` +
                           (isCost
                               ? (_finIsTaxOrVatExpense(e)
                                   ? `<div style="font-size:10.5px; color:#b45309; font-weight:600; margin-top:2px;">НДС / таможня • в графике</div>`
