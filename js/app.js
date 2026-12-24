@@ -2268,6 +2268,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             clientId: currentClient.id,
             clientName: currentClient.name, items: orderItems, totalWithVat,
             paymentTermText: payText, deliveryTermText: delivery,
+            source: 'client',
             hasPreorder, preorderTerm: term,
             isShipped: false, stockDeducted: false,
             status: 'reserved', expiresAt: Date.now() + hours * 3600 * 1000
@@ -4279,7 +4280,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const rowStyle = (o.status === 'deleted' || (o.status === 'cancelled' && o.autoExpired)) ? 'style="opacity: 0.74; background: #fafafa;"' : '';
             return `<tr ${rowStyle}>
                 <td>${getOrderKindBadge(o)}</td>
-                <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть документ">№ ${escapeHtml(o.invoiceNum)}</a></td>
+                <td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(${o.id})" title="Открыть документ">№ ${escapeHtml(o.invoiceNum)}</a>${isClientCreatedOrder(o) ? `<div style="margin-top:2px;">${getClientOrderBadgeHtml(o)}</div>` : ''}</td>
                 <td style="font-size: 12px;" title="${o.isShipped && o.shippedAt ? ('Дата счёта: ' + escapeHtml(o.date || '—')) : ''}">${escapeHtml((o.isShipped && o.shippedAt) ? String(o.shippedAt).split(',')[0].trim() : o.date)}</td>
                 <td>${clientCell}</td>
 
@@ -4541,6 +4542,20 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             return ' <span class="badge badge-green" title="Товар в резерве на складе — счёт готов к отгрузке">✓ Готов к отгрузке</span>';
         }
         return '';
+    }
+
+    function isClientCreatedOrder(o) {
+        if (!o) return false;
+        if (o.source === 'client' || o.createdBy === 'client') return true;
+        if (o.source === 'admin' || o.createdBy === 'admin') return false;
+        // Для старых заказов без поля source: заказы из кабинета клиента создаются без docRate, adminNote и currency
+        return o.docRate === undefined && o.adminNote === undefined && o.currency === undefined;
+    }
+
+    function getClientOrderBadgeHtml(o, extraStyle) {
+        if (!isClientCreatedOrder(o)) return '';
+        const st = extraStyle || '';
+        return ` <span class="badge" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; font-size:10px; padding:1px 6px; font-weight:600; vertical-align:middle; white-space:nowrap;${st}" title="Заказ оформлен клиентом самостоятельно через личный кабинет">👤 Клиент</span>`;
     }
 
     function syncBuyerSharedTableCols(tbody) {
@@ -5376,7 +5391,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             const _baseTitle = isLocked
                 ? `Аннулированный документ № ${escapeHtml(d.invoiceNum)}`
                 : (d.isShipped ? `Расходная накладная № ${escapeHtml(d.invoiceNum)}` : `Счёт на оплату № ${escapeHtml(d.invoiceNum)}`);
-            _modalTitleEl.innerHTML = _baseTitle + _stateBadgeTitle;
+            const _origOrderForBadge = orders.find(x => x.id === d.orderId);
+            const _clientSrcBadge = _origOrderForBadge ? getClientOrderBadgeHtml(_origOrderForBadge, ' margin-left:8px; font-size:12px; padding:2px 8px;') : '';
+            _modalTitleEl.innerHTML = _baseTitle + _stateBadgeTitle + _clientSrcBadge;
         }
         const _stockStateHtml = (isCancelled || isLocked)
             ? '<strong style="color:#047857;">Вернулся на склад</strong>'
@@ -7814,7 +7831,7 @@ async function restoreSupplyToTransit(supplyId) {
                         else st = '<span class="badge badge-yellow">Резерв (' + Math.max(1, Math.round((o.expiresAt - now) / 3600000)) + ' ч.)</span>';
 
                         return '<tr>' +
-                            '<td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(' + o.id + ')">№ ' + o.invoiceNum + '</a></td>' +
+                            '<td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(' + o.id + ')">№ ' + o.invoiceNum + '</a>' + getClientOrderBadgeHtml(o, ' margin-left:4px;') + '</td>' +
                             '<td class="crm-fs-12">' + o.clientName + '</td>' +
                             '<td class="crm-fs-12">' + o.items.length + ' поз.</td>' +
                             '<td class="price-cell"><strong>' + o.totalWithVat.toFixed(2) + BYN_ICON + '</strong></td>' +
@@ -9620,6 +9637,7 @@ async function restoreSupplyToTransit(supplyId) {
             paymentTermText: payText, deliveryTermText: delivText,
             docRate: customRate, docDiscount: Number(c.discount) || 0,
             adminNote: adminNote,
+            source: 'admin',
             hasPreorder: totalPreorderUnits > 0, preorderTerm: term,
             isShipped: false, stockDeducted: false,
             status: 'reserved', expiresAt: Date.now() + hours * 3600 * 1000
