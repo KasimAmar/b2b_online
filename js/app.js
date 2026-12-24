@@ -17605,6 +17605,9 @@ function computeMonthlyPnlData() {
         return months[k];
     };
 
+    const _repOrderStats = (typeof computeFinanceReportsData === 'function')
+        ? (computeFinanceReportsData().orderStats || {})
+        : {};
     const shipped = (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled');
     shipped.forEach(o => {
         const ts = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : 0);
@@ -17636,22 +17639,27 @@ function computeMonthlyPnlData() {
                 }
             }
             m.rev += unitPriceByn * qty;
-            const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(it.sku) : 0;
-            if (unitCostEur > 0) {
-                let skuGtdRate = 0;
-                const _skuKey = String(it.sku || '').trim().toLowerCase();
-                if (_skuKey && typeof supplies !== 'undefined' && Array.isArray(supplies)) {
-                    const _supMatch = supplies
-                        .filter(s => s && s.status !== 'deleted' && Number(s.costs && s.costs.gtdRate) > 1 && Number(s.costs && s.costs.gtdRate) < 20)
-                        .slice()
-                        .sort((a, b) => (b.id || 0) - (a.id || 0))
-                        .find(s => (s.items || []).some(si => String(si.sku || '').trim().toLowerCase() === _skuKey));
-                    if (_supMatch) skuGtdRate = Number(_supMatch.costs.gtdRate);
+            if (!_repOrderStats[String(o.id)] || !(_repOrderStats[String(o.id)].costRealByn > 0)) {
+                const unitCostEur = typeof getSkuLatestLandedCostEur === 'function' ? getSkuLatestLandedCostEur(it.sku) : 0;
+                if (unitCostEur > 0) {
+                    let skuGtdRate = 0;
+                    const _skuKey = String(it.sku || '').trim().toLowerCase();
+                    if (_skuKey && typeof supplies !== 'undefined' && Array.isArray(supplies)) {
+                        const _supMatch = supplies
+                            .filter(s => s && s.status !== 'deleted' && Number(s.costs && s.costs.gtdRate) > 1 && Number(s.costs && s.costs.gtdRate) < 20)
+                            .slice()
+                            .sort((a, b) => (b.id || 0) - (a.id || 0))
+                            .find(s => (s.items || []).some(si => String(si.sku || '').trim().toLowerCase() === _skuKey));
+                        if (_supMatch) skuGtdRate = Number(_supMatch.costs.gtdRate);
+                    }
+                    const costRateByn = skuGtdRate > 0 ? skuGtdRate : eurToBynRate;
+                    m.cost += unitCostEur * costRateByn * qty;
                 }
-                const costRateByn = skuGtdRate > 0 ? skuGtdRate : eurToBynRate;
-                m.cost += unitCostEur * costRateByn * qty;
             }
         });
+        if (_repOrderStats[String(o.id)] && _repOrderStats[String(o.id)].costRealByn > 0) {
+            m.cost += _repOrderStats[String(o.id)].costRealByn;
+        }
     });
 
     expenses.forEach(e => {
@@ -19805,6 +19813,7 @@ function computeFinanceReportsData() {
 
     const clientStats = {}; // key -> { name, ordersCount, revNoVatByn, revWithVatByn, costRealByn, profitRealByn }
     const skuGlobal = {}; // skuLower -> { sku, name, unit, soldQty, revByn, costGtdByn, costRealByn }
+    const orderStats = {}; // orderId -> { costGtdByn, costRealByn }
 
     const recordSlice = (o, batch, sliceQty, unitRevByn) => {
         if (!batch || sliceQty <= 0) return;
@@ -19847,6 +19856,8 @@ function computeFinanceReportsData() {
         clientStats[cKey].ordersCount += 1;
         clientStats[cKey].revNoVatByn += oRevNoVat;
         clientStats[cKey].revWithVatByn += oRevWithVat;
+        const oKey = String(o.id);
+        if (!orderStats[oKey]) orderStats[oKey] = { costGtdByn: 0, costRealByn: 0 };
 
         const oTs = _finRepDateTs(o.shippedAt || o.date, o.id || 0);
         const items = Array.isArray(o.items) ? o.items : [];
@@ -19869,7 +19880,11 @@ function computeFinanceReportsData() {
                     if (b) {
                         b.remQty = Math.max(0, b.remQty - aq);
                         recordSlice(o, b, aq, unitRevByn);
-                        clientStats[cKey].costRealByn += (b.invEur * b.buyRate + b.extraEur * b.gtdRate) * aq;
+                        const _sliceCostGtd = b.landedEur * b.gtdRate * aq;
+                        const _sliceCostReal = (b.invEur * b.buyRate + b.extraEur * b.gtdRate) * aq;
+                        clientStats[cKey].costRealByn += _sliceCostReal;
+                        orderStats[oKey].costGtdByn += _sliceCostGtd;
+                        orderStats[oKey].costRealByn += _sliceCostReal;
                         rem -= aq;
                     }
                 });
@@ -19885,7 +19900,11 @@ function computeFinanceReportsData() {
                     const take = Math.min(b.remQty, rem);
                     b.remQty -= take;
                     recordSlice(o, b, take, unitRevByn);
-                    clientStats[cKey].costRealByn += (b.invEur * b.buyRate + b.extraEur * b.gtdRate) * take;
+                    const _sliceCostGtd = b.landedEur * b.gtdRate * take;
+                    const _sliceCostReal = (b.invEur * b.buyRate + b.extraEur * b.gtdRate) * take;
+                    clientStats[cKey].costRealByn += _sliceCostReal;
+                    orderStats[oKey].costGtdByn += _sliceCostGtd;
+                    orderStats[oKey].costRealByn += _sliceCostReal;
                     rem -= take;
                 }
             }
@@ -19913,7 +19932,7 @@ function computeFinanceReportsData() {
         return { ...x, profitGtdByn, profitRealByn, marginPct };
     });
 
-    return { suppliesList, supplyMap, globalItemsList, clientsList, avgFxRateAll, fxPurchasesCount: fxPool.length };
+    return { suppliesList, supplyMap, globalItemsList, clientsList, orderStats, avgFxRateAll, fxPurchasesCount: fxPool.length };
 }
 
 function _finRepMarginBadge(pct) {
