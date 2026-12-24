@@ -19621,49 +19621,74 @@ function _finRepOrderToByn(order, val) {
 }
 
 function _finRepGetSupplyItemUnitCosts(sup, it) {
-    const invEur = Number(it.costEur ?? it.priceEur ?? it.price ?? 0) || 0;
+    const invEur = Number(it.cost ?? it.costEur ?? it.priceEur ?? it.price ?? 0) || 0;
     const landed = Number(it.landedCostEur || 0);
     if (landed > 0) {
         return { invEur: invEur > 0 ? invEur : landed, extraEur: Math.max(0, landed - (invEur > 0 ? invEur : landed)), landedEur: landed };
     }
-    // Derive duty + shared cost share if stored on supply.costs
     const dutyPct = Number(it.dutyPct ?? it.dutyPercent ?? 0) || 0;
-    const dutyEur = Number(it.qty) > 0 && Number(it.dutyEur) > 0 ? Number(it.dutyEur) / Number(it.qty) : (invEur * dutyPct / 100);
+    const dutyEur = (Number(it.qty) > 0 && Number(it.dutyEur) > 0)
+        ? (Number(it.dutyEur) / Number(it.qty))
+        : (invEur * dutyPct / 100);
     const items = Array.isArray(sup.items) ? sup.items : [];
-    const totalInvEur = items.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.costEur ?? x.priceEur ?? x.price ?? 0) || 0), 0);
+    const totalInvEur = items.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.cost ?? x.costEur ?? x.priceEur ?? x.price ?? 0) || 0), 0);
     const c = sup.costs || {};
+    const curs = c.currencies || {};
     const gtdRate = Number(c.gtdRate) || Number(settings.eurRate) || 3.5;
     const toEur = (val, cur) => {
         const n = Number(val) || 0;
         if (!n) return 0;
-        if (String(cur || 'EUR').toUpperCase() === 'BYN') return gtdRate > 0 ? n / gtdRate : 0;
+        const cu = String(cur || 'EUR').toUpperCase();
+        if (cu === 'BYN') return gtdRate > 0 ? n / gtdRate : 0;
+        if (cu === 'RUB') {
+            const rubRate = Number(settings && settings.rubRate) || 0.0366;
+            return gtdRate > 0 ? (n * rubRate / gtdRate) : 0;
+        }
         return n;
     };
-    const totalOtherEur = toEur(c.freight, c.freightCurr) + toEur(c.customs, c.customsCurr) + toEur(c.insurance, c.insuranceCurr) + toEur(c.other, c.otherCurr);
-    const shareEur = (totalInvEur > 0 && invEur > 0) ? (totalOtherEur * (invEur / totalInvEur)) : 0;
+    const totalOtherEur =
+        toEur(c.freight, curs.freight || c.freightCurr) +
+        toEur(c.customs, curs.customs || c.customsCurr) +
+        toEur(c.insurance, curs.insurance || c.insuranceCurr) +
+        toEur(c.other, curs.other || c.otherCurr);
+    let shareEur = 0;
+    if (c.allocMode === 'qty') {
+        const totalQty = items.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+        shareEur = totalQty > 0 ? (totalOtherEur / totalQty) : 0;
+    } else {
+        shareEur = (totalInvEur > 0 && invEur > 0) ? (totalOtherEur * (invEur / totalInvEur)) : 0;
+    }
     const calcLanded = invEur + dutyEur + shareEur;
     return { invEur, extraEur: Math.max(0, calcLanded - invEur), landedEur: calcLanded };
 }
 
 function computeFinanceReportsData() {
-    const { accounts, transfers } = ensureFinanceState();
+    const { accounts, expenses, transfers } = ensureFinanceState();
     const defEurRate = Number(settings.eurRate) || 3.5;
 
-    // 1. FIFO EUR purchase queue from bank transfers (BYN -> EUR)
-    const fxPool = (transfers || [])
-        .map(t => {
-            if (!t) return null;
-            const fAcc = accounts.find(a => a.id === t.fromAccountId);
-            const tAcc = accounts.find(a => a.id === t.toAccountId);
-            if (!fAcc || !tAcc) return null;
-            if (fAcc.currency !== 'BYN' || tAcc.currency !== 'EUR') return null;
-            const byn = Number(t.fromAmount) || 0;
-            const eur = Number(t.toAmount) || 0;
-            if (byn <= 0 || eur <= 0) return null;
-            return { id: t.id || 0, ts: _finRepDateTs(t.date, t.id || 0), date: t.date || '', byn, eur, rate: byn / eur, remEur: eur };
-        })
-        .filter(Boolean)
-        .sort((a, b) => (a.ts - b.ts) || (a.id - b.id));
+    // 1. FIFO EUR purchase queue: pull from bank statement FX conversions AND explicit transfers (BYN -> EUR)
+    const fxPool = [];
+    if (typeof _computeCurrencyConversionDiffs === 'function') {
+        const fxDiffs = _computeCurrencyConversionDiffs(expenses || []);
+        (fxDiffs && Array.isArray(fxDiffs.rows) ? fxDiffs.rows : []).forEach((r, idx) => {
+            if (r.currency !== 'EUR') return;
+            const byn = Number(r.bynAmount) || 0;
+            const eur = Number(r.fxAmount) || 0;
+            if (byn <= 0 || eur <= 0) return;
+            fxPool.push({ id: idx + 1, ts: _finRepDateTs(r.date, idx + 1), date: r.date || '', byn, eur, rate: byn / eur, remEur: eur });
+        });
+    }
+    (transfers || []).forEach(t => {
+        if (!t) return;
+        const fAcc = accounts.find(a => a.id === t.fromAccountId);
+        const tAcc = accounts.find(a => a.id === t.toAccountId);
+        if (!fAcc || !tAcc || fAcc.currency !== 'BYN' || tAcc.currency !== 'EUR') return;
+        const byn = Number(t.fromAmount) || 0;
+        const eur = Number(t.toAmount) || 0;
+        if (byn <= 0 || eur <= 0) return;
+        fxPool.push({ id: t.id || 0, ts: _finRepDateTs(t.date, t.id || 0), date: t.date || '', byn, eur, rate: byn / eur, remEur: eur });
+    });
+    fxPool.sort((a, b) => (a.ts - b.ts) || (a.id - b.id));
 
     const totalFxByn = fxPool.reduce((s, p) => s + p.byn, 0);
     const totalFxEur = fxPool.reduce((s, p) => s + p.eur, 0);
@@ -19723,7 +19748,7 @@ function computeFinanceReportsData() {
         const rec = {
             id: s.id,
             docNum: s.docNum || String(s.id),
-            gtdNumber: s.gtdNumber || (s.costs && s.costs.gtdNumber) || '',
+            gtdNumber: s.gtdNum || s.gtdNumber || (s.costs && s.costs.gtdNumber) || '',
             date: (s.receivedAt || s.date || '').split(',')[0].trim(),
             ts: _finRepDateTs(s.receivedAt || s.date, s.id || 0),
             gtdRate,
