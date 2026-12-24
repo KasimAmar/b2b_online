@@ -19944,9 +19944,9 @@ function buildFinanceReportsHtml() {
 
     const kpiStrip =
         `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px;">` +
-            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;"><div style="font-size:11.5px; color:var(--text-muted);">Выручка без НДС (по ГТД)</div><div style="font-size:18px; font-weight:700; margin-top:2px;">${totals.rev.toFixed(2)}</div></div>` +
-            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;"><div style="font-size:11.5px; color:var(--text-muted);">Себест. (ГТД / Реал €)</div><div style="font-size:16px; font-weight:700; margin-top:2px;">${totals.costGtd.toFixed(2)} <span style="font-weight:400; color:var(--text-muted);">/</span> ${totals.costReal.toFixed(2)}</div></div>` +
-            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:${totProfitReal >= 0 ? '#f0fdf4' : '#fef2f2'};"><div style="font-size:11.5px; color:var(--text-muted);">Реальная прибыль и маржа</div><div style="font-size:18px; font-weight:700; color:${totProfitReal >= 0 ? '#15803d' : '#b91c1c'}; margin-top:2px;">${totProfitReal >= 0 ? '+' : ''}${totProfitReal.toFixed(2)} (${totMarginPct.toFixed(1)}%)</div></div>` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;"><div style="font-size:11.5px; color:var(--text-muted);">Выручка без НДС, BYN</div><div style="font-size:18px; font-weight:700; margin-top:2px;">${totals.rev.toFixed(2)} ${BYN_ICON}</div></div>` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;"><div style="font-size:11.5px; color:var(--text-muted);">Себест. ГТД / Реал, BYN</div><div style="font-size:16px; font-weight:700; margin-top:2px;">${totals.costGtd.toFixed(2)} <span style="font-weight:400; color:var(--text-muted);">/</span> ${totals.costReal.toFixed(2)} ${BYN_ICON}</div></div>` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:${totProfitReal >= 0 ? '#f0fdf4' : '#fef2f2'};"><div style="font-size:11.5px; color:var(--text-muted);">Реальная прибыль, BYN</div><div style="font-size:18px; font-weight:700; color:${totProfitReal >= 0 ? '#15803d' : '#b91c1c'}; margin-top:2px;">${totProfitReal >= 0 ? '+' : ''}${totProfitReal.toFixed(2)} ${BYN_ICON} <span style="font-size:14px;">(${totMarginPct.toFixed(1)}%)</span></div></div>` +
             `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#fffbeb;"><div style="font-size:11.5px; color:var(--text-muted);">Эффект курса € (FIFO, ${fxPurchasesCount} покупок)</div><div style="font-size:16px; font-weight:700; color:${totals.fx > 0 ? '#b91c1c' : '#15803d'}; margin-top:2px;">${totals.fx > 0 ? '−' : '+'}${Math.abs(totals.fx).toFixed(2)} BYN</div><div style="font-size:11px; color:var(--text-muted);">Средн. курс покупки: ${avgFxRateAll > 0 ? avgFxRateAll.toFixed(4) : 'нет данных'}</div></div>` +
         `</div>`;
 
@@ -19965,7 +19965,7 @@ function buildFinanceReportsHtml() {
             `</tr>`;
         }).join('');
         bodyHtml = `<div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нажмите на любую строку поставки, чтобы увидеть наценку по каждому артикулу внутри этой ГТД. Зелёный ≥ 15% • Жёлтый 8–15% • Красный &lt; 8%.</div>` +
-            `<div class="crm-overflow-x"><table><thead><tr><th>Поставка / ГТД</th><th>Курс ГТД → €</th><th>Приход / Прод. / Ост.</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себест., BYN</th><th class="crm-text-right">Прибыль реал.</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Поставок пока нет</td></tr>'}</tbody></table></div>`;
+            `<div class="crm-overflow-x"><table><thead><tr><th>Поставка / ГТД</th><th>Курс BYN/€ (ГТД → FIFO)</th><th>Приход / Прод. / Ост.</th><th class="crm-text-right">Выручка без НДС, BYN</th><th class="crm-text-right">Себест., BYN</th><th class="crm-text-right">Прибыль реал., BYN</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Поставок пока нет</td></tr>'}</tbody></table></div>`;
     } else if (_finReportView === 'items') {
         const supOpts = `<option value="all">Все поставки</option>` + suppliesList.map(s => `<option value="${s.id}" ${String(_finReportFilters.supplyId) === String(s.id) ? 'selected' : ''}>№ ${escapeHtml(s.docNum)}${s.gtdNumber ? ' (' + escapeHtml(s.gtdNumber) + ')' : ''}</option>`).join('');
         let list = [];
@@ -19995,23 +19995,23 @@ function buildFinanceReportsHtml() {
             return b.soldQty - a.soldQty;
         });
         const filterRow =
-            `<div class="mob-filter-body" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">` +
-                `<input id="finRepSearchInput" type="text" value="${escapeHtml(_finReportFilters.search)}" oninput="setFinanceReportFilter('search', this.value)" placeholder="Поиск по артикулу или названию..." style="flex:1 1 200px;">` +
-                `<select onchange="setFinanceReportFilter('supplyId', this.value)">${supOpts}</select>` +
-                `<select onchange="setFinanceReportFilter('margin', this.value)">` +
+            `<div id="finRepFilterBar" class="mob-filter-body" style="display:flex; gap:8px; flex-wrap:nowrap; align-items:center; margin-bottom:12px;">` +
+                `<input id="finRepSearchInput" type="text" value="${escapeHtml(_finReportFilters.search)}" oninput="setFinanceReportFilter('search', this.value)" placeholder="Поиск по артикулу или названию..." style="flex:1 1 220px; width:auto !important; min-width:160px;">` +
+                `<select onchange="setFinanceReportFilter('supplyId', this.value)" style="flex:0 0 auto; width:auto !important; min-width:165px; max-width:260px;">${supOpts}</select>` +
+                `<select onchange="setFinanceReportFilter('margin', this.value)" style="flex:0 0 auto; width:auto !important; min-width:140px;">` +
                     `<option value="all" ${_finReportFilters.margin === 'all' ? 'selected' : ''}>Любая маржа</option>` +
                     `<option value="low" ${_finReportFilters.margin === 'low' ? 'selected' : ''}>Слабая (&lt; 8%)</option>` +
                     `<option value="mid" ${_finReportFilters.margin === 'mid' ? 'selected' : ''}>Средняя (8–15%)</option>` +
                     `<option value="good" ${_finReportFilters.margin === 'good' ? 'selected' : ''}>Хорошая (≥ 15%)</option>` +
                 `</select>` +
-                `<select onchange="setFinanceReportFilter('sort', this.value)">` +
+                `<select onchange="setFinanceReportFilter('sort', this.value)" style="flex:0 0 auto; width:auto !important; min-width:175px;">` +
                     `<option value="margin_asc" ${sort === 'margin_asc' ? 'selected' : ''}>Сначала слабая маржа ↑</option>` +
                     `<option value="margin_desc" ${sort === 'margin_desc' ? 'selected' : ''}>Сначала высокая маржа ↓</option>` +
                     `<option value="profit_desc" ${sort === 'profit_desc' ? 'selected' : ''}>По прибыли ↓</option>` +
                     `<option value="rev_desc" ${sort === 'rev_desc' ? 'selected' : ''}>По выручке ↓</option>` +
                     `<option value="qty_desc" ${sort === 'qty_desc' ? 'selected' : ''}>По количеству ↓</option>` +
                 `</select>` +
-                `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceReportFilters()">↺ Сбросить фильтр</button>` +
+                `<button type="button" class="btn btn-outline crm-reset-filter-btn" style="flex:0 0 auto; width:auto !important;" onclick="resetFinanceReportFilters()">↺ Сбросить фильтр</button>` +
             `</div>`;
         const rows = list.map(x => {
             const unitCost = x.soldQty > 0 ? x.costRealByn / x.soldQty : 0;
@@ -20029,7 +20029,7 @@ function buildFinanceReportsHtml() {
                 `<td class="crm-text-right">${_finRepMarginBadge(x.marginPct)}${hint}</td>` +
             `</tr>`;
         }).join('');
-        bodyHtml = filterRow + `<div class="crm-overflow-x"><table><thead><tr><th>Артикул / Наименование</th><th>Продано</th><th class="crm-text-right">Себест./шт.</th><th class="crm-text-right">Цена без НДС</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль реал.</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Нет проданных товаров по выбранному фильтру</td></tr>'}</tbody></table></div>`;
+        bodyHtml = filterRow + `<div class="crm-overflow-x"><table><thead><tr><th>Артикул / Наименование</th><th>Продано</th><th class="crm-text-right">Себест./шт., BYN</th><th class="crm-text-right">Цена без НДС, BYN</th><th class="crm-text-right">Выручка, BYN</th><th class="crm-text-right">Прибыль реал., BYN</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Нет проданных товаров по выбранному фильтру</td></tr>'}</tbody></table></div>`;
     } else {
         const cRows = clientsList.slice(0, 30).map((c, idx) =>
             `<tr>` +
@@ -20050,8 +20050,8 @@ function buildFinanceReportsHtml() {
             `</tr>`
         ).join('');
         bodyHtml = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:14px;">` +
-            `<div><h4 style="margin:0 0 8px 0;">Топ клиентов (по выручке без НДС)</h4><div class="crm-overflow-x"><table><thead><tr><th>Клиент</th><th class="crm-text-right">Отгр.</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${cRows || '<tr><td colspan="5" class="crm-table-empty">Отгрузок пока нет</td></tr>'}</tbody></table></div></div>` +
-            `<div><h4 style="margin:0 0 8px 0;">Топ товаров (по реальной прибыли)</h4><div class="crm-overflow-x"><table><thead><tr><th>Товар</th><th class="crm-text-right">Прод.</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${tRows || '<tr><td colspan="5" class="crm-table-empty">Продаж пока нет</td></tr>'}</tbody></table></div></div>` +
+            `<div><h4 style="margin:0 0 8px 0;">Топ клиентов (по выручке без НДС)</h4><div class="crm-overflow-x"><table><thead><tr><th>Клиент</th><th class="crm-text-right">Отгр.</th><th class="crm-text-right">Выручка, BYN</th><th class="crm-text-right">Прибыль, BYN</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${cRows || '<tr><td colspan="5" class="crm-table-empty">Отгрузок пока нет</td></tr>'}</tbody></table></div></div>` +
+            `<div><h4 style="margin:0 0 8px 0;">Топ товаров (по реальной прибыли)</h4><div class="crm-overflow-x"><table><thead><tr><th>Товар</th><th class="crm-text-right">Прод.</th><th class="crm-text-right">Выручка, BYN</th><th class="crm-text-right">Прибыль, BYN</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${tRows || '<tr><td colspan="5" class="crm-table-empty">Продаж пока нет</td></tr>'}</tbody></table></div></div>` +
         `</div>`;
     }
 
