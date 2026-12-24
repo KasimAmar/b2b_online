@@ -119,11 +119,15 @@ function ensureUnifiedPageHeaderStyle() {
                 padding-left: 12px !important;
                 padding-right: 12px !important;
             }
-            /* Красная подсветка для неразобранной категории «! Разобрать» (перебивает глобальные стили select) */
-            .crm-page > .card select.crm-cat-uncat,
-            select.crm-cat-uncat {
+            /* Красная подсветка для неразобранной категории «! Разобрать» (максимальный приоритет) */
+            html body #adminView .crm-page .card table td select.crm-cat-uncat,
+            html body .crm-page > .card select.crm-cat-uncat,
+            html body select.crm-cat-uncat,
+            html body select[data-uncat="1"] {
                 color: #dc2626 !important;
+                -webkit-text-fill-color: #dc2626 !important;
                 border-color: #fca5a5 !important;
+                border: 1px solid #fca5a5 !important;
                 background-color: #fef2f2 !important;
                 font-weight: 400 !important;
             }
@@ -17998,7 +18002,7 @@ function renderAdminFinancePage() {
                     ? `<span class="badge badge-yellow">Поставщику</span>`
                     : (isInc
                         ? `<span class="badge badge-green">Приход</span>`
-                        : `<select class="${curCat === 'Прочее' ? 'crm-cat-uncat' : ''}" onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; min-width:130px; max-width:210px; border-radius:6px; border:1px solid ${curCat === 'Прочее' ? '#fca5a5' : (isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)')}; background:${curCat === 'Прочее' ? '#fef2f2' : (isCost ? '#fdf9ee' : '#fff')}; color:${curCat === 'Прочее' ? '#dc2626' : 'inherit'}; font-weight:400;">${rowCatOpts}</select>` +
+                        : `<select class="${curCat === 'Прочее' ? 'crm-cat-uncat' : ''}" data-uncat="${curCat === 'Прочее' ? '1' : '0'}" onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 26px 3px 8px; min-height:28px; min-width:155px; max-width:220px; border-radius:6px; border:1px solid ${curCat === 'Прочее' ? '#fca5a5' : (isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)')} !important; background-color:${curCat === 'Прочее' ? '#fef2f2' : (isCost ? '#fdf9ee' : '#fff')} !important; color:${curCat === 'Прочее' ? '#dc2626' : 'inherit'} !important; -webkit-text-fill-color:${curCat === 'Прочее' ? '#dc2626' : 'inherit'} !important; font-weight:400 !important;">${rowCatOpts}</select>` +
                           (isCost
                               ? (_finIsTaxOrVatExpense(e)
                                   ? `<div style="font-size:10.5px; color:#b45309; font-weight:600; margin-top:2px;">НДС / таможня • в графике</div>`
