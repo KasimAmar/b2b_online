@@ -43,14 +43,81 @@ function ensureUnifiedPageHeaderStyle() {
             .crm-page > .card > div[style*="border-top"] {
                 padding-top: 14px !important;
             }
-            /* Единый отступ от фильтра до таблицы */
+            /* Единые размеры всех фильтров, полей, селектов, чипов и кнопок (36px как кнопки в шапке) */
             .crm-page > .card input[type="text"],
+            .crm-page > .card input[type="search"],
+            .crm-page > .card input[type="date"],
             .crm-page > .card select,
             .crm-page .buyer-layout > .card input[type="text"],
+            .crm-page .buyer-layout > .card input[type="search"],
+            .crm-page .buyer-layout > .card input[type="date"],
             .crm-page .buyer-layout > .card select,
             .crm-page .buyer-layout .cart-panel input[type="text"],
-            .crm-page .buyer-layout .cart-panel select {
-                min-height: 36px;
+            .crm-page .buyer-layout .cart-panel select,
+            .mob-filter-body input[type="text"],
+            .mob-filter-body input[type="search"],
+            .mob-filter-body input[type="date"],
+            .mob-filter-body select,
+            #buyerOrdersFilterBar input[type="text"],
+            #buyerOrdersFilterBar input[type="search"],
+            #buyerOrdersFilterBar select {
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+                box-sizing: border-box !important;
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+                font-size: 13px !important;
+                line-height: 34px !important;
+                border-radius: 9px !important;
+            }
+            .mob-filter-body,
+            #buyerOrdersFilterBar > div:first-child {
+                align-items: center !important;
+                gap: 8px !important;
+            }
+            .mob-filter-body input[type="date"],
+            .crm-page > .card input[type="date"] {
+                width: 142px !important;
+                padding-left: 10px !important;
+                padding-right: 8px !important;
+            }
+            .mob-filter-body .btn,
+            .mob-filter-body .crm-reset-filter-btn,
+            .crm-page > .card .crm-reset-filter-btn,
+            #clientSaldoFilterBar button,
+            #supplierSaldoFilterBar button,
+            #buyerOrdersFilterBar .btn,
+            #buyerOrdersStatusChips button {
+                height: 36px !important;
+                min-height: 36px !important;
+                box-sizing: border-box !important;
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+                padding-left: 12px !important;
+                padding-right: 12px !important;
+                font-size: 13px !important;
+                line-height: 1 !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                border-radius: 9px !important;
+                white-space: nowrap !important;
+            }
+            #clientSaldoFilterBar,
+            #supplierSaldoFilterBar {
+                display: inline-flex !important;
+                align-items: center !important;
+                gap: 6px !important;
+            }
+            .mob-filter-body select {
+                padding-left: 10px !important;
+                padding-right: 26px !important;
+            }
+            .mob-filter-body input[type="text"],
+            .mob-filter-body input[type="search"] {
+                padding-left: 12px !important;
+                padding-right: 12px !important;
             }
             /* Единые отступы карточек и шапок в кабинете покупателя (каталог, заказы, резервы, профиль) */
             .crm-page .buyer-layout {
@@ -4260,14 +4327,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${buildPreorderReadyBadgeHtml(o)}${payLeftHint}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else if (hasValidExp && expTime <= now) {
-                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Резерв истек</span>${payBadgeHtml}</div>${payLeftHint}`;
+                const _admExtBtnExp = ` <button type="button" class="btn btn-outline" style="padding:1px 7px; font-size:11px;" onclick="openAdminExtendReserveModal(${o.id})" title="Продлить срок резерва">↻ +срок</button>`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Резерв истек</span>${_admExtBtnExp}${payBadgeHtml}</div>${payLeftHint}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             } else {
                 const resLabel = hasValidExp ? `Резерв (ост. ~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
                 const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+                const _admExtBtn = ` <button type="button" class="btn btn-outline" style="padding:1px 7px; font-size:11px;" onclick="openAdminExtendReserveModal(${o.id})" title="Продлить срок резерва">↻ +срок</button>`;
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const _resReadyBadge = buildPreorderReadyBadgeHtml(o, true);
-                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${payBadgeHtml}</div>${_resReadyBadge}${payLeftHint}${resMeta}`;
+                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${_admExtBtn}${payBadgeHtml}</div>${_resReadyBadge}${payLeftHint}${resMeta}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
 
@@ -4908,6 +4977,115 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         showNotice(`Резерв по счету № ${order.invoiceNum} продлен на 24 часа!`, 'Резерв продлен', '✅');
     }
 
+    function _formatAdminReserveDate(ts) {
+        const n = Number(ts);
+        if (!n || isNaN(n)) return 'не задан';
+        return new Date(n).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function _toLocalDatetimeInputVal(ts) {
+        const d = new Date(ts);
+        const pad = v => String(v).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function openAdminExtendReserveModal(orderId) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order || order.isShipped || order.status === 'deleted' || order.status === 'cancelled') return;
+
+        let modal = document.getElementById('adminExtendReserveModal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'adminExtendReserveModal';
+            modal.className = 'modal-overlay';
+            modal.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.45); z-index:10050; align-items:center; justify-content:center; padding:16px;';
+            modal.onclick = (e) => { if (e.target === modal) modal.style.display = 'none'; };
+            document.body.appendChild(modal);
+        }
+
+        const now = Date.now();
+        const curExp = Number(order.expiresAt);
+        const hasValid = !isNaN(curExp) && curExp > 0;
+        const isExpired = hasValid && curExp <= now;
+        const baseForPicker = hasValid && curExp > now ? curExp + 24 * 3600 * 1000 : now + 3 * 24 * 3600 * 1000;
+        const statusText = hasValid
+            ? (isExpired ? `<strong style="color:#b91c1c;">Истёк (${escapeHtml(_formatAdminReserveDate(curExp))})</strong>` : `<strong>до ${escapeHtml(_formatAdminReserveDate(curExp))}</strong> (~${Math.max(1, Math.round((curExp - now) / 3600000))} ч.)`)
+            : '<strong>не задан</strong>';
+
+        modal.innerHTML = `
+            <div style="background:#fff; border-radius:14px; border:1px solid #e2e8f0; width:100%; max-width:440px; padding:20px 22px; box-shadow:0 20px 45px rgba(15,23,42,0.18);">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                    <h3 style="margin:0; font-size:17px;">⏱ Продление резерва — Счёт № ${escapeHtml(order.invoiceNum)}</h3>
+                    <button type="button" class="btn btn-outline" style="padding:3px 9px; font-size:13px;" onclick="document.getElementById('adminExtendReserveModal').style.display='none'">✕</button>
+                </div>
+                <div style="font-size:13px; color:#475569; margin-bottom:14px;">
+                    Клиент: <strong>${escapeHtml(order.clientName || '—')}</strong><br>
+                    Текущий срок: ${statusText}
+                </div>
+                <div style="font-size:12px; color:#64748b; margin-bottom:6px; font-weight:600;">Быстро добавить к сроку:</div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px;">
+                    ${[1, 3, 7, 14, 30].map(d => `<button type="button" class="btn btn-outline" style="padding:6px 11px; font-size:12px; font-weight:600;" onclick="applyAdminExtendReserve(${order.id}, ${d}, null)">+${d} дн.</button>`).join('')}
+                </div>
+                <div style="display:flex; gap:8px; align-items:center; margin-bottom:14px;">
+                    <label style="font-size:12px; color:#64748b; white-space:nowrap;">Своё кол-во дней:</label>
+                    <input id="adminExtDaysInput" type="number" min="1" step="1" value="5" style="width:82px; padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+                    <button type="button" class="btn" style="padding:6px 12px; font-size:12px;" onclick="applyAdminExtendReserve(${order.id}, Number(document.getElementById('adminExtDaysInput').value), null)">Продлить</button>
+                </div>
+                <div style="border-top:1px solid #e2e8f0; padding-top:12px;">
+                    <div style="font-size:12px; color:#64748b; margin-bottom:6px; font-weight:600;">Или указать точную дату и время снятия резерва:</div>
+                    <div style="display:flex; gap:8px; align-items:center;">
+                        <input id="adminExtExactInput" type="datetime-local" value="${_toLocalDatetimeInputVal(baseForPicker)}" style="flex:1; padding:6px 8px; border:1px solid #cbd5e1; border-radius:8px; font-size:13px;">
+                        <button type="button" class="btn btn-outline" style="padding:6px 12px; font-size:12px; font-weight:600;" onclick="const v = document.getElementById('adminExtExactInput').value; if (v) applyAdminExtendReserve(${order.id}, null, new Date(v).getTime());">Установить</button>
+                    </div>
+                </div>
+            </div>
+        `;
+        modal.style.display = 'flex';
+    }
+
+    function applyAdminExtendReserve(orderId, addDays, exactTs) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+        const now = Date.now();
+        const prevExp = Number(order.expiresAt);
+        let newExp = 0;
+
+        if (exactTs !== null && exactTs !== undefined && !isNaN(Number(exactTs)) && Number(exactTs) > 0) {
+            newExp = Number(exactTs);
+        } else {
+            const days = Number(addDays);
+            if (!days || isNaN(days) || days <= 0) {
+                showNotice('Укажите положительное число дней.', 'Некорректный срок', '⚠️');
+                return;
+            }
+            const base = (!isNaN(prevExp) && prevExp > now) ? prevExp : now;
+            newExp = base + days * 24 * 3600 * 1000;
+        }
+
+        const prevText = _formatAdminReserveDate(prevExp);
+        order.expiresAt = newExp;
+        if (order.status !== 'paid' && order.status !== 'cancelled' && order.status !== 'deleted') {
+            order.status = 'reserved';
+        }
+        order.adminExtended = true;
+        order.adminExtendedAt = new Date().toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+        safeStorageSet('b2b_orders', orders);
+
+        const modal = document.getElementById('adminExtendReserveModal');
+        if (modal) modal.style.display = 'none';
+
+        logAuditEvent('order', 'edit', `Продлён резерв по счёту № ${order.invoiceNum}`, `Было: ${prevText} → Стало: ${_formatAdminReserveDate(newExp)}`, `№ ${order.invoiceNum}`);
+        renderOrdersTable();
+        renderBuyerOrders();
+        renderBuyerReserves();
+        if (typeof renderClientCard === 'function') renderClientCard();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        if (editingOrderDraft && editingOrderDraft.orderId === order.id && typeof renderAdminOrderEditor === 'function') {
+            renderAdminOrderEditor();
+        }
+        showNotice(`Резерв по счёту № ${order.invoiceNum} установлен до ${_formatAdminReserveDate(newExp)}.`, 'Резерв продлён', '✅');
+    }
+
     async function cancelBuyerReserve(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
@@ -5410,7 +5588,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         `<div>` +
                             `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; align-items:center; margin-bottom:12px;">` +
                                 `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${statusPills}</div>` +
-                                `<div style="font-size:13px; color:var(--text-muted);">Списание склада: ${_stockStateHtml}</div>` +
+                                `<div style="font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span>Списание склада: ${_stockStateHtml}</span>${(!d.isShipped && d.status !== 'deleted' && d.status !== 'cancelled') ? (() => { const _oo = orders.find(x => x.id === d.orderId); const _et = _oo ? Number(_oo.expiresAt) : 0; const _etxt = (_et && !isNaN(_et)) ? (`<span style="font-size:12px; color:${_et <= Date.now() ? '#b91c1c' : '#b45309'};">(до ${escapeHtml(_formatAdminReserveDate(_et))})</span>`) : ''; return `${_etxt}<button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11.5px; font-weight:600;" onclick="openAdminExtendReserveModal(${d.orderId})" title="Продлить срок резерва на любой срок">↻ Продлить резерв</button>`; })() : ''}</div>` +
                             `</div>` +
                             `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:13.5px; line-height:1.45;">` +
                                 `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_sellerUnp}</strong></div></div>` +
