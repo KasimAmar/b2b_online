@@ -16961,6 +16961,14 @@ var _finExpenseCategories = [
     'В себестоимость (поставка)',
     'Прочее'
 ];
+function _finCatLabel(c) {
+    return String(c || '') === 'Прочее' ? '! Разобрать' : String(c || '');
+}
+function _finCatHtml(c) {
+    return String(c || '') === 'Прочее'
+        ? '<span style="color:#dc2626; font-weight:800; margin-right:5px;">!</span><span style="color:#b91c1c; font-weight:600;">Разобрать</span>'
+        : escapeHtml(c);
+}
 function getCostPriceExpenseCategories() {
     try {
         const arr = JSON.parse(localStorage.getItem('b2b_cost_price_categories') || '[]');
@@ -17017,7 +17025,7 @@ function _refreshExpenseCategoryDropdowns(selectVal) {
     if (document.getElementById('finExpCat')) {
         const sel = document.getElementById('finExpCat');
         const cur = selectVal || sel.value;
-        sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.innerHTML = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(_finCatLabel(c))}</option>`).join('');
         if (cats.includes(cur)) sel.value = cur;
     }
     if (typeof renderBankStatementPreview === 'function' && document.getElementById('finStatementModal')?.style.display === 'flex') {
@@ -17169,7 +17177,7 @@ function openManageExpenseCategoriesModal() {
             ? `<span style="font-size:11px; color:var(--text-muted);">системная</span>`
             : `<button type="button" class="btn btn-outline crm-btn-xs" style="color:#b91c1c;" onclick="hideBaseExpenseCategory('${safeC}')">✕</button>`;
         return `<div style="display:flex; justify-content:space-between; align-items:center; padding:6px 10px; background:#fff; border:1px solid rgba(0,0,0,0.08); border-radius:8px; font-size:13px;">` +
-            `<span>${escapeHtml(c)}</span>${delBtn}` +
+            `<span>${_finCatHtml(c)}</span>${delBtn}` +
         `</div>`;
     }).join('');
     const restoreHtml = hiddenCount > 0
@@ -17957,7 +17965,7 @@ function renderAdminFinancePage() {
         const totalInCostByn = filtered.filter(e => e.kind !== 'income' && e._src !== 'sup_pay' && _finIsInCostPrice(e)).reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
         const totalOpexByn = totalBynEq - totalInCostByn;
         const totalIncomeByn = filtered.filter(e => e.kind === 'income').reduce((sum, e) => sum + _finToByn(e.amount, e.currency), 0);
-        const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+        const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${_finFilters.category === c ? 'selected' : ''}>${escapeHtml(_finCatLabel(c))}</option>`).join('');
         const accOpts = accounts.map(a => `<option value="${a.id}" ${_finFilters.accountId === a.id ? 'selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
 
         const rowsHtml = filtered.map(e => {
@@ -17968,14 +17976,14 @@ function renderAdminFinancePage() {
             const curCat = String(e.category || 'Прочее');
             const rowCats = getFinanceExpenseCategories();
             const catListForRow = rowCats.includes(curCat) ? rowCats : [curCat, ...rowCats];
-            const rowCatOpts = catListForRow.map(c => `<option value="${escapeHtml(c)}" ${c === curCat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+            const rowCatOpts = catListForRow.map(c => `<option value="${escapeHtml(c)}" ${c === curCat ? 'selected' : ''}>${escapeHtml(_finCatLabel(c))}</option>`).join('');
             const catBadge = e._src === 'client_pay'
                 ? `<span class="badge badge-green">От клиента</span>`
                 : (e._src === 'sup_pay'
                     ? `<span class="badge badge-yellow">Поставщику</span>`
                     : (isInc
                         ? `<span class="badge badge-green">Приход</span>`
-                        : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; min-width:130px; max-width:210px; border-radius:6px; border:1px solid ${isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)'}; background:${isCost ? '#fdf9ee' : '#fff'};">${rowCatOpts}</select>` +
+                        : `<select onchange="updateExpenseCategory(${e.id}, this.value)" style="font-size:12px; padding:3px 6px; min-height:28px; min-width:130px; max-width:210px; border-radius:6px; border:1px solid ${curCat === 'Прочее' ? '#fca5a5' : (isCost ? '#e7d5a8' : 'rgba(0,0,0,0.14)')}; background:${curCat === 'Прочее' ? '#fef2f2' : (isCost ? '#fdf9ee' : '#fff')}; color:${curCat === 'Прочее' ? '#b91c1c' : 'inherit'}; font-weight:${curCat === 'Прочее' ? '600' : '400'};">${rowCatOpts}</select>` +
                           (isCost
                               ? (_finIsTaxOrVatExpense(e)
                                   ? `<div style="font-size:10.5px; color:#b45309; font-weight:600; margin-top:2px;">НДС / таможня • в графике</div>`
@@ -18271,7 +18279,7 @@ function openAddExpenseModal() {
     }
     const todayStr = new Date().toLocaleDateString('ru-RU');
     const accOpts = accounts.map(a => `<option value="${a.id}">${escapeHtml(a.name)} (${escapeHtml(a.currency)})</option>`).join('');
-    const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    const catOpts = getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}">${escapeHtml(_finCatLabel(c))}</option>`).join('');
     modal.innerHTML =
         `<div class="modal-content" style="background:#fff; border-radius:16px; max-width:560px; width:94vw; padding:22px 24px;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h3 id="finExpModalTitle" style="margin:0;">➖ Новый расход</h3><button type="button" class="btn btn-outline crm-btn-xs" onclick="document.getElementById('finExpenseModal').style.display='none'">✕</button></div>` +
@@ -18854,7 +18862,7 @@ function renderBankStatementPreview() {
         if (btn) btn.disabled = true;
         return;
     }
-    const catOpts = (curr) => getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${c === curr ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('');
+    const catOpts = (curr) => getFinanceExpenseCategories().map(c => `<option value="${escapeHtml(c)}" ${c === curr ? 'selected' : ''}>${escapeHtml(_finCatLabel(c))}</option>`).join('');
     box.style.padding = '0';
     box.style.textAlign = 'left';
     box.style.overflowX = 'auto';
