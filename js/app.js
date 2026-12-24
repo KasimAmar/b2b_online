@@ -17769,7 +17769,9 @@ function renderAdminFinancePage() {
                     ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:36px;" onclick="openPaymentScheduleModal()">📅 План оплат и просрочки</button>` +
                       `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:36px;" onclick="exportPaymentsExcel()">📊 Excel</button>` +
                       `<button type="button" class="btn btn-success crm-btn-xs" style="min-height:36px;" onclick="openAdminPaymentModal()">+ Внести платёж</button>`
-                    : '')));
+                    : (_finTab === 'reports'
+                        ? `<button type="button" class="btn btn-success crm-btn-xs" style="min-height:36px;" onclick="exportFinanceReportsExcel()">📊 Excel Отчёт</button>`
+                        : ''))));
 
     const tabsHtml =
         `<div class="card" style="padding:12px 16px; margin-bottom:14px; min-height:62px; display:flex; align-items:center;">` +
@@ -17779,6 +17781,7 @@ function renderAdminFinancePage() {
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
                     `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
                     `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
+                    `<button type="button" class="btn ${_finTab === 'reports' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('reports')">📊 Отчёты</button>` +
                 `</div>` +
                 `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; min-height:36px;">${_finTabRightBtns}</div>` +
             `</div>` +
@@ -17786,6 +17789,11 @@ function renderAdminFinancePage() {
 
     if (_finTab === 'payments') {
         root.innerHTML = tabsHtml;
+        return;
+    }
+
+    if (_finTab === 'reports') {
+        root.innerHTML = tabsHtml + buildFinanceReportsHtml();
         return;
     }
 
@@ -19548,4 +19556,538 @@ function resetFinancePnlFilters() {
     }
     if (typeof _finSelectedMonth !== 'undefined') _finSelectedMonth = 'all';
     if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
+}
+
+
+
+/* === ФИНАНСЫ → ОТЧЁТЫ: МАРЖА ПО ПОСТАВКАМ (ГТД), ТОВАРАМ (FIFO EUR) И ЛИДЕРЫ ПРОДАЖ === */
+var _finReportView = 'supplies'; // 'supplies' | 'items' | 'leaders'
+var _finReportFilters = {
+    supplyId: 'all',
+    margin: 'all', // 'all' | 'good' | 'mid' | 'low'
+    search: '',
+    sort: 'margin_asc'
+};
+
+function setFinanceReportView(view) {
+    _finReportView = view || 'supplies';
+    renderAdminFinancePage();
+}
+
+function setFinanceReportFilter(key, val) {
+    _finReportFilters[key] = val;
+    const caret = (key === 'search' && document.getElementById('finRepSearchInput')) ? document.getElementById('finRepSearchInput').selectionStart : null;
+    renderAdminFinancePage();
+    if (key === 'search') {
+        const inp = document.getElementById('finRepSearchInput');
+        if (inp) {
+            inp.focus();
+            try { if (caret !== null) inp.setSelectionRange(caret, caret); } catch (e) {}
+        }
+    }
+}
+
+function openSupplyItemsReport(supplyId) {
+    _finReportFilters.supplyId = String(supplyId);
+    _finReportView = 'items';
+    renderAdminFinancePage();
+}
+
+function resetFinanceReportFilters() {
+    _finReportFilters = { supplyId: 'all', margin: 'all', search: '', sort: 'margin_asc' };
+    renderAdminFinancePage();
+}
+
+function _finRepDateTs(dStr, fallback) {
+    if (!dStr) return fallback || 0;
+    if (typeof _saParseRuDateTs === 'function') {
+        const t = _saParseRuDateTs(String(dStr).split(',')[0].trim(), 0);
+        if (t > 0) return t;
+    }
+    const m = String(dStr).match(/(\d{2})\.(\d{2})\.(\d{4})/);
+    if (m) return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1])).getTime();
+    const p = Date.parse(dStr);
+    return isNaN(p) ? (fallback || 0) : p;
+}
+
+function _finRepOrderToByn(order, val) {
+    const v = Number(val) || 0;
+    if (v === 0) return 0;
+    const oCurr = (typeof getOrderCurrency === 'function') ? getOrderCurrency(order) : ((order && order.currency) || 'BYN');
+    if (oCurr === 'BYN') return v;
+    const fixedPnlRate = Number(order && order.pnlRateToByn) > 0 ? Number(order.pnlRateToByn) : 0;
+    if (fixedPnlRate > 0) return v * fixedPnlRate;
+    return (typeof _finToByn === 'function') ? _finToByn(v, oCurr) : v;
+}
+
+function _finRepGetSupplyItemUnitCosts(sup, it) {
+    const invEur = Number(it.costEur ?? it.priceEur ?? it.price ?? 0) || 0;
+    const landed = Number(it.landedCostEur || 0);
+    if (landed > 0) {
+        return { invEur: invEur > 0 ? invEur : landed, extraEur: Math.max(0, landed - (invEur > 0 ? invEur : landed)), landedEur: landed };
+    }
+    // Derive duty + shared cost share if stored on supply.costs
+    const dutyPct = Number(it.dutyPct ?? it.dutyPercent ?? 0) || 0;
+    const dutyEur = Number(it.qty) > 0 && Number(it.dutyEur) > 0 ? Number(it.dutyEur) / Number(it.qty) : (invEur * dutyPct / 100);
+    const items = Array.isArray(sup.items) ? sup.items : [];
+    const totalInvEur = items.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.costEur ?? x.priceEur ?? x.price ?? 0) || 0), 0);
+    const c = sup.costs || {};
+    const gtdRate = Number(c.gtdRate) || Number(settings.eurRate) || 3.5;
+    const toEur = (val, cur) => {
+        const n = Number(val) || 0;
+        if (!n) return 0;
+        if (String(cur || 'EUR').toUpperCase() === 'BYN') return gtdRate > 0 ? n / gtdRate : 0;
+        return n;
+    };
+    const totalOtherEur = toEur(c.freight, c.freightCurr) + toEur(c.customs, c.customsCurr) + toEur(c.insurance, c.insuranceCurr) + toEur(c.other, c.otherCurr);
+    const shareEur = (totalInvEur > 0 && invEur > 0) ? (totalOtherEur * (invEur / totalInvEur)) : 0;
+    const calcLanded = invEur + dutyEur + shareEur;
+    return { invEur, extraEur: Math.max(0, calcLanded - invEur), landedEur: calcLanded };
+}
+
+function computeFinanceReportsData() {
+    const { accounts, transfers } = ensureFinanceState();
+    const defEurRate = Number(settings.eurRate) || 3.5;
+
+    // 1. FIFO EUR purchase queue from bank transfers (BYN -> EUR)
+    const fxPool = (transfers || [])
+        .map(t => {
+            if (!t) return null;
+            const fAcc = accounts.find(a => a.id === t.fromAccountId);
+            const tAcc = accounts.find(a => a.id === t.toAccountId);
+            if (!fAcc || !tAcc) return null;
+            if (fAcc.currency !== 'BYN' || tAcc.currency !== 'EUR') return null;
+            const byn = Number(t.fromAmount) || 0;
+            const eur = Number(t.toAmount) || 0;
+            if (byn <= 0 || eur <= 0) return null;
+            return { id: t.id || 0, ts: _finRepDateTs(t.date, t.id || 0), date: t.date || '', byn, eur, rate: byn / eur, remEur: eur };
+        })
+        .filter(Boolean)
+        .sort((a, b) => (a.ts - b.ts) || (a.id - b.id));
+
+    const totalFxByn = fxPool.reduce((s, p) => s + p.byn, 0);
+    const totalFxEur = fxPool.reduce((s, p) => s + p.eur, 0);
+    const avgFxRateAll = totalFxEur > 0 ? (totalFxByn / totalFxEur) : 0;
+
+    const takeFifoEurRate = (needEur, fallbackRate) => {
+        let left = Number(needEur) || 0;
+        let gotEur = 0;
+        let gotByn = 0;
+        for (let i = 0; i < fxPool.length && left > 0.0001; i++) {
+            const tr = fxPool[i];
+            if (tr.remEur <= 0.0001) continue;
+            const take = Math.min(tr.remEur, left);
+            tr.remEur -= take;
+            left -= take;
+            gotEur += take;
+            gotByn += take * tr.rate;
+        }
+        if (gotEur > 0) {
+            if (left > 0.0001) {
+                const restRate = avgFxRateAll > 0 ? avgFxRateAll : fallbackRate;
+                gotByn += left * restRate;
+                gotEur += left;
+            }
+            return { rate: gotByn / gotEur, src: left > 0.0001 ? 'FIFO+средн.' : 'FIFO' };
+        }
+        if (avgFxRateAll > 0) return { rate: avgFxRateAll, src: 'средн.' };
+        return { rate: fallbackRate, src: 'ГТД' };
+    };
+
+    // 2. Build received supplies chronologically with FIFO EUR buy rate
+    const recSupplies = (typeof supplies !== 'undefined' && Array.isArray(supplies) ? supplies : [])
+        .filter(s => s && s.status !== 'deleted' && (s.isReceived || s.status === 'received' || s.status === 'completed' || Number(s.costs && s.costs.gtdRate) > 0 || (Array.isArray(s.items) && s.items.length > 0)))
+        .slice()
+        .sort((a, b) => (_finRepDateTs(a.receivedAt || a.date, a.id || 0) - _finRepDateTs(b.receivedAt || b.date, b.id || 0)) || ((a.id || 0) - (b.id || 0)));
+
+    const supplyMap = {};
+    const skuBatches = {}; // skuLower -> array of batch slices
+
+    recSupplies.forEach(s => {
+        const gtdRate = (Number(s.costs && s.costs.gtdRate) > 1 && Number(s.costs && s.costs.gtdRate) < 20)
+            ? Number(s.costs.gtdRate)
+            : defEurRate;
+        const items = Array.isArray(s.items) ? s.items : [];
+        let invoiceEur = 0;
+        let totalQty = 0;
+        items.forEach(it => {
+            const q = Number(it.qty) || 0;
+            const uc = _finRepGetSupplyItemUnitCosts(s, it);
+            invoiceEur += q * uc.invEur;
+            totalQty += q;
+        });
+        const fifoRes = Number(s.customBuyRateEur) > 1
+            ? { rate: Number(s.customBuyRateEur), src: 'вручную' }
+            : takeFifoEurRate(invoiceEur, gtdRate);
+
+        const rec = {
+            id: s.id,
+            docNum: s.docNum || String(s.id),
+            gtdNumber: s.gtdNumber || (s.costs && s.costs.gtdNumber) || '',
+            date: (s.receivedAt || s.date || '').split(',')[0].trim(),
+            ts: _finRepDateTs(s.receivedAt || s.date, s.id || 0),
+            gtdRate,
+            buyRate: fifoRes.rate,
+            buyRateSrc: fifoRes.src,
+            totalQty,
+            soldQty: 0,
+            stockLeftQty: totalQty,
+            invoiceEur,
+            revByn: 0,
+            costGtdByn: 0,
+            costRealByn: 0,
+            profitGtdByn: 0,
+            profitRealByn: 0,
+            fxImpactByn: 0,
+            itemsMap: {} // skuLower -> item stats inside this supply
+        };
+        supplyMap[String(s.id)] = rec;
+
+        items.forEach(it => {
+            const sku = String(it.sku || '').trim();
+            if (!sku) return;
+            const key = sku.toLowerCase();
+            const q = Number(it.qty) || 0;
+            const uc = _finRepGetSupplyItemUnitCosts(s, it);
+            if (!skuBatches[key]) skuBatches[key] = [];
+            const batch = {
+                supplyId: s.id,
+                sku,
+                name: it.name || sku,
+                unit: it.unit || 'шт.',
+                ts: rec.ts,
+                qty: q,
+                remQty: q,
+                invEur: uc.invEur,
+                extraEur: uc.extraEur,
+                landedEur: uc.landedEur,
+                gtdRate,
+                buyRate: fifoRes.rate
+            };
+            skuBatches[key].push(batch);
+            if (!rec.itemsMap[key]) {
+                rec.itemsMap[key] = { sku, name: it.name || sku, unit: it.unit || 'шт.', supplyId: s.id, boughtQty: 0, soldQty: 0, revByn: 0, costGtdByn: 0, costRealByn: 0 };
+            }
+            rec.itemsMap[key].boughtQty += q;
+        });
+    });
+
+    // 3. Allocate all shipped orders to supply batches (explicit batchAllocations first, then FIFO)
+    const shippedOrders = (typeof orders !== 'undefined' && Array.isArray(orders) ? orders : [])
+        .filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled')
+        .slice()
+        .sort((a, b) => (_finRepDateTs(a.shippedAt || a.date, a.id || 0) - _finRepDateTs(b.shippedAt || b.date, b.id || 0)) || ((a.id || 0) - (b.id || 0)));
+
+    const clientStats = {}; // key -> { name, ordersCount, revNoVatByn, revWithVatByn, costRealByn, profitRealByn }
+    const skuGlobal = {}; // skuLower -> { sku, name, unit, soldQty, revByn, costGtdByn, costRealByn }
+
+    const recordSlice = (o, batch, sliceQty, unitRevByn) => {
+        if (!batch || sliceQty <= 0) return;
+        const supRec = supplyMap[String(batch.supplyId)];
+        const rev = unitRevByn * sliceQty;
+        const costGtd = batch.landedEur * batch.gtdRate * sliceQty;
+        const costReal = (batch.invEur * batch.buyRate + batch.extraEur * batch.gtdRate) * sliceQty;
+        const key = batch.sku.toLowerCase();
+
+        if (supRec) {
+            supRec.soldQty += sliceQty;
+            supRec.stockLeftQty = Math.max(0, supRec.totalQty - supRec.soldQty);
+            supRec.revByn += rev;
+            supRec.costGtdByn += costGtd;
+            supRec.costRealByn += costReal;
+            if (supRec.itemsMap[key]) {
+                supRec.itemsMap[key].soldQty += sliceQty;
+                supRec.itemsMap[key].revByn += rev;
+                supRec.itemsMap[key].costGtdByn += costGtd;
+                supRec.itemsMap[key].costRealByn += costReal;
+            }
+        }
+        if (!skuGlobal[key]) {
+            skuGlobal[key] = { sku: batch.sku, name: batch.name, unit: batch.unit, soldQty: 0, revByn: 0, costGtdByn: 0, costRealByn: 0 };
+        }
+        skuGlobal[key].soldQty += sliceQty;
+        skuGlobal[key].revByn += rev;
+        skuGlobal[key].costGtdByn += costGtd;
+        skuGlobal[key].costRealByn += costReal;
+    };
+
+    shippedOrders.forEach(o => {
+        const oRevWithVat = _finRepOrderToByn(o, o.totalWithVat);
+        const vatRate = (typeof getOrderVatRate === 'function') ? getOrderVatRate(o) : 0.2;
+        const oRevNoVat = Number(o.totalWithoutVat) > 0 ? _finRepOrderToByn(o, o.totalWithoutVat) : (oRevWithVat / (1 + vatRate));
+        const cKey = String(o.clientId || o.clientName || 'unknown');
+        if (!clientStats[cKey]) {
+            clientStats[cKey] = { name: o.clientName || 'Клиент', ordersCount: 0, revNoVatByn: 0, revWithVatByn: 0, costRealByn: 0 };
+        }
+        clientStats[cKey].ordersCount += 1;
+        clientStats[cKey].revNoVatByn += oRevNoVat;
+        clientStats[cKey].revWithVatByn += oRevWithVat;
+
+        const oTs = _finRepDateTs(o.shippedAt || o.date, o.id || 0);
+        const items = Array.isArray(o.items) ? o.items : [];
+
+        items.forEach(it => {
+            const qty = Number(it.qty) || 0;
+            if (qty <= 0) return;
+            const sku = String(it.sku || '').trim();
+            const key = sku.toLowerCase();
+            const unitRevByn = _finRepOrderToByn(o, Number(it.price) || 0);
+            const batches = skuBatches[key] || [];
+            let rem = qty;
+
+            // 1) Explicit batchAllocations if saved
+            if (Array.isArray(it.batchAllocations) && it.batchAllocations.length > 0) {
+                it.batchAllocations.forEach(al => {
+                    const aq = Math.min(rem, Number(al.qty) || 0);
+                    if (aq <= 0) return;
+                    const b = batches.find(x => String(x.supplyId) === String(al.supplyId));
+                    if (b) {
+                        b.remQty = Math.max(0, b.remQty - aq);
+                        recordSlice(o, b, aq, unitRevByn);
+                        clientStats[cKey].costRealByn += (b.invEur * b.buyRate + b.extraEur * b.gtdRate) * aq;
+                        rem -= aq;
+                    }
+                });
+            }
+
+            // 2) Fallback FIFO across batches
+            if (rem > 0.0001 && batches.length > 0) {
+                for (let i = 0; i < batches.length && rem > 0.0001; i++) {
+                    const b = batches[i];
+                    if (b.remQty <= 0.0001) continue;
+                    // Prefer batches arrived on/before shipment, unless none left
+                    if (b.ts > oTs && batches.some(x => x.remQty > 0.0001 && x.ts <= oTs)) continue;
+                    const take = Math.min(b.remQty, rem);
+                    b.remQty -= take;
+                    recordSlice(o, b, take, unitRevByn);
+                    clientStats[cKey].costRealByn += (b.invEur * b.buyRate + b.extraEur * b.gtdRate) * take;
+                    rem -= take;
+                }
+            }
+        });
+    });
+
+    const suppliesList = Object.values(supplyMap).map(s => {
+        s.profitGtdByn = s.revByn - s.costGtdByn;
+        s.profitRealByn = s.revByn - s.costRealByn;
+        s.fxImpactByn = s.costRealByn - s.costGtdByn;
+        s.marginGtdPct = s.revByn > 0 ? (s.profitGtdByn / s.revByn * 100) : 0;
+        s.marginRealPct = s.revByn > 0 ? (s.profitRealByn / s.revByn * 100) : 0;
+        return s;
+    }).sort((a, b) => b.ts - a.ts);
+
+    const clientsList = Object.values(clientStats).map(c => {
+        const prof = c.revNoVatByn - c.costRealByn;
+        return { ...c, profitRealByn: prof, marginPct: c.revNoVatByn > 0 ? (prof / c.revNoVatByn * 100) : 0 };
+    }).sort((a, b) => b.revNoVatByn - a.revNoVatByn);
+
+    const globalItemsList = Object.values(skuGlobal).map(x => {
+        const profitGtdByn = x.revByn - x.costGtdByn;
+        const profitRealByn = x.revByn - x.costRealByn;
+        const marginPct = x.revByn > 0 ? (profitRealByn / x.revByn * 100) : 0;
+        return { ...x, profitGtdByn, profitRealByn, marginPct };
+    });
+
+    return { suppliesList, supplyMap, globalItemsList, clientsList, avgFxRateAll, fxPurchasesCount: fxPool.length };
+}
+
+function _finRepMarginBadge(pct) {
+    if (pct >= 15) return `<span class="badge badge-green">${pct.toFixed(1)}%</span>`;
+    if (pct >= 8) return `<span class="badge badge-yellow">${pct.toFixed(1)}%</span>`;
+    return `<span class="badge crm-badge-red">${pct.toFixed(1)}%</span>`;
+}
+
+function buildFinanceReportsHtml() {
+    const data = computeFinanceReportsData();
+    const { suppliesList, supplyMap, globalItemsList, clientsList, avgFxRateAll, fxPurchasesCount } = data;
+    const totals = suppliesList.reduce((acc, s) => {
+        acc.rev += s.revByn;
+        acc.costGtd += s.costGtdByn;
+        acc.costReal += s.costRealByn;
+        acc.fx += s.fxImpactByn;
+        return acc;
+    }, { rev: 0, costGtd: 0, costReal: 0, fx: 0 });
+    const totProfitReal = totals.rev - totals.costReal;
+    const totMarginPct = totals.rev > 0 ? (totProfitReal / totals.rev * 100) : 0;
+
+    const viewBtns =
+        `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">` +
+            `<button type="button" class="btn ${_finReportView === 'supplies' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceReportView('supplies')">📦 По поставкам (ГТД)</button>` +
+            `<button type="button" class="btn ${_finReportView === 'items' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceReportView('items')">🏷 По товарам (маржа)</button>` +
+            `<button type="button" class="btn ${_finReportView === 'leaders' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceReportView('leaders')">🏆 Лидеры продаж</button>` +
+        `</div>`;
+
+    const kpiStrip =
+        `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; margin-bottom:14px;">` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;"><div style="font-size:11.5px; color:var(--text-muted);">Выручка без НДС (по ГТД)</div><div style="font-size:18px; font-weight:700; margin-top:2px;">${totals.rev.toFixed(2)}</div></div>` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#f8fafc;"><div style="font-size:11.5px; color:var(--text-muted);">Себест. (ГТД / Реал €)</div><div style="font-size:16px; font-weight:700; margin-top:2px;">${totals.costGtd.toFixed(2)} <span style="font-weight:400; color:var(--text-muted);">/</span> ${totals.costReal.toFixed(2)}</div></div>` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:${totProfitReal >= 0 ? '#f0fdf4' : '#fef2f2'};"><div style="font-size:11.5px; color:var(--text-muted);">Реальная прибыль и маржа</div><div style="font-size:18px; font-weight:700; color:${totProfitReal >= 0 ? '#15803d' : '#b91c1c'}; margin-top:2px;">${totProfitReal >= 0 ? '+' : ''}${totProfitReal.toFixed(2)} (${totMarginPct.toFixed(1)}%)</div></div>` +
+            `<div style="padding:12px 14px; border:1px solid var(--border); border-radius:10px; background:#fffbeb;"><div style="font-size:11.5px; color:var(--text-muted);">Эффект курса € (FIFO, ${fxPurchasesCount} покупок)</div><div style="font-size:16px; font-weight:700; color:${totals.fx > 0 ? '#b91c1c' : '#15803d'}; margin-top:2px;">${totals.fx > 0 ? '−' : '+'}${Math.abs(totals.fx).toFixed(2)} BYN</div><div style="font-size:11px; color:var(--text-muted);">Средн. курс покупки: ${avgFxRateAll > 0 ? avgFxRateAll.toFixed(4) : 'нет данных'}</div></div>` +
+        `</div>`;
+
+    let bodyHtml = '';
+    if (_finReportView === 'supplies') {
+        const rows = suppliesList.map(s => {
+            const fxCol = s.fxImpactByn > 0.01 ? '#b91c1c' : (s.fxImpactByn < -0.01 ? '#15803d' : 'var(--text-muted)');
+            return `<tr style="cursor:pointer;" onclick="openSupplyItemsReport('${s.id}')" title="Нажмите, чтобы открыть товары этой поставки">` +
+                `<td><strong>№ ${escapeHtml(s.docNum)}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(s.date)}${s.gtdNumber ? ' • ' + escapeHtml(s.gtdNumber) : ''}</div></td>` +
+                `<td class="crm-nowrap-sm">${s.gtdRate.toFixed(4)} <span style="color:var(--text-muted);">→</span> <strong>${s.buyRate.toFixed(4)}</strong><div style="font-size:10.5px; color:var(--text-muted);">${escapeHtml(s.buyRateSrc)}</div></td>` +
+                `<td class="crm-nowrap-sm">${s.totalQty} / <strong>${s.soldQty}</strong> / ${s.stockLeftQty}</td>` +
+                `<td class="price-cell crm-text-right"><strong>${s.revByn.toFixed(2)}</strong></td>` +
+                `<td class="price-cell crm-text-right">${s.costGtdByn.toFixed(2)}<div style="font-size:11px; color:${fxCol};">реал: ${s.costRealByn.toFixed(2)}</div></td>` +
+                `<td class="price-cell crm-text-right" style="color:${s.profitRealByn >= 0 ? '#15803d' : '#b91c1c'};"><strong>${s.profitRealByn >= 0 ? '+' : ''}${s.profitRealByn.toFixed(2)}</strong><div style="font-size:11px; color:var(--text-muted);">ГТД: ${s.profitGtdByn >= 0 ? '+' : ''}${s.profitGtdByn.toFixed(2)}</div></td>` +
+                `<td class="crm-text-right">${s.revByn > 0 ? _finRepMarginBadge(s.marginRealPct) : '<span style="color:var(--text-muted); font-size:12px;">не продано</span>'}</td>` +
+            `</tr>`;
+        }).join('');
+        bodyHtml = `<div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нажмите на любую строку поставки, чтобы увидеть наценку по каждому артикулу внутри этой ГТД. Зелёный ≥ 15% • Жёлтый 8–15% • Красный &lt; 8%.</div>` +
+            `<div class="crm-overflow-x"><table><thead><tr><th>Поставка / ГТД</th><th>Курс ГТД → €</th><th>Приход / Прод. / Ост.</th><th class="crm-text-right">Выручка без НДС</th><th class="crm-text-right">Себест., BYN</th><th class="crm-text-right">Прибыль реал.</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Поставок пока нет</td></tr>'}</tbody></table></div>`;
+    } else if (_finReportView === 'items') {
+        const supOpts = `<option value="all">Все поставки</option>` + suppliesList.map(s => `<option value="${s.id}" ${String(_finReportFilters.supplyId) === String(s.id) ? 'selected' : ''}>№ ${escapeHtml(s.docNum)}${s.gtdNumber ? ' (' + escapeHtml(s.gtdNumber) + ')' : ''}</option>`).join('');
+        let list = [];
+        if (_finReportFilters.supplyId !== 'all' && supplyMap[String(_finReportFilters.supplyId)]) {
+            list = Object.values(supplyMap[String(_finReportFilters.supplyId)].itemsMap).map(x => {
+                const profR = x.revByn - x.costRealByn;
+                return { ...x, profitRealByn: profR, marginPct: x.revByn > 0 ? (profR / x.revByn * 100) : 0 };
+            });
+        } else {
+            list = globalItemsList.slice();
+        }
+        const q = String(_finReportFilters.search || '').trim().toLowerCase();
+        list = list.filter(x => {
+            if (x.soldQty <= 0) return false;
+            if (q && !(x.sku.toLowerCase().includes(q) || String(x.name || '').toLowerCase().includes(q))) return false;
+            if (_finReportFilters.margin === 'good' && x.marginPct < 15) return false;
+            if (_finReportFilters.margin === 'mid' && (x.marginPct < 8 || x.marginPct >= 15)) return false;
+            if (_finReportFilters.margin === 'low' && x.marginPct >= 8) return false;
+            return true;
+        });
+        const sort = _finReportFilters.sort || 'margin_asc';
+        list.sort((a, b) => {
+            if (sort === 'margin_asc') return a.marginPct - b.marginPct;
+            if (sort === 'margin_desc') return b.marginPct - a.marginPct;
+            if (sort === 'profit_desc') return b.profitRealByn - a.profitRealByn;
+            if (sort === 'rev_desc') return b.revByn - a.revByn;
+            return b.soldQty - a.soldQty;
+        });
+        const filterRow =
+            `<div class="mob-filter-body" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px;">` +
+                `<input id="finRepSearchInput" type="text" value="${escapeHtml(_finReportFilters.search)}" oninput="setFinanceReportFilter('search', this.value)" placeholder="Поиск по артикулу или названию..." style="flex:1 1 200px;">` +
+                `<select onchange="setFinanceReportFilter('supplyId', this.value)">${supOpts}</select>` +
+                `<select onchange="setFinanceReportFilter('margin', this.value)">` +
+                    `<option value="all" ${_finReportFilters.margin === 'all' ? 'selected' : ''}>Любая маржа</option>` +
+                    `<option value="low" ${_finReportFilters.margin === 'low' ? 'selected' : ''}>Слабая (&lt; 8%)</option>` +
+                    `<option value="mid" ${_finReportFilters.margin === 'mid' ? 'selected' : ''}>Средняя (8–15%)</option>` +
+                    `<option value="good" ${_finReportFilters.margin === 'good' ? 'selected' : ''}>Хорошая (≥ 15%)</option>` +
+                `</select>` +
+                `<select onchange="setFinanceReportFilter('sort', this.value)">` +
+                    `<option value="margin_asc" ${sort === 'margin_asc' ? 'selected' : ''}>Сначала слабая маржа ↑</option>` +
+                    `<option value="margin_desc" ${sort === 'margin_desc' ? 'selected' : ''}>Сначала высокая маржа ↓</option>` +
+                    `<option value="profit_desc" ${sort === 'profit_desc' ? 'selected' : ''}>По прибыли ↓</option>` +
+                    `<option value="rev_desc" ${sort === 'rev_desc' ? 'selected' : ''}>По выручке ↓</option>` +
+                    `<option value="qty_desc" ${sort === 'qty_desc' ? 'selected' : ''}>По количеству ↓</option>` +
+                `</select>` +
+                `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinanceReportFilters()">↺ Сбросить фильтр</button>` +
+            `</div>`;
+        const rows = list.map(x => {
+            const unitCost = x.soldQty > 0 ? x.costRealByn / x.soldQty : 0;
+            const unitSell = x.soldQty > 0 ? x.revByn / x.soldQty : 0;
+            const targetPrice = unitCost / 0.85;
+            const raisePct = (x.marginPct < 15 && unitSell > 0) ? Math.max(0, (targetPrice - unitSell) / unitSell * 100) : 0;
+            const hint = raisePct > 0.5 ? `<div style="font-size:10.5px; color:#b91c1c;">поднять ~${raisePct.toFixed(1)}% до 15%</div>` : '';
+            return `<tr>` +
+                `<td><strong>${escapeHtml(x.sku)}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(x.name)}</div></td>` +
+                `<td class="crm-nowrap-sm">${x.soldQty} ${escapeHtml(x.unit || 'шт.')}</td>` +
+                `<td class="price-cell crm-text-right">${unitCost.toFixed(2)}</td>` +
+                `<td class="price-cell crm-text-right">${unitSell.toFixed(2)}</td>` +
+                `<td class="price-cell crm-text-right"><strong>${x.revByn.toFixed(2)}</strong></td>` +
+                `<td class="price-cell crm-text-right" style="color:${x.profitRealByn >= 0 ? '#15803d' : '#b91c1c'};"><strong>${x.profitRealByn >= 0 ? '+' : ''}${x.profitRealByn.toFixed(2)}</strong></td>` +
+                `<td class="crm-text-right">${_finRepMarginBadge(x.marginPct)}${hint}</td>` +
+            `</tr>`;
+        }).join('');
+        bodyHtml = filterRow + `<div class="crm-overflow-x"><table><thead><tr><th>Артикул / Наименование</th><th>Продано</th><th class="crm-text-right">Себест./шт.</th><th class="crm-text-right">Цена без НДС</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль реал.</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Нет проданных товаров по выбранному фильтру</td></tr>'}</tbody></table></div>`;
+    } else {
+        const cRows = clientsList.slice(0, 30).map((c, idx) =>
+            `<tr>` +
+                `<td>${idx + 1}. <strong>${escapeHtml(c.name)}</strong></td>` +
+                `<td class="crm-text-right">${c.ordersCount}</td>` +
+                `<td class="price-cell crm-text-right"><strong>${c.revNoVatByn.toFixed(2)}</strong></td>` +
+                `<td class="price-cell crm-text-right" style="color:${c.profitRealByn >= 0 ? '#15803d' : '#b91c1c'};"><strong>${c.profitRealByn >= 0 ? '+' : ''}${c.profitRealByn.toFixed(2)}</strong></td>` +
+                `<td class="crm-text-right">${_finRepMarginBadge(c.marginPct)}</td>` +
+            `</tr>`
+        ).join('');
+        const tRows = globalItemsList.slice().sort((a, b) => b.profitRealByn - a.profitRealByn).slice(0, 30).map((x, idx) =>
+            `<tr>` +
+                `<td>${idx + 1}. <strong>${escapeHtml(x.sku)}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(x.name)}</div></td>` +
+                `<td class="crm-text-right">${x.soldQty}</td>` +
+                `<td class="price-cell crm-text-right"><strong>${x.revByn.toFixed(2)}</strong></td>` +
+                `<td class="price-cell crm-text-right" style="color:${x.profitRealByn >= 0 ? '#15803d' : '#b91c1c'};"><strong>${x.profitRealByn >= 0 ? '+' : ''}${x.profitRealByn.toFixed(2)}</strong></td>` +
+                `<td class="crm-text-right">${_finRepMarginBadge(x.marginPct)}</td>` +
+            `</tr>`
+        ).join('');
+        bodyHtml = `<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(420px, 1fr)); gap:14px;">` +
+            `<div><h4 style="margin:0 0 8px 0;">Топ клиентов (по выручке без НДС)</h4><div class="crm-overflow-x"><table><thead><tr><th>Клиент</th><th class="crm-text-right">Отгр.</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${cRows || '<tr><td colspan="5" class="crm-table-empty">Отгрузок пока нет</td></tr>'}</tbody></table></div></div>` +
+            `<div><h4 style="margin:0 0 8px 0;">Топ товаров (по реальной прибыли)</h4><div class="crm-overflow-x"><table><thead><tr><th>Товар</th><th class="crm-text-right">Прод.</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${tRows || '<tr><td colspan="5" class="crm-table-empty">Продаж пока нет</td></tr>'}</tbody></table></div></div>` +
+        `</div>`;
+    }
+
+    return `<div class="card" style="padding:18px 22px; margin-bottom:14px;">` +
+        `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; min-height:38px;">` +
+            `<h3 style="margin:0;">Отчёты по марже, ГТД и лидерам продаж</h3>` +
+            viewBtns +
+        `</div>` +
+        `<div style="border-top:1px solid var(--border); padding-top:14px;">` +
+            kpiStrip + bodyHtml +
+        `</div>` +
+    `</div>`;
+}
+
+function exportFinanceReportsExcel() {
+    if (typeof XLSX === 'undefined') {
+        showNotice('Библиотека Excel ещё загружается, попробуйте через секунду.', 'Excel', 'ℹ️');
+        return;
+    }
+    const data = computeFinanceReportsData();
+    const wb = XLSX.utils.book_new();
+    const supRows = data.suppliesList.map(s => ({
+        'Поставка': `№ ${s.docNum}`,
+        'ГТД': s.gtdNumber,
+        'Дата': s.date,
+        'Курс ГТД': +s.gtdRate.toFixed(4),
+        'Курс € (FIFO)': +s.buyRate.toFixed(4),
+        'Источник курса': s.buyRateSrc,
+        'Приход': s.totalQty,
+        'Продано': s.soldQty,
+        'Остаток': s.stockLeftQty,
+        'Выручка без НДС (BYN)': +s.revByn.toFixed(2),
+        'Себест. ГТД (BYN)': +s.costGtdByn.toFixed(2),
+        'Себест. Реал (BYN)': +s.costRealByn.toFixed(2),
+        'Прибыль ГТД (BYN)': +s.profitGtdByn.toFixed(2),
+        'Прибыль Реал (BYN)': +s.profitRealByn.toFixed(2),
+        'Маржа Реал (%)': +s.marginRealPct.toFixed(1)
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(supRows), 'По поставкам (ГТД)');
+
+    const itemRows = data.globalItemsList.slice().sort((a, b) => a.marginPct - b.marginPct).map(x => ({
+        'Артикул': x.sku,
+        'Наименование': x.name,
+        'Продано': x.soldQty,
+        'Себест./шт. реал (BYN)': x.soldQty > 0 ? +(x.costRealByn / x.soldQty).toFixed(2) : 0,
+        'Цена без НДС/шт. (BYN)': x.soldQty > 0 ? +(x.revByn / x.soldQty).toFixed(2) : 0,
+        'Выручка без НДС (BYN)': +x.revByn.toFixed(2),
+        'Прибыль реал (BYN)': +x.profitRealByn.toFixed(2),
+        'Маржа (%)': +x.marginPct.toFixed(1)
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(itemRows), 'По товарам');
+
+    const cliRows = data.clientsList.map(c => ({
+        'Клиент': c.name,
+        'Отгрузок': c.ordersCount,
+        'Выручка без НДС (BYN)': +c.revNoVatByn.toFixed(2),
+        'Выручка с НДС (BYN)': +c.revWithVatByn.toFixed(2),
+        'Прибыль реал (BYN)': +c.profitRealByn.toFixed(2),
+        'Маржа (%)': +c.marginPct.toFixed(1)
+    }));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(cliRows), 'Лидеры клиенты');
+
+    XLSX.writeFile(wb, `Отчет_маржа_ГТД_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
