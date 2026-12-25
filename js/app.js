@@ -20207,9 +20207,52 @@ function computeFinanceReportsData() {
     return { suppliesList, supplyMap, globalItemsList, clientsList, orderStats, avgFxRateAll, fxPurchasesCount: fxPool.length };
 }
 
+function getMarginTargetPct() {
+    const v = Number(settings && settings.marginTargetPct);
+    return (v > 0 && v < 100) ? v : 15;
+}
+function getMarginWarnPct() {
+    const target = getMarginTargetPct();
+    const raw = (settings && settings.marginWarnPct !== undefined && settings.marginWarnPct !== '') ? Number(settings.marginWarnPct) : NaN;
+    return (!isNaN(raw) && raw >= 0 && raw < target) ? raw : Math.min(8, Math.max(0, target - 1));
+}
+async function editMarginThresholdsWithPass() {
+    const pass = await showPrompt('Введите пароль администратора для изменения порогов маржи:', 'Пароль администратора', 'password', 'Введите пароль');
+    if (pass === null || pass === undefined) return;
+    if (!(await isValidAdminPass(pass))) {
+        showNotice('Неверный пароль администратора.', 'Доступ запрещён', '🔒');
+        return;
+    }
+    const curTarget = getMarginTargetPct();
+    const curWarn = getMarginWarnPct();
+    const tStr = await showPrompt('Целевая маржа (зелёный порог, %):', 'Целевая маржа', 'text', 'Например: 15', String(curTarget));
+    if (tStr === null || tStr === undefined) return;
+    const newTarget = parseFloat(String(tStr).replace(',', '.'));
+    if (isNaN(newTarget) || newTarget <= 0 || newTarget >= 100) {
+        showNotice('Введите число от 0.1 до 99.9.', 'Некорректное значение', '⚠️');
+        return;
+    }
+    const wStr = await showPrompt(`Минимальный жёлтый порог маржи (меньше этого — красный, %; должно быть меньше ${newTarget}%):`, 'Жёлтый порог маржи', 'text', 'Например: 8', String(Math.min(curWarn, Math.max(0, newTarget - 1))));
+    if (wStr === null || wStr === undefined) return;
+    const newWarn = parseFloat(String(wStr).replace(',', '.'));
+    if (isNaN(newWarn) || newWarn < 0 || newWarn >= newTarget) {
+        showNotice(`Введите число от 0 до ${(newTarget - 0.1).toFixed(1)}.`, 'Некорректное значение', '⚠️');
+        return;
+    }
+    settings.marginTargetPct = +newTarget.toFixed(1);
+    settings.marginWarnPct = +newWarn.toFixed(1);
+    safeStorageSet('b2b_settings', settings);
+    if (typeof logAuditEvent === 'function') {
+        logAuditEvent('settings', 'edit', `Обновлены пороги маржи: зелёный ≥ ${settings.marginTargetPct}%, жёлтый ≥ ${settings.marginWarnPct}%`, '', '');
+    }
+    if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
+    showNotice(`Новые пороги сохранены: зелёный ≥ ${settings.marginTargetPct}%, жёлтый ${settings.marginWarnPct}–${settings.marginTargetPct}%, красный < ${settings.marginWarnPct}%.`, 'Пороги обновлены', '✅');
+}
 function _finRepMarginBadge(pct) {
-    if (pct >= 15) return `<span class="badge badge-green">${pct.toFixed(1)}%</span>`;
-    if (pct >= 8) return `<span class="badge badge-yellow">${pct.toFixed(1)}%</span>`;
+    const _t = getMarginTargetPct();
+    const _w = getMarginWarnPct();
+    if (pct >= _t) return `<span class="badge badge-green">${pct.toFixed(1)}%</span>`;
+    if (pct >= _w) return `<span class="badge badge-yellow">${pct.toFixed(1)}%</span>`;
     return `<span class="badge crm-badge-red">${pct.toFixed(1)}%</span>`;
 }
 
@@ -20255,7 +20298,7 @@ function buildFinanceReportsHtml() {
                 `<td class="crm-text-right">${s.revByn > 0 ? _finRepMarginBadge(s.marginRealPct) : '<span style="color:var(--text-muted); font-size:12px;">не продано</span>'}</td>` +
             `</tr>`;
         }).join('');
-        bodyHtml = `<div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Нажмите на любую строку поставки, чтобы увидеть наценку по каждому артикулу внутри этой ГТД. Зелёный ≥ 15% • Жёлтый 8–15% • Красный &lt; 8%.</div>` +
+        bodyHtml = `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;"><div style="font-size:12px; color:var(--text-muted);">Нажмите на любую строку поставки, чтобы увидеть наценку по каждому артикулу внутри этой ГТД. Зелёный ≥ ${getMarginTargetPct()}% • Жёлтый ${getMarginWarnPct()}–${getMarginTargetPct()}% • Красный &lt; ${getMarginWarnPct()}%.</div><button type="button" class="btn btn-outline" style="padding:3px 10px; font-size:12px; height:28px; display:inline-flex; align-items:center; gap:5px;" onclick="editMarginThresholdsWithPass()" title="Изменить целевые пороги маржи (под паролем)">⚙️ Пороги маржи (${getMarginTargetPct()}% / ${getMarginWarnPct()}%)</button></div>` +
             `<div class="crm-overflow-x"><table><thead><tr><th>Поставка / ГТД</th><th>Курс BYN/€ (ГТД → FIFO)</th><th>Приход / Прод. / Ост.</th><th class="crm-text-right">Выручка без НДС, BYN</th><th class="crm-text-right">Себест., BYN</th><th class="crm-text-right">Прибыль реал., BYN</th><th class="crm-text-right">Маржа</th></tr></thead><tbody>${rows || '<tr><td colspan="7" class="crm-table-empty">Поставок пока нет</td></tr>'}</tbody></table></div>`;
     } else if (_finReportView === 'items') {
         const supOpts = `<option value="all">Все поставки</option>` + suppliesList.map(s => `<option value="${s.id}" ${String(_finReportFilters.supplyId) === String(s.id) ? 'selected' : ''}>№ ${escapeHtml(s.docNum)}${s.gtdNumber ? ' (' + escapeHtml(s.gtdNumber) + ')' : ''}</option>`).join('');
@@ -20307,9 +20350,10 @@ function buildFinanceReportsHtml() {
         const rows = list.map(x => {
             const unitCost = x.soldQty > 0 ? x.costRealByn / x.soldQty : 0;
             const unitSell = x.soldQty > 0 ? x.revByn / x.soldQty : 0;
-            const targetPrice = unitCost / 0.85;
-            const raisePct = (x.marginPct < 15 && unitSell > 0) ? Math.max(0, (targetPrice - unitSell) / unitSell * 100) : 0;
-            const hint = raisePct > 0.5 ? `<div style="font-size:10.5px; color:#b91c1c;">поднять ~${raisePct.toFixed(1)}% до 15%</div>` : '';
+            const _targetPct = getMarginTargetPct();
+            const targetPrice = unitCost / (1 - _targetPct / 100);
+            const raisePct = (x.marginPct < _targetPct && unitSell > 0) ? Math.max(0, (targetPrice - unitSell) / unitSell * 100) : 0;
+            const hint = raisePct > 0.5 ? `<div style="font-size:10.5px; color:#b91c1c;">поднять ~${raisePct.toFixed(1)}% до ${_targetPct}%</div>` : '';
             return `<tr>` +
                 `<td><strong>${escapeHtml(x.sku)}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(x.name)}</div></td>` +
                 `<td class="crm-nowrap-sm">${x.soldQty} ${escapeHtml(x.unit || 'шт.')}</td>` +
