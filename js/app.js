@@ -18058,19 +18058,21 @@ function renderAdminFinancePage() {
                         ? `<button type="button" class="btn btn-success crm-btn-xs" style="min-height:36px;" onclick="exportFinanceReportsExcel()">📊 Excel Отчёт</button>`
                         : ''))));
 
+    const tabsHeaderRow =
+        `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; width:100%;">` +
+            `<h3 style="margin:0; font-size:18px;">Журнал финансов</h3>` +
+            `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end;">` +
+                `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
+                `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
+                `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
+                `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
+                `<button type="button" class="btn ${_finTab === 'reports' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('reports')">📊 Отчёты</button>` +
+                (_finTabRightBtns ? `<span style="width:1px; height:22px; background:var(--border); margin:0 2px;"></span>${_finTabRightBtns}` : '') +
+            `</div>` +
+        `</div>`;
     const tabsHtml =
         `<div class="card" style="padding:16px 22px; margin-bottom:14px; min-height:64px; display:flex; align-items:center;">` +
-            `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; width:100%;">` +
-                `<h3 style="margin:0; font-size:18px;">Журнал финансов</h3>` +
-                `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end;">` +
-                    `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
-                    `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
-                    `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
-                    `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
-                    `<button type="button" class="btn ${_finTab === 'reports' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('reports')">📊 Отчёты</button>` +
-                    (_finTabRightBtns ? `<span style="width:1px; height:22px; background:var(--border); margin:0 2px;"></span>${_finTabRightBtns}` : '') +
-                `</div>` +
-            `</div>` +
+            tabsHeaderRow +
         `</div>`;
 
     if (_finTab === 'payments') {
@@ -18087,7 +18089,7 @@ function renderAdminFinancePage() {
         const cardsHtml = balances.map(b => {
             const cColor = b.current >= 0 ? '#0f172a' : '#b91c1c';
             const badgeBg = b.currency === 'BYN' ? '#eff6ff; color:#2C2C2C' : (b.currency === 'EUR' ? '#f0fdf4; color:#15803d' : '#fef3c7; color:#92400e');
-            return `<div class="card" style="padding:16px 18px; margin:0; display:flex; flex-direction:column; gap:10px;">` +
+            return `<div style="border:1px solid var(--border); border-radius:12px; padding:14px 16px; margin:0; background:#fafcff; display:flex; flex-direction:column; gap:8px;">` +
                 `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">` +
                     `<div>` +
                         `<div style="font-size:14px; font-weight:700; color:#0f172a;">${escapeHtml(b.name)}</div>` +
@@ -18119,8 +18121,11 @@ function renderAdminFinancePage() {
             `</tr>`;
         }).join('');
 
-        root.innerHTML = tabsHtml +
-            `<div class="crm-fin-accounts-grid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:14px;">${cardsHtml}</div>` +
+        root.innerHTML =
+            `<div class="card" style="padding:18px 22px; margin-bottom:14px;">` +
+                `<div style="padding-bottom:14px; margin-bottom:16px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div>` +
+                `<div class="crm-fin-accounts-grid" style="display:grid; grid-template-columns:repeat(3,1fr); gap:12px;">${cardsHtml}</div>` +
+            `</div>` +
             `<div class="card">` +
                 `<h3 style="margin:0 0 10px;">Переводы и обмены валюты между счетами</h3>` +
                 `<div style="overflow-x:auto;"><table><thead><tr><th>Дата</th><th>Операция</th><th class="crm-text-right">Списано</th><th class="crm-text-right">Зачислено</th><th>Примечание</th><th class="crm-text-right">Действие</th></tr></thead>` +
