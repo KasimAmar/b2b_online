@@ -7653,6 +7653,11 @@ async function restoreSupplyToTransit(supplyId) {
                         '<h3 style="margin:0;">Журнал платежей</h3>' +
                         '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                     '</div>' +
+                    '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
+                        '<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:36px; white-space:nowrap;" onclick="openPaymentScheduleModal()">📅 План оплат и просрочки</button>' +
+                        '<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:36px; white-space:nowrap;" onclick="exportPaymentsExcel()">📊 Excel</button>' +
+                        '<button type="button" class="btn btn-success crm-btn-xs" style="min-height:36px; white-space:nowrap;" onclick="openAdminPaymentModal()">+ Внести платёж</button>' +
+                    '</div>' +
                 '</div>' +
 
                 '<div style="border-top: 1px solid var(--border); padding-top: 14px;">' +
@@ -18067,7 +18072,7 @@ function renderAdminFinancePage() {
                 `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
                 `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
                 `<button type="button" class="btn ${_finTab === 'reports' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('reports')">📊 Отчёты</button>` +
-                (_finTabRightBtns ? `<span style="width:1px; height:22px; background:var(--border); margin:0 2px;"></span>${_finTabRightBtns}` : '') +
+
             `</div>` +
         `</div>`;
     const tabsHtml =
@@ -18076,12 +18081,22 @@ function renderAdminFinancePage() {
         `</div>`;
 
     if (_finTab === 'payments') {
-        root.innerHTML = tabsHtml;
+        root.innerHTML = `<div class="card" style="padding:18px 22px 14px; margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0; border-bottom:1px solid var(--border); box-shadow:none;">${tabsHeaderRow}</div>`;
+        const _ps = document.getElementById('crmPaymentsEmbeddedSlot');
+        if (_ps) _ps.style.marginTop = '0';
+        const _pc = document.getElementById('crmPaymentsCard');
+        if (_pc) {
+            _pc.style.borderTopLeftRadius = '0';
+            _pc.style.borderTopRightRadius = '0';
+            _pc.style.borderTop = 'none';
+            _pc.style.marginTop = '0';
+        }
         return;
     }
 
     if (_finTab === 'reports') {
-        root.innerHTML = tabsHtml + buildFinanceReportsHtml();
+        const _repInner = buildFinanceReportsHtml().replace('<div class="card" style="padding:18px 22px; margin-bottom:14px;">', '');
+        root.innerHTML = `<div class="card" style="padding:18px 22px; margin-bottom:14px;"><div style="padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div>` + _repInner;
         return;
     }
 
@@ -18326,14 +18341,19 @@ function renderAdminFinancePage() {
             `</tr>`;
         }).join('');
 
-        root.innerHTML = tabsHtml +
+        root.innerHTML =
             `<div class="card" style="padding:18px 22px; margin-bottom:14px;">` +
+                `<div style="padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div>` +
                 `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; min-height:38px; margin-bottom:14px;">` +
                     `<div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">` +
                         `<h3 style="margin:0;">Банковская выписка</h3>` +
                         `<span style="font-size:13px; color:#475569;">Расходы (~BYN): <strong style="color:#991b1b;">−${totalBynEq.toFixed(2)}${BYN_ICON}</strong>${totalInCostByn > 0 ? ` <span style="font-size:11.5px; color:#6F5145;">(в P&L: −${totalOpexByn.toFixed(2)}, не в P&L: −${totalInCostByn.toFixed(2)})</span>` : ''}${totalIncomeByn > 0 ? ` <span style="margin-left:10px;">Приход: <strong style="color:#065f46;">+${totalIncomeByn.toFixed(2)}${BYN_ICON}</strong></span>` : ''}</span>` +
                     `</div>` +
-                    `<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportExpensesExcel()" style="white-space:nowrap; min-height:36px;">📊 Excel</button>` +
+                    `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">` +
+                        `<button type="button" class="btn btn-outline crm-btn-xs" onclick="openBankStatementImportModal()" style="white-space:nowrap; min-height:36px;">📥 Выписка (DOCX / Excel)</button>` +
+                        `<button type="button" class="btn btn-outline crm-btn-xs" onclick="exportExpensesExcel()" style="white-space:nowrap; min-height:36px;">📊 Excel</button>` +
+                        `<button type="button" class="btn btn-success crm-btn-xs" onclick="openAddExpenseModal()" style="white-space:nowrap; min-height:36px;">+ Приход / Расход</button>` +
+                    `</div>` +
                 `</div>` +
                 `<div style="border-top: 1px solid var(--border); padding-top: 14px;">` +
                 `<div class="mob-filter-host fin-exp-filter-host" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; width:100%; margin-bottom:12px;">` +
@@ -18456,10 +18476,12 @@ function renderAdminFinancePage() {
     const periodTitle = _hasPnlDateRange
         ? `${_pnlFromIso ? _fmtIsoRu(_pnlFromIso) : '…'} — ${_pnlToIso ? _fmtIsoRu(_pnlToIso) : '…'}`
         : (_finSelectedMonth !== 'all' ? _finFormatMonthKey(_finSelectedMonth) : 'Выбранный период');
-    root.innerHTML = tabsHtml +
+    root.innerHTML =
         `<div class="card" style="padding:18px 22px; margin-bottom:14px;">` +
+            `<div style="padding-bottom:14px; margin-bottom:14px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div>` +
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; min-height:38px; margin-bottom:14px;">` +
                 `<h3 style="margin:0;">Отчёт о прибылях и убытках (P&L) — ${escapeHtml(periodTitle)}</h3>` +
+                `<button type="button" class="btn btn-success crm-btn-xs" style="min-height:36px; white-space:nowrap;" onclick="exportMonthlyPnlExcel()">📊 Excel P&L</button>` +
             `</div>` +
             `<div style="border-top: 1px solid var(--border); padding-top: 14px; margin-bottom: 14px;">` +
                 `<div class="mob-filter-host fin-exp-filter-host" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; width:100%;">` +
