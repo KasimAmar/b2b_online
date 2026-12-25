@@ -3,7 +3,29 @@ function ensureUnifiedPageHeaderStyle() {
         const st = document.createElement('style');
         st.id = 'crmUnifiedLayoutStyle';
         st.textContent = `
-            /* Единые отступы и ритм шапок на всех вкладках CRM */
+            /* Слияние шапки Журнал финансов и таблицы Оплаты в одну сплошную карточку */
+            #adminFinanceRoot .card.fin-pay-top-card {
+                border-radius: 16px 16px 0 0 !important;
+                border-bottom: none !important;
+                margin-bottom: 0 !important;
+                box-shadow: none !important;
+                padding: 18px 22px 0 !important;
+            }
+            #crmPaymentsEmbeddedSlot > .card,
+            #crmPaymentsCard.fin-pay-bottom-card {
+                border-radius: 0 0 16px 16px !important;
+                border-top: none !important;
+                margin-top: 0 !important;
+                box-shadow: none !important;
+                padding-top: 14px !important;
+                padding-left: 22px !important;
+                padding-right: 22px !important;
+            }
+            #adminFinanceRoot .card.fin-pay-top-card,
+            #crmPaymentsEmbeddedSlot > .card {
+                background: #fff !important;
+            }
+                        /* Единые отступы и ритм шапок на всех вкладках CRM */
             .crm-page {
                 padding-top: 0 !important;
             }
@@ -18081,19 +18103,11 @@ function renderAdminFinancePage() {
         `</div>`;
 
     if (_finTab === 'payments') {
-        root.innerHTML = `<div class="card" style="padding:18px 22px 0; margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0; border-bottom:none; box-shadow:none;"><div style="padding-bottom:14px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div></div>`;
+        root.innerHTML = `<div class="card fin-pay-top-card"><div style="padding-bottom:14px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div></div>`;
         const _ps = document.getElementById('crmPaymentsEmbeddedSlot');
         if (_ps) _ps.style.marginTop = '0';
         const _pc = document.getElementById('crmPaymentsCard');
-        if (_pc) {
-            _pc.style.borderTopLeftRadius = '0';
-            _pc.style.borderTopRightRadius = '0';
-            _pc.style.borderTop = 'none';
-            _pc.style.marginTop = '0';
-            _pc.style.paddingTop = '14px';
-            _pc.style.paddingLeft = '22px';
-            _pc.style.paddingRight = '22px';
-        }
+        if (_pc) _pc.classList.add('fin-pay-bottom-card');
         return;
     }
 
