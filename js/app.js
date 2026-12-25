@@ -5460,6 +5460,44 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         );
     }
 
+    async function deleteOrderPermanently(orderId) {
+        const idx = orders.findIndex(o => o.id === orderId);
+        if (idx === -1) return;
+        const order = orders[idx];
+        if (order.status !== 'deleted' && order.status !== 'cancelled') {
+            showNotice('Сначала аннулируйте счёт (кнопка «Удалён»), чтобы вернуть остатки на склад.', 'Недоступно', '⚠️');
+            return;
+        }
+        if (order.stockDeducted) {
+            showNotice('По этому счёту ещё не возвращены остатки на склад.', 'Недоступно', '⚠️');
+            return;
+        }
+        const ok = await showConfirm(
+            `Удалить счёт № ${order.invoiceNum} НАВСЕГДА из базы? Он полностью исчезнет и у вас, и у покупателя. Это действие нельзя отменить.`,
+            'Полное удаление счёта',
+            '🗑️',
+            'Удалить навсегда',
+            true
+        );
+        if (!ok) return;
+        const invNum = order.invoiceNum;
+        const clientName = order.clientName || '';
+        orders.splice(idx, 1);
+        safeStorageSet('b2b_orders', orders);
+        if (typeof logAuditEvent === 'function') {
+            logAuditEvent('order', 'delete', `Счёт № ${invNum} удалён навсегда`, clientName, '');
+        }
+        closeOrderModal();
+        renderOrdersTable();
+        renderBuyerOrders();
+        renderBuyerReserves();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (typeof renderAdminProducts === 'function') renderAdminProducts();
+        if (typeof renderAdminCatalogView === 'function') renderAdminCatalogView();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        showNotice(`Счёт № ${invNum} полностью удалён из базы.`, 'Удалено навсегда', '🗑️');
+    }
+
     function viewOrderDetails(orderId) {
         const order = orders.find(o => o.id === orderId);
         if (!order) return;
@@ -5864,9 +5902,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const isPendingWaybill = d.isShipped && origOrder && !origOrder.isShipped;
         const saveBtnLabel = isPendingWaybill ? '🚚 Провести накладную' : '💾 Сохранить изменения';
         const footerEl = document.getElementById('orderModalFooter');
+        const _canHardDelete = Boolean(origOrder && (origOrder.status === 'deleted' || origOrder.status === 'cancelled') && !origOrder.stockDeducted);
+        const _hardDeleteBtnHtml = _canHardDelete
+            ? `<button type="button" class="btn btn-outline" style="margin-right:auto; border-color:#fca5a5; color:#b91c1c; background:#fef2f2;" onclick="deleteOrderPermanently(${d.orderId})" title="Полностью удалить из базы — исчезнет и у клиента">🗑️ Удалить навсегда</button>`
+            : '';
         if (footerEl) {
             footerEl.innerHTML =
-                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : '') +
+                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : _hardDeleteBtnHtml) +
                 (!isReadOnly ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
                 `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Счет Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="printOrderPdf(${d.orderId})">🖨️ Печать / PDF</button>` +
