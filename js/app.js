@@ -1759,6 +1759,29 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         wrap.style.cssText = 'margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;';
         wrap.innerHTML = `<button type="button" id="settingsEditBankAccountsBtn" class="btn btn-outline" style="min-height:36px; font-size:13px; display:inline-flex; align-items:center; gap:6px;" onclick="openEditBankAccountsModal()">⚙ Настроить счета и начальные остатки</button>`;
         det.insertAdjacentElement('afterend', wrap);
+
+        // Inject single "Банк и SWIFT" field right before Юридический адрес (after Р/с RUB)
+        if (!document.getElementById('adminBankNameSwift')) {
+            const legalInput = document.getElementById('adminLegalAddress');
+            const legalGroup = legalInput ? legalInput.closest('.form-group') : null;
+            if (legalGroup && legalGroup.parentElement) {
+                const bg = document.createElement('div');
+                bg.className = 'form-group';
+                bg.id = 'adminBankNameSwiftWrap';
+                bg.innerHTML = `<label for="adminBankNameSwift">Банк и SWIFT</label><input type="text" id="adminBankNameSwift" placeholder="Например: ОАО «БНБ-Банк» SWIFT/BIC: BLNBBY2X">`;
+                legalGroup.parentElement.insertBefore(bg, legalGroup);
+            }
+        }
+        const _swiftInp = document.getElementById('adminBankNameSwift');
+        if (_swiftInp) {
+            let _fallbackBank = '';
+            try {
+                const _ba = JSON.parse(localStorage.getItem('b2b_bank_accounts') || '[]') || [];
+                const _withB = _ba.find(a => a && String(a.bank || '').trim());
+                if (_withB) _fallbackBank = String(_withB.bank).trim();
+            } catch (e) {}
+            _swiftInp.value = String((settings && settings.bankNameSwift) || _fallbackBank || '');
+        }
     }
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', ensureBankAccountsBtnInSettings);
@@ -1790,6 +1813,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         document.getElementById('adminCompanyName').value = settings.companyName;
         document.getElementById('adminPhone').value = settings.phone;
+        if (document.getElementById('adminBankNameSwift')) document.getElementById('adminBankNameSwift').value = settings.bankNameSwift || '';
         if (document.getElementById('adminLegalAddress')) document.getElementById('adminLegalAddress').value = settings.legalAddress || '';
         if (document.getElementById('adminPostalAddress')) document.getElementById('adminPostalAddress').value = settings.postalAddress || '';
         if (document.getElementById('adminWarehouseAddress')) document.getElementById('adminWarehouseAddress').value = settings.warehouseAddress || '';
@@ -2716,6 +2740,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
     async function saveSettings() {
         settings.companyName = document.getElementById('adminCompanyName').value;
         settings.phone = document.getElementById('adminPhone').value;
+        if (document.getElementById('adminBankNameSwift')) settings.bankNameSwift = document.getElementById('adminBankNameSwift').value.trim();
         settings.legalAddress = document.getElementById('adminLegalAddress').value.trim();
         settings.postalAddress = document.getElementById('adminPostalAddress').value.trim();
         if (document.getElementById('adminWarehouseAddress')) settings.warehouseAddress = document.getElementById('adminWarehouseAddress').value.trim();
@@ -7098,10 +7123,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 ].filter(Boolean).join('');
 
                 const rightList = [
-                    accByn ? makeRow(`Расчётный счёт BYN${accBynBank ? ' • ' + escapeHtml(accBynBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong>`, accByn) : '',
-                    accEur ? makeRow(`Расчётный счёт EUR${accEurBank ? ' • ' + escapeHtml(accEurBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong>`, accEur) : '',
-                    accRub ? makeRow(`Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong>`, accRub) : '',
-                    (accBynBank || accEurBank || accRubBank) ? makeRow('Банк и SWIFT', `<strong>${escapeHtml(accBynBank || accEurBank || accRubBank)}</strong>`, accBynBank || accEurBank || accRubBank) : '',
+                    accByn ? makeRow('Расчётный счёт BYN', `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong>`, accByn) : '',
+                    accEur ? makeRow('Расчётный счёт EUR', `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong>`, accEur) : '',
+                    accRub ? makeRow('Расчётный счёт RUB', `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong>`, accRub) : '',
+                    ((settings && settings.bankNameSwift) || accBynBank || accEurBank || accRubBank) ? makeRow('Банк и SWIFT', `<strong>${escapeHtml((settings && settings.bankNameSwift) || accBynBank || accEurBank || accRubBank)}</strong>`, (settings && settings.bankNameSwift) || accBynBank || accEurBank || accRubBank) : '',
                     sPhone ? makeRow('Телефон', `<strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong>`, sPhone) : '',
                     sWeb ? makeRow('Сайт', `<strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong>`, sWeb) : ''
                 ].filter(Boolean);
@@ -18126,7 +18151,7 @@ function renderAdminFinancePage() {
                 `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">` +
                     `<div>` +
                         `<div style="font-size:14px; font-weight:700; color:#0f172a;">${escapeHtml(b.name)}</div>` +
-                        `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">${escapeHtml(b.bank || 'Банк не указан')}${b.accountNum ? ' • ' + escapeHtml(b.accountNum) : ''}</div>` +
+                        `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">${escapeHtml((settings && settings.bankNameSwift) || b.bank || 'Банк не указан')}${b.accountNum ? ' • ' + escapeHtml(b.accountNum) : ''}</div>` +
                     `</div>` +
                     `<span class="badge" style="background:${badgeBg}; font-weight:700;">${escapeHtml(b.currency)}</span>` +
                 `</div>` +
@@ -18591,8 +18616,7 @@ function openEditBankAccountsModal() {
             `<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">` +
                 `<div><label style="font-size:11.5px; color:#64748b;">Название</label><input type="text" id="finAccName_${i}" value="${escapeHtml(a.name)}"></div>` +
                 `<div><label style="font-size:11.5px; color:#64748b;">Начальный остаток (${escapeHtml(a.currency)})</label><input type="number" step="0.01" id="finAccOpen_${i}" value="${Number(a.openingBalance || 0)}"></div>` +
-                `<div><label style="font-size:11.5px; color:#64748b;">Банк</label><input type="text" id="finAccBank_${i}" value="${escapeHtml(a.bank || '')}" placeholder="Например, Альфа-Банк"></div>` +
-                `<div><label style="font-size:11.5px; color:#64748b;">Номер счёта / IBAN</label><input type="text" id="finAccNum_${i}" value="${escapeHtml(a.accountNum || '')}" placeholder="BY..."></div>` +
+                `<div style="grid-column:1 / -1;"><label style="font-size:11.5px; color:#64748b;">Номер счёта / IBAN</label><input type="text" id="finAccNum_${i}" value="${escapeHtml(a.accountNum || '')}" placeholder="BY..."></div>` +
             `</div>` +
         `</div>`
     ).join('');
