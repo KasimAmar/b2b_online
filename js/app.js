@@ -17762,7 +17762,9 @@ function _computeCurrencyConversionDiffs(expensesList) {
     return { rows, totalDiffByn: +totalDiffByn.toFixed(2) };
 }
 
-function computeMonthlyPnlData() {
+function computeMonthlyPnlData(dateRange) {
+    const _drFromTs = dateRange && Number(dateRange.fromTs) > 0 ? Number(dateRange.fromTs) : 0;
+    const _drToTs = dateRange && Number(dateRange.toTs) > 0 ? Number(dateRange.toTs) : 0;
     const { expenses } = ensureFinanceState();
     const eurRate = Number(settings && settings.eurRate) || 3.5;
     const months = {};
@@ -17780,6 +17782,8 @@ function computeMonthlyPnlData() {
     const shipped = (orders || []).filter(o => o && o.isShipped && o.status !== 'deleted' && o.status !== 'cancelled');
     shipped.forEach(o => {
         const ts = _saParseRuDateTs(o.shippedAt || o.date, o.id > 1000000000000 ? o.id : 0);
+        if (_drFromTs && (!ts || ts < _drFromTs)) return;
+        if (_drToTs && (!ts || ts > _drToTs)) return;
         const mk = _finTsToMonthKey(ts || Date.now());
         const m = ensureM(mk);
         m.ordersCount++;
@@ -17834,6 +17838,8 @@ function computeMonthlyPnlData() {
     expenses.forEach(e => {
         if (!e || e.kind === 'income') return;
         const ts = _saParseRuDateTs(e.date, e.id > 1000000000000 ? e.id : 0);
+        if (_drFromTs && (!ts || ts < _drFromTs)) return;
+        if (_drToTs && (!ts || ts > _drToTs)) return;
         const mk = _finTsToMonthKey(ts || Date.now());
         const m = ensureM(mk);
         const byn = _finToByn(e.amount, e.currency);
@@ -17848,8 +17854,8 @@ function computeMonthlyPnlData() {
         m.catTotals[cat] = (m.catTotals[cat] || 0) + byn;
     });
 
-    // Ensure current month always appears
-    ensureM(_finTsToMonthKey(Date.now()));
+    // Ensure current month always appears when no custom date range is set
+    if (!_drFromTs && !_drToTs) ensureM(_finTsToMonthKey(Date.now()));
 
     const list = Object.values(months)
         .map(m => {
@@ -18255,8 +18261,24 @@ function renderAdminFinancePage() {
     }
 
     // Вкладка P&L (Прибыль и отчёты — весь период + помесячно)
-    const monthlyList = computeMonthlyPnlData();
-    const monthOpts = monthlyList.map(m => `<option value="${escapeHtml(m.key)}" ${_finSelectedMonth === m.key ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('');
+    const _pnlFromIso = String((_finFilters && _finFilters.pnlDateFrom) || '').trim();
+    const _pnlToIso = String((_finFilters && _finFilters.pnlDateTo) || '').trim();
+    const _parseIsoDayStart = (iso) => {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 0;
+        const [y, mo, d] = iso.split('-').map(Number);
+        return new Date(y, mo - 1, d, 0, 0, 0, 0).getTime();
+    };
+    const _parseIsoDayEnd = (iso) => {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return 0;
+        const [y, mo, d] = iso.split('-').map(Number);
+        return new Date(y, mo - 1, d, 23, 59, 59, 999).getTime();
+    };
+    const _pnlFromTs = _parseIsoDayStart(_pnlFromIso);
+    const _pnlToTs = _parseIsoDayEnd(_pnlToIso);
+    const _hasPnlDateRange = Boolean(_pnlFromTs || _pnlToTs);
+    const _allMonthlyList = computeMonthlyPnlData();
+    const monthlyList = _hasPnlDateRange ? computeMonthlyPnlData({ fromTs: _pnlFromTs, toTs: _pnlToTs }) : _allMonthlyList;
+    const monthOpts = _allMonthlyList.map(m => `<option value="${escapeHtml(m.key)}" ${_finSelectedMonth === m.key ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('');
 
     const now = Date.now();
     const minTs = (_finSelectedMonth === 'all' && _finFilters.periodDays > 0) ? (now - _finFilters.periodDays * 86400000) : 0;
@@ -18322,7 +18344,10 @@ function renderAdminFinancePage() {
         `</div>`;
     }).join('');
 
-    const periodTitle = _finSelectedMonth !== 'all' ? _finFormatMonthKey(_finSelectedMonth) : 'Выбранный период';
+    const _fmtIsoRu = (iso) => { const p = iso.split('-'); return p.length === 3 ? `${p[2]}.${p[1]}.${p[0]}` : iso; };
+    const periodTitle = _hasPnlDateRange
+        ? `${_pnlFromIso ? _fmtIsoRu(_pnlFromIso) : '…'} — ${_pnlToIso ? _fmtIsoRu(_pnlToIso) : '…'}`
+        : (_finSelectedMonth !== 'all' ? _finFormatMonthKey(_finSelectedMonth) : 'Выбранный период');
     root.innerHTML = tabsHtml +
         `<div class="card" style="padding:18px 22px; margin-bottom:14px;">` +
             `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; min-height:38px; margin-bottom:14px;">` +
@@ -18345,6 +18370,12 @@ function renderAdminFinancePage() {
                             `<option value="180" ${_finFilters.periodDays === 180 ? 'selected' : ''}>180 дней</option>` +
                             `<option value="365" ${_finFilters.periodDays === 365 ? 'selected' : ''}>365 дней</option>` +
                         `</select>` +
+                        `<div style="display:flex; align-items:center; gap:6px; flex-wrap:nowrap;">` +
+                            `<input type="date" id="finPnlDateFrom" value="${escapeHtml(_pnlFromIso)}" onchange="onFinancePnlDateChange()" style="width:142px; min-height:36px; height:36px; padding:4px 8px; font-size:12.5px; border:1px solid var(--border); border-radius:8px; box-sizing:border-box;" title="Дата начала">` +
+                            `<span class="crm-date-sep" style="font-size:12px; color:var(--text-muted); white-space:nowrap;">по</span>` +
+                            `<input type="date" id="finPnlDateTo" value="${escapeHtml(_pnlToIso)}" onchange="onFinancePnlDateChange()" style="width:142px; min-height:36px; height:36px; padding:4px 8px; font-size:12.5px; border:1px solid var(--border); border-radius:8px; box-sizing:border-box;" title="Дата окончания">` +
+                            `<button type="button" class="btn btn-outline" onclick="clearFinancePnlDates()" style="min-height:36px; height:36px; padding:0 10px; font-size:14px; line-height:1; border-radius:8px; box-sizing:border-box;" title="Очистить даты">×</button>` +
+                        `</div>` +
                         `<button type="button" class="btn btn-outline crm-reset-filter-btn" onclick="resetFinancePnlFilters()" style="white-space:nowrap;">↺ Сбросить фильтр</button>` +
                     `</div>` +
                 `</div>` +
@@ -19726,10 +19757,34 @@ function onFinancePnlSearch(inp) {
     });
 }
 
+function onFinancePnlDateChange() {
+    const fEl = document.getElementById('finPnlDateFrom');
+    const tEl = document.getElementById('finPnlDateTo');
+    if (typeof _finFilters === 'object' && _finFilters) {
+        _finFilters.pnlDateFrom = fEl ? String(fEl.value || '').trim() : '';
+        _finFilters.pnlDateTo = tEl ? String(tEl.value || '').trim() : '';
+        if (_finFilters.pnlDateFrom || _finFilters.pnlDateTo) {
+            _finFilters.periodDays = 0;
+        }
+    }
+    if (typeof _finSelectedMonth !== 'undefined' && ((_finFilters && _finFilters.pnlDateFrom) || (_finFilters && _finFilters.pnlDateTo))) {
+        _finSelectedMonth = 'all';
+    }
+    if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
+}
+function clearFinancePnlDates() {
+    if (typeof _finFilters === 'object' && _finFilters) {
+        _finFilters.pnlDateFrom = '';
+        _finFilters.pnlDateTo = '';
+    }
+    if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
+}
 function resetFinancePnlFilters() {
     if (typeof _finFilters === 'object' && _finFilters) {
         _finFilters.periodDays = 0;
         _finFilters.pnlSearch = '';
+        _finFilters.pnlDateFrom = '';
+        _finFilters.pnlDateTo = '';
     }
     if (typeof _finSelectedMonth !== 'undefined') _finSelectedMonth = 'all';
     if (typeof renderAdminFinancePage === 'function') renderAdminFinancePage();
