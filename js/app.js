@@ -1774,13 +1774,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
         const _swiftInp = document.getElementById('adminBankNameSwift');
         if (_swiftInp) {
-            let _fallbackBank = '';
-            try {
-                const _ba = JSON.parse(localStorage.getItem('b2b_bank_accounts') || '[]') || [];
-                const _withB = _ba.find(a => a && String(a.bank || '').trim());
-                if (_withB) _fallbackBank = String(_withB.bank).trim();
-            } catch (e) {}
-            _swiftInp.value = String((settings && settings.bankNameSwift) || _fallbackBank || '');
+            _swiftInp.value = String((settings && settings.bankNameSwift) || '');
         }
     }
     if (document.readyState === 'loading') {
@@ -7126,7 +7120,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     accByn ? makeRow('Расчётный счёт BYN', `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong>`, accByn) : '',
                     accEur ? makeRow('Расчётный счёт EUR', `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong>`, accEur) : '',
                     accRub ? makeRow('Расчётный счёт RUB', `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong>`, accRub) : '',
-                    ((settings && settings.bankNameSwift) || accBynBank || accEurBank || accRubBank) ? makeRow('Банк и SWIFT', `<strong>${escapeHtml((settings && settings.bankNameSwift) || accBynBank || accEurBank || accRubBank)}</strong>`, (settings && settings.bankNameSwift) || accBynBank || accEurBank || accRubBank) : '',
+                    (settings && settings.bankNameSwift) ? makeRow('Банк и SWIFT', `<strong>${escapeHtml(settings.bankNameSwift)}</strong>`, settings.bankNameSwift) : '',
                     sPhone ? makeRow('Телефон', `<strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong>`, sPhone) : '',
                     sWeb ? makeRow('Сайт', `<strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong>`, sWeb) : ''
                 ].filter(Boolean);
@@ -18151,7 +18145,7 @@ function renderAdminFinancePage() {
                 `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">` +
                     `<div>` +
                         `<div style="font-size:14px; font-weight:700; color:#0f172a;">${escapeHtml(b.name)}</div>` +
-                        `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">${escapeHtml((settings && settings.bankNameSwift) || b.bank || 'Банк не указан')}${b.accountNum ? ' • ' + escapeHtml(b.accountNum) : ''}</div>` +
+                        `<div style="font-size:11.5px; color:#64748b; margin-top:2px;">${escapeHtml((settings && settings.bankNameSwift) || 'Банк не указан')}${b.accountNum ? ' • ' + escapeHtml(b.accountNum) : ''}</div>` +
                     `</div>` +
                     `<span class="badge" style="background:${badgeBg}; font-weight:700;">${escapeHtml(b.currency)}</span>` +
                 `</div>` +
