@@ -77,10 +77,45 @@ function ensureUnifiedPageHeaderStyle() {
                 gap: 8px !important;
             }
             .mob-filter-body input[type="date"],
-            .crm-page > .card input[type="date"] {
+            .crm-page > .card input[type="date"],
+            #clientSaldoFilterBar input[type="date"],
+            #supplierSaldoFilterBar input[type="date"] {
                 width: 142px !important;
-                padding-left: 10px !important;
-                padding-right: 8px !important;
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+                padding: 0 8px 0 10px !important;
+                line-height: 34px !important;
+                border-radius: 9px !important;
+                box-sizing: border-box !important;
+            }
+            .crm-date-clear-btn,
+            #clientSaldoFilterBar .crm-date-clear-btn,
+            #supplierSaldoFilterBar .crm-date-clear-btn {
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+                width: 36px !important;
+                padding: 0 !important;
+                border-radius: 9px !important;
+                box-sizing: border-box !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+            }
+            #clientSaldoFilterBar input[type="text"],
+            #clientSaldoFilterBar select,
+            #supplierSaldoFilterBar input[type="text"],
+            #supplierSaldoFilterBar select {
+                height: 36px !important;
+                min-height: 36px !important;
+                max-height: 36px !important;
+                box-sizing: border-box !important;
+                padding-top: 0 !important;
+                padding-bottom: 0 !important;
+                font-size: 13px !important;
+                line-height: 34px !important;
+                border-radius: 9px !important;
             }
             .mob-filter-body .btn,
             .mob-filter-body .crm-reset-filter-btn,
@@ -91,6 +126,7 @@ function ensureUnifiedPageHeaderStyle() {
             #buyerOrdersStatusChips button {
                 height: 36px !important;
                 min-height: 36px !important;
+                max-height: 36px !important;
                 box-sizing: border-box !important;
                 padding-top: 0 !important;
                 padding-bottom: 0 !important;
@@ -8558,10 +8594,10 @@ async function restoreSupplyToTransit(supplyId) {
             wrap.className = 'crm-date-pair';
             wrap.style.cssText = 'display:flex; align-items:center; gap:6px; flex-wrap:nowrap;';
             wrap.innerHTML =
-                `<input type="date" id="${fromId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата начала">` +
+                `<input type="date" id="${fromId}" onchange="${renderFnName}()" style="width:142px; height:36px; min-height:36px; max-height:36px; padding:0 8px 0 10px; font-size:13px; border-radius:9px; box-sizing:border-box;" title="Дата начала">` +
                 `<span class="crm-date-sep" style="font-size:12px; color:var(--text-muted); white-space:nowrap;">по</span>` +
-                `<input type="date" id="${toId}" onchange="${renderFnName}()" style="width:142px; min-height:39px; padding:6px 8px; font-size:13px;" title="Дата окончания">` +
-                `<button type="button" class="btn btn-outline crm-date-clear-btn" style="height:39px !important; padding:0 10px !important; font-size:12px !important;" title="Сбросить период" onclick="document.getElementById('${fromId}').value=''; document.getElementById('${toId}').value=''; ${renderFnName}();">✕</button>`;
+                `<input type="date" id="${toId}" onchange="${renderFnName}()" style="width:142px; height:36px; min-height:36px; max-height:36px; padding:0 8px 0 10px; font-size:13px; border-radius:9px; box-sizing:border-box;" title="Дата окончания">` +
+                `<button type="button" class="btn btn-outline crm-date-clear-btn" style="height:36px !important; min-height:36px !important; max-height:36px !important; width:36px !important; padding:0 !important; font-size:13px !important; border-radius:9px !important; box-sizing:border-box !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;" title="Сбросить период" onclick="document.getElementById('${fromId}').value=''; document.getElementById('${toId}').value=''; ${renderFnName}();">✕</button>`;
             anchor.parentElement.appendChild(wrap);
         }
         addPair('orderSearchInput', 'orderDateFrom', 'orderDateTo', 'renderOrdersTable');
