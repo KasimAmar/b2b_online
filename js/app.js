@@ -4367,7 +4367,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const _admExtBtn = ` <button type="button" class="btn btn-outline" style="padding:1px 7px; font-size:11px;" onclick="openAdminExtendReserveModal(${o.id})" title="Продлить срок резерва">↻ +срок</button>`;
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const _resReadyBadge = buildPreorderReadyBadgeHtml(o, true);
-                statusHtml = `<div class="crm-flex-badges"><span class="badge badge-yellow">${resLabel}</span>${_admExtBtn}${payBadgeHtml}</div>${_resReadyBadge}${payLeftHint}${resMeta}`;
+                statusHtml = `<div class="crm-flex-badges">${o.inWork ? '<span class="badge crm-badge-blue">Принят в работу</span>' : `<span class="badge badge-yellow">${resLabel}</span>`}${_admExtBtn}${payBadgeHtml}</div>${_resReadyBadge}${payLeftHint}${resMeta}`;
                 actionsHtml = payActionBtn + `<button type="button" class="btn crm-btn-xs" onclick="shipOrder(${o.id})">Отгрузить</button>`;
             }
 
@@ -4888,10 +4888,10 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     ? `<div class="crm-flex-badges"><span class="badge badge-green">Оплачен</span><span class="badge crm-badge-blue">Отгружен</span></div>${shipNote}`
                     : '<span class="badge badge-green">Оплачен</span>';
             } else if (o.status === 'cancelled') statusHtml = o.autoExpired ? '<span class="badge crm-badge-gray" title="Срок резерва истёк, товар возвращён в продажу">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
-                       else if (isPurePreorderOrder(o)) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-indigo">Под заказ</span>${payBadgeHtml}</div>${buildPreorderReadyBadgeHtml(o)}${payLeftHint}`;
+                       else if (isPurePreorderOrder(o)) statusHtml = `<div class="crm-flex-badges">${o.inWork ? '<span class="badge crm-badge-blue">Принят в работу</span>' : '<span class="badge crm-badge-indigo">Под заказ</span>'}${payBadgeHtml}</div>${buildPreorderReadyBadgeHtml(o)}${payLeftHint}`;
             else if (hasValidExp && expTime <= now) statusHtml = `<div class="crm-flex-badges"><span class="badge crm-badge-red">Срок резерва истек</span>${payBadgeHtml}</div>${payLeftHint}`;
             else {
-                const resLabel = hasValidExp ? `Резерв (~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв';
+                const resLabel = o.inWork ? 'Принят в работу' : (hasValidExp ? `Резерв (~${Math.max(1, Math.round((expTime - now) / 3600000))} ч.)` : 'Резерв');
                 const expStr = hasValidExp ? new Date(expTime).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
                 const resMeta = expStr ? `<div style="font-size:11px; color:#b45309; margin-top:3px;"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1.5px; margin-right:3px;"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>Снимется ${escapeHtml(expStr)}</div>` : '';
                 const extBtn = !o.extended ? ` <button type="button" class="btn btn-outline" style="padding:2px 7px; font-size:11px; margin-left:4px;" onclick="extendBuyerReserve(${o.id})">↻ +1 дн.</button>` : '';
@@ -5163,6 +5163,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const expTime = Number(order.expiresAt);
         const hasValidExp = !isNaN(expTime) && expTime > 0;
 
+        const isInWork = Boolean(order.inWork && !order.isShipped && order.status !== 'deleted' && order.status !== 'cancelled');
         let statusBadge = '<span class="badge badge-yellow">Резерв</span>';
         let canCancel = false;
         if (order.status === 'deleted') {
@@ -5176,7 +5177,12 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 ? '<span class="badge badge-green">Оплачен • Отгружен</span>'
                 : '<span class="badge crm-badge-blue">Отгружен</span>';
         } else if (order.status === 'paid' || isFull) {
-            statusBadge = '<span class="badge badge-green">Оплачен</span>';
+            statusBadge = isInWork
+                ? '<span class="badge badge-green">Оплачен</span> <span class="badge crm-badge-blue">Принят в работу</span>'
+                : '<span class="badge badge-green">Оплачен</span>';
+        } else if (isInWork) {
+            statusBadge = '<span class="badge crm-badge-blue">Принят в работу</span>';
+            canCancel = false;
         } else if (hasValidExp && expTime <= now) {
             statusBadge = '<span class="badge crm-badge-red">Резерв истёк</span>';
             canCancel = true;
@@ -5186,9 +5192,13 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             canCancel = true;
         }
 
-        const cancelBtnHtml = (canCancel && order.status === 'reserved' && !order.isShipped)
-            ? `<button type="button" class="btn btn-outline crm-btn-xs" style="border-color:#fecaca; color:#b91c1c; background:#fff; padding:4px 10px; font-size:12px;" onclick="cancelBuyerOrderFromModal(${order.id})">Отменить заказ</button>`
+        const canBuyerEdit = Boolean(!isInWork && order.status === 'reserved' && !order.isShipped && !isFull && order.status !== 'paid');
+        const inWorkNoteHtml = isInWork
+            ? `<span style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe; padding:4px 10px; border-radius:6px;">🔒 Счёт принят в работу${order.inWorkAt ? ' ' + escapeHtml(order.inWorkAt) : ''} — редактирование закрыто</span>`
             : '';
+        const cancelBtnHtml = (canCancel && !isInWork && order.status === 'reserved' && !order.isShipped)
+            ? `<button type="button" class="btn btn-outline crm-btn-xs" style="border-color:#fecaca; color:#b91c1c; background:#fff; padding:4px 10px; font-size:12px;" onclick="cancelBuyerOrderFromModal(${order.id})">Отменить заказ</button>`
+            : inWorkNoteHtml;
 
         let sumBynNoVat = 0, totalWeight = 0, sumEurWithVat = 0;
         const itemsArr = Array.isArray(order.items) ? order.items : [];
@@ -5222,13 +5232,16 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<td><strong>${escapeHtml(it.sku)}</strong><div class="mob-only" style="font-size:11.5px; color:#475569; margin-top:2px; line-height:1.25;">${escapeHtml(it.name)}${noteBadge}</div><div class="mob-only" style="font-size:11px; color:#64748b; margin-top:2px;">${priceByn.toFixed(2)}${BYN_ICON} × ${qty} ${escapeHtml(it.unit || 'шт.')}</div></td>` +
                 `<td class="mob-hide" style="max-width:280px;">${escapeHtml(it.name)}${noteBadge}</td>` +
                 `<td class="crm-text-center mob-hide" style="color:var(--text-muted);">${escapeHtml(it.unit || 'шт.')}</td>` +
-                `<td class="crm-text-center"><strong>${qty}</strong></td>` +
+                `<td class="crm-text-center">${canBuyerEdit
+                    ? `<div style="display:inline-flex; align-items:center; gap:4px;"><input type="number" min="1" step="1" class="buyer-edit-qty-input" data-idx="${idx}" data-price="${priceByn}" data-eur="${discEur}" data-wt="${wt}" data-vat="${_roVatRate}" value="${qty}" oninput="recalcBuyerOrderEditTotals(${order.id})" style="width:68px; text-align:center; padding:3px 6px; border:1px solid #cbd5e1; border-radius:6px; font-weight:700; font-size:12px;">${itemsArr.length > 1 ? `<button type="button" title="Удалить позицию" onclick="removeBuyerOrderEditItem(${order.id}, ${idx})" style="border:none; background:transparent; color:#dc2626; cursor:pointer; font-size:15px; line-height:1; padding:0 2px;">×</button>` : ''}</div>`
+                    : `<strong>${qty}</strong>`
+                }</td>` +
                 `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${discEur.toFixed(3)} €</td>` +
                 `<td class="mob-hide" style="text-align:right; white-space:nowrap;">${priceByn.toFixed(3)}${BYN_ICON}</td>` +
-                `<td class="mob-hide" style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
+                `<td class="mob-hide" id="buyerRowSum_${idx}" style="text-align:right; font-weight:700; white-space:nowrap;">${rowSum.toFixed(2)}${BYN_ICON}</td>` +
                 `<td class="mob-hide" style="text-align:center; color:var(--text-muted); white-space:nowrap;">${Math.round(getOrderVatRate(order) * 100)}%</td>` +
-                `<td class="mob-hide" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
-                `<td style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${BYN_ICON}</td>` +
+                `<td class="mob-hide" id="buyerRowVat_${idx}" style="text-align:right; color:var(--text-muted); white-space:nowrap;">${rowVat.toFixed(2)}${BYN_ICON}</td>` +
+                `<td id="buyerRowTot_${idx}" style="text-align:right; font-weight:700; color:var(--primary); white-space:nowrap;">${rowWithVat.toFixed(2)}${BYN_ICON}</td>` +
             `</tr>`;
         }).join('');
 
@@ -5269,11 +5282,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                         `</div>` +
                     `</div>` +
                     `<div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:10px 14px; font-size:13px;">` +
-                        `<div class="crm-summary-row"><span class="crm-muted">Сумма EUR (с НДС):</span><strong>${sumEurWithVat.toFixed(2)} EUR</strong></div>` +
-                        `<div class="crm-summary-row"><span class="crm-muted">Сумма BYN (без НДС):</span><strong>${sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
-                        `<div class="crm-summary-row"><span class="crm-muted">НДС (${Math.round(_roTotVr * 100)}%):</span><strong>${vatByn.toFixed(2)}${BYN_ICON}</strong></div>` +
-                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong class="crm-primary">${totalBynVat.toFixed(2)}${BYN_ICON}</strong></div>` +
-                        `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:var(--text-muted);"><span>Общий вес:</span><span>${totalWeight.toFixed(2)} кг</span></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">Сумма EUR (с НДС):</span><strong id="buyerTotEur">${sumEurWithVat.toFixed(2)} EUR</strong></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">Сумма BYN (без НДС):</span><strong id="buyerTotNoVat">${sumBynNoVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div class="crm-summary-row"><span class="crm-muted">НДС (${Math.round(_roTotVr * 100)}%):</span><strong id="buyerTotVat">${vatByn.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; padding-top:6px; border-top:1px dashed var(--border); font-size:15px;"><span><strong>Всего с НДС:</strong></span><strong class="crm-primary" id="buyerTotWithVat">${totalBynVat.toFixed(2)}${BYN_ICON}</strong></div>` +
+                        `<div style="display:flex; justify-content:space-between; margin-top:4px; font-size:12px; color:var(--text-muted);"><span>Общий вес:</span><span id="buyerTotWt">${totalWeight.toFixed(2)} кг</span></div>` +
                         payRow +
                     `</div>` +
                 `</div>` +
@@ -5286,11 +5299,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             `</div>`;
 
         if (footerEl) {
+            const saveBuyerHtml = canBuyerEdit
+                ? `<button type="button" class="btn btn-success" style="margin-right:auto;" onclick="saveBuyerOrderQtyChanges(${order.id})">💾 Сохранить изменения</button>`
+                : '';
             const repeatHtml = showRepeatBtn
                 ? `<button type="button" class="btn btn-outline" onclick="repeatOrder(${order.id}); closeOrderModal();">↻ Повторить заказ</button>`
                 : '';
             footerEl.innerHTML =
-                `<button type="button" class="btn btn-success" onclick="downloadOrderExcel(${order.id})">📊 Скачать Excel (.xlsx)</button>` +
+                saveBuyerHtml +
+                `<button type="button" class="btn ${canBuyerEdit ? 'btn-outline' : 'btn-success'}" onclick="downloadOrderExcel(${order.id})">📊 Скачать Excel (.xlsx)</button>` +
                 `<button type="button" class="btn" onclick="printOrderPdf(${order.id})">🖨️ Печать / PDF</button>` +
                 repeatHtml +
                 `<button type="button" class="btn btn-outline" onclick="closeOrderModal()">Закрыть</button>`;
@@ -5304,6 +5321,143 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         if (ord && ord.status === 'cancelled') {
             closeOrderModal();
         }
+    }
+
+    function recalcBuyerOrderEditTotals(orderId) {
+        const inputs = Array.from(document.querySelectorAll('#orderModal .buyer-edit-qty-input'));
+        if (!inputs.length) return;
+        let totNoVat = 0, totVat = 0, totEur = 0, totWt = 0;
+        inputs.forEach(inp => {
+            const idx = inp.getAttribute('data-idx');
+            const qty = Math.max(1, parseInt(inp.value, 10) || 1);
+            const price = Number(inp.getAttribute('data-price')) || 0;
+            const eur = Number(inp.getAttribute('data-eur')) || 0;
+            const wt = Number(inp.getAttribute('data-wt')) || 0;
+            const vr = Number(inp.getAttribute('data-vat')) || 0.2;
+            const rSum = +(price * qty).toFixed(2);
+            const rVat = +(rSum * vr).toFixed(2);
+            const rTot = +(rSum + rVat).toFixed(2);
+            totNoVat += rSum;
+            totVat += rVat;
+            totEur += eur * qty;
+            totWt += wt * qty;
+            const elSum = document.getElementById('buyerRowSum_' + idx);
+            const elVat = document.getElementById('buyerRowVat_' + idx);
+            const elTot = document.getElementById('buyerRowTot_' + idx);
+            if (elSum) elSum.innerHTML = `${rSum.toFixed(2)}${BYN_ICON}`;
+            if (elVat) elVat.innerHTML = `${rVat.toFixed(2)}${BYN_ICON}`;
+            if (elTot) elTot.innerHTML = `${rTot.toFixed(2)}${BYN_ICON}`;
+        });
+        const elEur = document.getElementById('buyerTotEur');
+        const elNoVat = document.getElementById('buyerTotNoVat');
+        const elVat = document.getElementById('buyerTotVat');
+        const elWithVat = document.getElementById('buyerTotWithVat');
+        const elWt = document.getElementById('buyerTotWt');
+        if (elEur) elEur.textContent = `${totEur.toFixed(2)} EUR`;
+        if (elNoVat) elNoVat.innerHTML = `${totNoVat.toFixed(2)}${BYN_ICON}`;
+        if (elVat) elVat.innerHTML = `${totVat.toFixed(2)}${BYN_ICON}`;
+        if (elWithVat) elWithVat.innerHTML = `${(totNoVat + totVat).toFixed(2)}${BYN_ICON}`;
+        if (elWt) elWt.textContent = `${totWt.toFixed(2)} кг`;
+    }
+
+    function saveBuyerOrderQtyChanges(orderId) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+        if (order.inWork || order.isShipped || order.status !== 'reserved') {
+            showNotice('Счёт уже принят в работу поставщиком или закрыт — редактирование недоступно.', 'Редактирование закрыто', '🔒');
+            renderBuyerOrderCard(order, `Счёт на оплату № ${order.invoiceNum}`, true);
+            return;
+        }
+        const inputs = Array.from(document.querySelectorAll('#orderModal .buyer-edit-qty-input'));
+        if (!inputs.length) return;
+        const vr = getOrderVatRate(order);
+        let totalNoVat = 0;
+        let hasPre = false;
+        inputs.forEach(inp => {
+            const idx = Number(inp.getAttribute('data-idx'));
+            const it = order.items[idx];
+            if (!it) return;
+            const newQty = Math.max(1, parseInt(inp.value, 10) || 1);
+            it.qty = newQty;
+            it.reqQty = newQty;
+            const availStock = it.stockQty !== undefined ? Number(it.stockQty) : newQty;
+            if (it.preorderQty !== undefined && it.preorderQty > 0) {
+                const maxStock = Math.min(availStock, newQty);
+                it.stockQty = maxStock;
+                it.preorderQty = Math.max(0, newQty - maxStock);
+                if (it.preorderQty > 0) hasPre = true;
+            }
+            const pByn = Number(it.priceByn ?? it.price ?? 0);
+            totalNoVat += +(pByn * newQty).toFixed(2);
+        });
+        order.hasPreorder = hasPre;
+        order.totalWithoutVat = +totalNoVat.toFixed(2);
+        order.totalWithVat = +(totalNoVat * (1 + vr)).toFixed(2);
+        safeStorageSet('b2b_orders', orders);
+        if (typeof logAuditEvent === 'function') {
+            logAuditEvent('buyer_edit_order', `Покупатель изменил кол-во в счёте № ${order.invoiceNum} (новая сумма: ${order.totalWithVat.toFixed(2)} BYN)`);
+        }
+        renderBuyerOrders();
+        renderBuyerReserves();
+        renderOrdersTable();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        renderBuyerOrderCard(order, `Счёт на оплату № ${order.invoiceNum}`, true);
+        showNotice(`Изменения по счёту № ${order.invoiceNum} сохранены.`, 'Счёт обновлён', '✅');
+    }
+
+    async function removeBuyerOrderEditItem(orderId, itemIdx) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order || !Array.isArray(order.items) || order.items.length <= 1) return;
+        if (order.inWork || order.isShipped || order.status !== 'reserved') {
+            showNotice('Счёт уже принят в работу поставщиком — удаление позиций недоступно.', 'Редактирование закрыто', '🔒');
+            renderBuyerOrderCard(order, `Счёт на оплату № ${order.invoiceNum}`, true);
+            return;
+        }
+        const it = order.items[itemIdx];
+        if (!it) return;
+        const ok = await showConfirm(`Удалить позицию «${it.sku}» из счёта № ${order.invoiceNum}?`, 'Удаление позиции', '🗑️', 'Удалить', true);
+        if (!ok) return;
+        order.items.splice(itemIdx, 1);
+        const vr = getOrderVatRate(order);
+        const totalNoVat = order.items.reduce((s, x) => s + +((Number(x.priceByn ?? x.price ?? 0) * (Number(x.qty) || 0)).toFixed(2)), 0);
+        order.hasPreorder = order.items.some(x => Number(x.preorderQty) > 0);
+        order.totalWithoutVat = +totalNoVat.toFixed(2);
+        order.totalWithVat = +(totalNoVat * (1 + vr)).toFixed(2);
+        safeStorageSet('b2b_orders', orders);
+        renderBuyerOrders();
+        renderBuyerReserves();
+        renderOrdersTable();
+        if (typeof renderCatalog === 'function') renderCatalog(false);
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        renderBuyerOrderCard(order, `Счёт на оплату № ${order.invoiceNum}`, true);
+    }
+
+    function toggleOrderInWork(orderId, flag) {
+        const order = orders.find(o => o.id === orderId);
+        if (!order) return;
+        order.inWork = Boolean(flag);
+        order.inWorkAt = flag ? new Date().toLocaleDateString('ru-RU') : '';
+        safeStorageSet('b2b_orders', orders);
+        if (typeof logAuditEvent === 'function') {
+            logAuditEvent(flag ? 'order_in_work' : 'order_from_work', flag
+                ? `Счёт № ${order.invoiceNum} принят в работу (редактирование для клиента закрыто)`
+                : `Счёт № ${order.invoiceNum} снят с работы (редактирование для клиента открыто)`);
+        }
+        renderOrdersTable();
+        renderBuyerOrders();
+        renderBuyerReserves();
+        if (window.crmUpdateStats) window.crmUpdateStats();
+        if (editingOrderDraft && editingOrderDraft.orderId === order.id) {
+            renderAdminOrderEditor();
+        }
+        showNotice(
+            flag
+                ? `Счёт № ${order.invoiceNum} принят в работу. Покупатель больше не может его редактировать.`
+                : `Счёт № ${order.invoiceNum} снят с работы. Покупатель снова может его редактировать.`,
+            flag ? 'Принят в работу' : 'Снят с работы',
+            flag ? '📋' : '🔓'
+        );
     }
 
     function viewOrderDetails(orderId) {
@@ -5701,9 +5855,15 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const isPendingWaybill = d.isShipped && origOrder && !origOrder.isShipped;
         const saveBtnLabel = isPendingWaybill ? '🚚 Провести накладную' : '💾 Сохранить изменения';
         const footerEl = document.getElementById('orderModalFooter');
+        const _canToggleInWork = Boolean(origOrder && !isPostedWaybill && !isReadOnly && !origOrder.isShipped && origOrder.status !== 'deleted' && origOrder.status !== 'cancelled');
+        const _inWorkBtnHtml = _canToggleInWork
+            ? (origOrder.inWork
+                ? `<button type="button" class="btn btn-outline" style="margin-right:auto; border-color:#93c5fd; color:#1d4ed8; background:#eff6ff;" onclick="toggleOrderInWork(${d.orderId}, false)">🔓 Снять с работы</button>`
+                : `<button type="button" class="btn" style="margin-right:auto; background:#2563eb; color:#fff; border-color:#2563eb;" onclick="toggleOrderInWork(${d.orderId}, true)">📋 Принять в работу</button>`)
+            : '';
         if (footerEl) {
             footerEl.innerHTML =
-                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : '') +
+                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : _inWorkBtnHtml) +
                 (!isReadOnly ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
                 `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Счет Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="printOrderPdf(${d.orderId})">🖨️ Печать / PDF</button>` +
