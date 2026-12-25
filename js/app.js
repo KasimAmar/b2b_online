@@ -20139,11 +20139,14 @@ function exportFinanceReportsExcel() {
 
 /* === Global Modal Guard: lock background scroll & close only via buttons === */
 (function initCrmModalGuard() {
-    if (window._crmModalGuardInstalled) return;
-    window._crmModalGuardInstalled = true;
+    if (window._crmModalGuardInstalledV2) return;
+    window._crmModalGuardInstalledV2 = true;
+
+    const MODAL_SEL = '.modal, .modal-overlay';
 
     function injectModalGuardStyle() {
-        if (document.getElementById('crmModalGuardStyle')) return;
+        const old = document.getElementById('crmModalGuardStyle');
+        if (old) old.remove();
         const st = document.createElement('style');
         st.id = 'crmModalGuardStyle';
         st.textContent =
@@ -20151,21 +20154,25 @@ function exportFinanceReportsExcel() {
                 ' overflow: hidden !important;' +
                 ' overscroll-behavior: none !important;' +
             '}' +
-            '.modal-overlay {' +
+            '.modal, .modal-overlay {' +
                 ' overscroll-behavior: contain !important;' +
             '}' +
+            '.modal > div, .modal .modal-content, .modal .modal-body,' +
             '.modal-overlay > div, .modal-overlay .modal, .modal-overlay .modal-content, .modal-overlay .modal-body {' +
-                ' overscroll-behavior: contain;' +
+                ' overscroll-behavior: contain !important;' +
             '}';
         document.head.appendChild(st);
     }
 
+    function isBackdropEl(el) {
+        return !!(el && el.nodeType === 1 && el.matches && el.matches(MODAL_SEL));
+    }
+
     function hasOpenModal() {
-        const overlays = document.querySelectorAll('.modal-overlay');
+        const overlays = document.querySelectorAll(MODAL_SEL);
         for (let i = 0; i < overlays.length; i++) {
             const el = overlays[i];
             if (!el) continue;
-            if (el.classList.contains('active')) return true;
             const st = window.getComputedStyle(el);
             if (st && st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) !== 0) {
                 if (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0) {
@@ -20184,17 +20191,22 @@ function exportFinanceReportsExcel() {
 
     // Close modals ONLY via explicit buttons (× / Закрыть / Отмена), never by clicking the backdrop
     document.addEventListener('click', function (e) {
-        const t = e.target;
-        if (t && t.nodeType === 1 && t.classList && t.classList.contains('modal-overlay')) {
+        if (isBackdropEl(e.target)) {
             e.stopPropagation();
+            e.stopImmediatePropagation();
             e.preventDefault();
         }
     }, true);
 
-    // Block wheel scrolling directly on the darkened backdrop outside the modal box
+    // Block wheel/touch scrolling directly on the darkened backdrop outside the modal box
     document.addEventListener('wheel', function (e) {
-        const t = e.target;
-        if (t && t.nodeType === 1 && t.classList && t.classList.contains('modal-overlay')) {
+        if (isBackdropEl(e.target)) {
+            e.preventDefault();
+        }
+    }, { passive: false, capture: true });
+
+    document.addEventListener('touchmove', function (e) {
+        if (isBackdropEl(e.target)) {
             e.preventDefault();
         }
     }, { passive: false, capture: true });
