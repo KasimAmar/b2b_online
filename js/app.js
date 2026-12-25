@@ -7650,7 +7650,7 @@ async function restoreSupplyToTransit(supplyId) {
             '<div class="card" id="crmPaymentsCard">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px;">' +
                     '<div style="display:flex; align-items:center; gap:18px; flex-wrap:wrap;">' +
-                        '<h3 style="margin:0;">Журнал платежей</h3>' +
+                        '<h3 style="margin:0;">Оплаты</h3>' +
                         '<div id="paymentsSummaryBar" style="display:flex; gap:16px; flex-wrap:wrap; font-size:13px;"></div>' +
                     '</div>' +
                     '<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">' +
@@ -18065,7 +18065,7 @@ function renderAdminFinancePage() {
 
     const tabsHeaderRow =
         `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; width:100%;">` +
-            `<h3 style="margin:0; font-size:18px;">Журнал финансов</h3>` +
+            `<h3 style="margin:0;">Журнал финансов</h3>` +
             `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end;">` +
                 `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
                 `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
@@ -18081,7 +18081,7 @@ function renderAdminFinancePage() {
         `</div>`;
 
     if (_finTab === 'payments') {
-        root.innerHTML = `<div class="card" style="padding:18px 22px 14px; margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0; border-bottom:1px solid var(--border); box-shadow:none;">${tabsHeaderRow}</div>`;
+        root.innerHTML = `<div class="card" style="padding:18px 22px 0; margin-bottom:0; border-bottom-left-radius:0; border-bottom-right-radius:0; border-bottom:none; box-shadow:none;"><div style="padding-bottom:14px; border-bottom:1px solid var(--border);">${tabsHeaderRow}</div></div>`;
         const _ps = document.getElementById('crmPaymentsEmbeddedSlot');
         if (_ps) _ps.style.marginTop = '0';
         const _pc = document.getElementById('crmPaymentsCard');
@@ -18090,6 +18090,9 @@ function renderAdminFinancePage() {
             _pc.style.borderTopRightRadius = '0';
             _pc.style.borderTop = 'none';
             _pc.style.marginTop = '0';
+            _pc.style.paddingTop = '14px';
+            _pc.style.paddingLeft = '22px';
+            _pc.style.paddingRight = '22px';
         }
         return;
     }
