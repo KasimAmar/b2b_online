@@ -7101,6 +7101,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                     accByn ? makeRow(`Расчётный счёт BYN${accBynBank ? ' • ' + escapeHtml(accBynBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accByn)}</strong>`, accByn) : '',
                     accEur ? makeRow(`Расчётный счёт EUR${accEurBank ? ' • ' + escapeHtml(accEurBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accEur)}</strong>`, accEur) : '',
                     accRub ? makeRow(`Расчётный счёт RUB${accRubBank ? ' • ' + escapeHtml(accRubBank) : ''}`, `<strong style="font-family:monospace; font-size:13.5px; word-break:break-all;">${escapeHtml(accRub)}</strong>`, accRub) : '',
+                    (accBynBank || accEurBank || accRubBank) ? makeRow('Банк и SWIFT', `<strong>${escapeHtml(accBynBank || accEurBank || accRubBank)}</strong>`, accBynBank || accEurBank || accRubBank) : '',
                     sPhone ? makeRow('Телефон', `<strong><a href="tel:${escapeHtml(sPhone)}" style="color:inherit; text-decoration:none;">${escapeHtml(sPhone)}</a></strong>`, sPhone) : '',
                     sWeb ? makeRow('Сайт', `<strong><a href="${escapeHtml(sWebHref)}" target="_blank" rel="noopener" style="color:#6F5145; text-decoration:underline;">${escapeHtml(sWeb)}</a></strong>`, sWeb) : ''
                 ].filter(Boolean);
