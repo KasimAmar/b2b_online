@@ -1768,7 +1768,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const bg = document.createElement('div');
                 bg.className = 'form-group';
                 bg.id = 'adminBankNameSwiftWrap';
-                bg.innerHTML = `<label for="adminBankNameSwift">Банк и SWIFT</label><input type="text" id="adminBankNameSwift" placeholder="Например: ОАО «БНБ-Банк» SWIFT/BIC: BLNBBY2X">`;
+                bg.innerHTML = `<label for="adminBankNameSwift">Банк и SWIFT</label><input type="text" id="adminBankNameSwift" placeholder="Например: ОАО «Название банка», SWIFT/BIC: XXXXXXXX">`;
                 legalGroup.parentElement.insertBefore(bg, legalGroup);
             }
         }
