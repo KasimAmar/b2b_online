@@ -20136,3 +20136,94 @@ function exportFinanceReportsExcel() {
 
     XLSX.writeFile(wb, `Отчет_маржа_ГТД_${new Date().toISOString().slice(0, 10)}.xlsx`);
 }
+
+/* === Global Modal Guard: lock background scroll & close only via buttons === */
+(function initCrmModalGuard() {
+    if (window._crmModalGuardInstalled) return;
+    window._crmModalGuardInstalled = true;
+
+    function injectModalGuardStyle() {
+        if (document.getElementById('crmModalGuardStyle')) return;
+        const st = document.createElement('style');
+        st.id = 'crmModalGuardStyle';
+        st.textContent =
+            'html.crm-modal-open, body.crm-modal-open {' +
+                ' overflow: hidden !important;' +
+                ' overscroll-behavior: none !important;' +
+            '}' +
+            '.modal-overlay {' +
+                ' overscroll-behavior: contain !important;' +
+            '}' +
+            '.modal-overlay > div, .modal-overlay .modal, .modal-overlay .modal-content, .modal-overlay .modal-body {' +
+                ' overscroll-behavior: contain;' +
+            '}';
+        document.head.appendChild(st);
+    }
+
+    function hasOpenModal() {
+        const overlays = document.querySelectorAll('.modal-overlay');
+        for (let i = 0; i < overlays.length; i++) {
+            const el = overlays[i];
+            if (!el) continue;
+            if (el.classList.contains('active')) return true;
+            const st = window.getComputedStyle(el);
+            if (st && st.display !== 'none' && st.visibility !== 'hidden' && Number(st.opacity) !== 0) {
+                if (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    function syncModalScrollLock() {
+        const open = hasOpenModal();
+        if (document.documentElement) document.documentElement.classList.toggle('crm-modal-open', open);
+        if (document.body) document.body.classList.toggle('crm-modal-open', open);
+    }
+
+    // Close modals ONLY via explicit buttons (× / Закрыть / Отмена), never by clicking the backdrop
+    document.addEventListener('click', function (e) {
+        const t = e.target;
+        if (t && t.nodeType === 1 && t.classList && t.classList.contains('modal-overlay')) {
+            e.stopPropagation();
+            e.preventDefault();
+        }
+    }, true);
+
+    // Block wheel scrolling directly on the darkened backdrop outside the modal box
+    document.addEventListener('wheel', function (e) {
+        const t = e.target;
+        if (t && t.nodeType === 1 && t.classList && t.classList.contains('modal-overlay')) {
+            e.preventDefault();
+        }
+    }, { passive: false, capture: true });
+
+    function startObserver() {
+        injectModalGuardStyle();
+        syncModalScrollLock();
+        if (window.MutationObserver && document.body) {
+            let rafId = null;
+            const scheduleSync = () => {
+                if (rafId !== null) return;
+                rafId = requestAnimationFrame(() => {
+                    rafId = null;
+                    syncModalScrollLock();
+                });
+            };
+            const obs = new MutationObserver(scheduleSync);
+            obs.observe(document.body, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['style', 'class', 'hidden']
+            });
+        }
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', startObserver);
+    } else {
+        startObserver();
+    }
+})();
