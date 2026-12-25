@@ -5472,14 +5472,20 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             showNotice('По этому счёту ещё не возвращены остатки на склад.', 'Недоступно', '⚠️');
             return;
         }
-        const ok = await showConfirm(
-            `Удалить счёт № ${order.invoiceNum} НАВСЕГДА из базы? Он полностью исчезнет и у вас, и у покупателя. Это действие нельзя отменить.`,
-            'Полное удаление счёта',
-            '🗑️',
-            'Удалить навсегда',
-            true
+        const expectedNum = String(order.invoiceNum || '').trim();
+        const entered = await showPrompt(
+            `Для полного удаления счёта (исчезнет и у вас, и у покупателя) введите его номер: ${expectedNum}`,
+            'Подтверждение полного удаления',
+            'text',
+            `Например: ${expectedNum}`,
+            ''
         );
-        if (!ok) return;
+        if (entered === null || entered === undefined) return;
+        const cleanEntered = String(entered).trim().replace(/^№\s*/i, '').trim();
+        if (cleanEntered !== expectedNum) {
+            showNotice(`Введено «${String(entered).trim()}», ожидался номер «${expectedNum}». Удаление отменено.`, 'Номер не совпал', '⚠️');
+            return;
+        }
         const invNum = order.invoiceNum;
         const clientName = order.clientName || '';
         orders.splice(idx, 1);
