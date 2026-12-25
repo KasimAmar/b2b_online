@@ -1727,7 +1727,25 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         }
     }
 
+
+    function ensureBankAccountsBtnInSettings() {
+        const det = document.getElementById('companySettingsDetails');
+        if (!det || !det.parentElement) return;
+        if (document.getElementById('settingsEditBankAccountsBtn')) return;
+        const wrap = document.createElement('div');
+        wrap.id = 'settingsEditBankAccountsWrap';
+        wrap.style.cssText = 'margin-top:10px; display:flex; align-items:center; gap:10px; flex-wrap:wrap;';
+        wrap.innerHTML = `<button type="button" id="settingsEditBankAccountsBtn" class="btn btn-outline" style="min-height:36px; font-size:13px; display:inline-flex; align-items:center; gap:6px;" onclick="openEditBankAccountsModal()">⚙ Настроить счета и начальные остатки</button>`;
+        det.insertAdjacentElement('afterend', wrap);
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', ensureBankAccountsBtnInSettings);
+    } else {
+        setTimeout(ensureBankAccountsBtnInSettings, 0);
+    }
+
     function applySettingsToUI() {
+        ensureBankAccountsBtnInSettings();
         document.getElementById('headerCompanyName').textContent = settings.companyName;
         const effectiveRate = (settings.eurRate * (1 + (settings.rateMarkup || 0) / 100)).toFixed(4);
         const rateInfo = ` | Курс расчета: ${effectiveRate} BYN/EUR`;
@@ -18026,7 +18044,7 @@ function renderAdminFinancePage() {
     const balances = computeFinanceAccountBalances();
 
     const _finTabRightBtns = _finTab === 'accounts'
-        ? `<button type="button" class="btn btn-outline crm-btn-xs" style="min-height:36px;" onclick="openEditBankAccountsModal()">⚙ Настроить счета и начальные остатки</button>`
+        ? ``
         : (_finTab === 'pnl'
             ? `<button type="button" class="btn btn-success crm-btn-xs" style="min-height:36px;" onclick="exportMonthlyPnlExcel()">📊 Excel P&L</button>`
             : (_finTab === 'expenses'
@@ -18041,16 +18059,17 @@ function renderAdminFinancePage() {
                         : ''))));
 
     const tabsHtml =
-        `<div class="card" style="padding:12px 16px; margin-bottom:14px; min-height:62px; display:flex; align-items:center;">` +
-            `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; width:100%;">` +
-                `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">` +
+        `<div class="card" style="padding:16px 22px; margin-bottom:14px; min-height:64px; display:flex; align-items:center;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; width:100%;">` +
+                `<h3 style="margin:0; font-size:18px;">Журнал финансов</h3>` +
+                `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; justify-content:flex-end;">` +
                     `<button type="button" class="btn ${_finTab === 'accounts' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('accounts')">💳 Счета и остатки</button>` +
                     `<button type="button" class="btn ${_finTab === 'pnl' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('pnl')">📈 Прибыль и отчёты (P&L)</button>` +
                     `<button type="button" class="btn ${_finTab === 'expenses' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('expenses')">🧾 Банковская выписка</button>` +
                     `<button type="button" class="btn ${_finTab === 'payments' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('payments')">💰 Журнал платежей</button>` +
                     `<button type="button" class="btn ${_finTab === 'reports' ? '' : 'btn-outline'} crm-btn-xs" style="min-height:36px;" onclick="setFinanceTab('reports')">📊 Отчёты</button>` +
+                    (_finTabRightBtns ? `<span style="width:1px; height:22px; background:var(--border); margin:0 2px;"></span>${_finTabRightBtns}` : '') +
                 `</div>` +
-                `<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; min-height:36px;">${_finTabRightBtns}</div>` +
             `</div>` +
         `</div>`;
 
@@ -20107,7 +20126,7 @@ function computeFinanceReportsData() {
             };
             skuBatches[key].push(batch);
             if (!rec.itemsMap[key]) {
-                rec.itemsMap[key] = { sku, name: it.name || sku, unit: it.unit || 'шт.', supplyId: s.id, boughtQty: 0, soldQty: 0, revByn: 0, costGtdByn: 0, costRealByn: 0 };
+                rec.itemsMap[key] = { sku, name: it.name || sku, unit: it.unit || 'шт.', supplyId: s.id, boughtQty: 0, soldQty: 0, revByn: 0, costGtdByn: 0, costRealByn: 0, sales: [] };
             }
             rec.itemsMap[key].boughtQty += q;
         });
@@ -20130,6 +20149,24 @@ function computeFinanceReportsData() {
         const costGtd = batch.landedEur * batch.gtdRate * sliceQty;
         const costReal = (batch.invEur * batch.buyRate + batch.extraEur * batch.gtdRate) * sliceQty;
         const key = batch.sku.toLowerCase();
+        const saleRec = {
+            orderId: o.id,
+            invoiceNum: o.invoiceNum || '',
+            ttnNumber: o.ttnNumber || '',
+            date: o.shippedAt || o.date || '',
+            ts: _finRepDateTs(o.shippedAt || o.date, o.id || 0),
+            clientName: o.clientName || 'Клиент',
+            qty: sliceQty,
+            unit: batch.unit || 'шт.',
+            unitCostByn: sliceQty > 0 ? costReal / sliceQty : 0,
+            unitSellByn: unitRevByn,
+            revByn: rev,
+            costRealByn: costReal,
+            profitByn: rev - costReal,
+            marginPct: rev > 0 ? ((rev - costReal) / rev * 100) : 0,
+            supplyDoc: supRec ? (supRec.docNum || '') : '',
+            gtdNum: supRec ? (supRec.gtdNum || '') : ''
+        };
 
         if (supRec) {
             supRec.soldQty += sliceQty;
@@ -20142,15 +20179,18 @@ function computeFinanceReportsData() {
                 supRec.itemsMap[key].revByn += rev;
                 supRec.itemsMap[key].costGtdByn += costGtd;
                 supRec.itemsMap[key].costRealByn += costReal;
+                if (!supRec.itemsMap[key].sales) supRec.itemsMap[key].sales = [];
+                supRec.itemsMap[key].sales.push(saleRec);
             }
         }
         if (!skuGlobal[key]) {
-            skuGlobal[key] = { sku: batch.sku, name: batch.name, unit: batch.unit, soldQty: 0, revByn: 0, costGtdByn: 0, costRealByn: 0 };
+            skuGlobal[key] = { sku: batch.sku, name: batch.name, unit: batch.unit, soldQty: 0, revByn: 0, costGtdByn: 0, costRealByn: 0, sales: [] };
         }
         skuGlobal[key].soldQty += sliceQty;
         skuGlobal[key].revByn += rev;
         skuGlobal[key].costGtdByn += costGtd;
         skuGlobal[key].costRealByn += costReal;
+        skuGlobal[key].sales.push(saleRec);
     };
 
     shippedOrders.forEach(o => {
@@ -20241,6 +20281,88 @@ function computeFinanceReportsData() {
     });
 
     return { suppliesList, supplyMap, globalItemsList, clientsList, orderStats, avgFxRateAll, fxPurchasesCount: fxPool.length };
+}
+
+function openSkuSalesBreakdownModal(sku, supplyId) {
+    const key = String(sku || '').trim().toLowerCase();
+    if (!key) return;
+    const data = computeFinanceReportsData();
+    const useSup = supplyId && supplyId !== 'all' && data.supplyMap && data.supplyMap[String(supplyId)];
+    const supRec = useSup ? data.supplyMap[String(supplyId)] : null;
+    const item = supRec
+        ? (supRec.itemsMap && supRec.itemsMap[key])
+        : (data.globalItemsList || []).find(it => String(it.sku || '').toLowerCase() === key);
+    if (!item) {
+        showNotice('Нет данных по продажам этого артикула.', 'Нет продаж', 'ℹ️');
+        return;
+    }
+    const sales = (Array.isArray(item.sales) ? item.sales : [])
+        .slice()
+        .sort((a, b) => (b.ts - a.ts) || (String(b.invoiceNum).localeCompare(String(a.invoiceNum), undefined, { numeric: true })));
+
+    const totalQty = item.soldQty || 0;
+    const totalRev = item.revByn || 0;
+    const totalCost = item.costRealByn || 0;
+    const totalProfit = totalRev - totalCost;
+    const totalMarginPct = totalRev > 0 ? (totalProfit / totalRev * 100) : 0;
+    const avgCost = totalQty > 0 ? totalCost / totalQty : 0;
+    const avgSell = totalQty > 0 ? totalRev / totalQty : 0;
+
+    let m = document.getElementById('skuSalesBreakdownModal');
+    if (!m) {
+        m = document.createElement('div');
+        m.id = 'skuSalesBreakdownModal';
+        m.className = 'modal';
+        m.style.cssText = 'display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:9980; align-items:center; justify-content:center; padding:18px; box-sizing:border-box;';
+        document.body.appendChild(m);
+    }
+
+    const rowsHtml = sales.length
+        ? sales.map(s => `<tr>` +
+            `<td class="crm-nowrap-sm">${escapeHtml(s.date || '—')}</td>` +
+            `<td class="crm-nowrap-sm"><button type="button" onclick="document.getElementById('skuSalesBreakdownModal').style.display='none'; viewOrderDetails(${s.orderId});" style="background:none; border:none; padding:0; color:#1d4ed8; font-weight:700; cursor:pointer; text-decoration:underline;">№ ${escapeHtml(s.invoiceNum)}</button>${s.ttnNumber ? `<div style="font-size:10.5px; color:var(--text-muted);">ТТН: ${escapeHtml(s.ttnNumber)}</div>` : ''}</td>` +
+            `<td><strong>${escapeHtml(s.clientName)}</strong></td>` +
+            `<td class="crm-nowrap-sm" style="font-size:11.5px; color:var(--text-muted);">${escapeHtml(s.supplyDoc || '—')}${s.gtdNum ? `<div>${escapeHtml(s.gtdNum)}</div>` : ''}</td>` +
+            `<td class="crm-text-center crm-nowrap-sm"><strong>${s.qty}</strong> ${escapeHtml(s.unit || 'шт.')}</td>` +
+            `<td class="price-cell crm-text-right">${s.unitCostByn.toFixed(2)}</td>` +
+            `<td class="price-cell crm-text-right">${s.unitSellByn.toFixed(2)}</td>` +
+            `<td class="price-cell crm-text-right"><strong>${s.revByn.toFixed(2)}</strong></td>` +
+            `<td class="price-cell crm-text-right" style="color:${s.profitByn >= 0 ? '#15803d' : '#b91c1c'};"><strong>${s.profitByn >= 0 ? '+' : ''}${s.profitByn.toFixed(2)}</strong></td>` +
+            `<td class="crm-text-right">${_finRepMarginBadge(s.marginPct)}</td>` +
+        `</tr>`).join('')
+        : '<tr><td colspan="10" style="text-align:center; padding:18px; color:var(--text-muted);">Нет отгрузок по этому артикулу</td></tr>';
+
+    const scopeLabel = supRec ? `Поставка № ${escapeHtml(supRec.docNum || '')}${supRec.gtdNum ? ` (ГТД ${escapeHtml(supRec.gtdNum)})` : ''}` : 'Все поставки';
+
+    m.innerHTML =
+        `<div class="modal-content" style="background:#fff; border-radius:14px; width:100%; max-width:1120px; max-height:88vh; display:flex; flex-direction:column; box-shadow:0 20px 50px rgba(15,23,42,0.28); overflow:hidden;">` +
+            `<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; padding:16px 20px; border-bottom:1px solid var(--border);">` +
+                `<div>` +
+                    `<h3 style="margin:0; font-size:17px;">Продажи артикула: ${escapeHtml(item.sku)}</h3>` +
+                    `<div style="font-size:12.5px; color:var(--text-muted); margin-top:3px;">${escapeHtml(item.name || '')} • <strong>${scopeLabel}</strong></div>` +
+                `</div>` +
+                `<button type="button" onclick="document.getElementById('skuSalesBreakdownModal').style.display='none';" style="background:none; border:none; font-size:22px; line-height:1; color:#64748b; cursor:pointer; padding:2px 6px;" title="Закрыть">×</button>` +
+            `</div>` +
+            `<div class="modal-body" style="padding:16px 20px; overflow-y:auto;">` +
+                `<div style="display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); gap:8px; margin-bottom:14px;">` +
+                    `<div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:#f8fafc;"><div style="font-size:11px; color:var(--text-muted);">Продано</div><div style="font-size:14.5px; font-weight:800;">${totalQty} ${escapeHtml(item.unit || 'шт.')}</div></div>` +
+                    `<div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:#f8fafc;"><div style="font-size:11px; color:var(--text-muted);">Ср. себест./шт.</div><div style="font-size:14.5px; font-weight:800;">${avgCost.toFixed(2)}</div></div>` +
+                    `<div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:#f8fafc;"><div style="font-size:11px; color:var(--text-muted);">Ср. цена без НДС</div><div style="font-size:14.5px; font-weight:800;">${avgSell.toFixed(2)}</div></div>` +
+                    `<div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:#f8fafc;"><div style="font-size:11px; color:var(--text-muted);">Выручка, BYN</div><div style="font-size:14.5px; font-weight:800;">${totalRev.toFixed(2)}</div></div>` +
+                    `<div style="border:1px solid ${totalProfit >= 0 ? '#bbf7d0' : '#fecaca'}; border-radius:8px; padding:8px 10px; background:${totalProfit >= 0 ? '#f0fdf4' : '#fef2f2'};"><div style="font-size:11px; color:var(--text-muted);">Прибыль реал.</div><div style="font-size:14.5px; font-weight:800; color:${totalProfit >= 0 ? '#15803d' : '#b91c1c'};">${totalProfit >= 0 ? '+' : ''}${totalProfit.toFixed(2)}</div></div>` +
+                    `<div style="border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:#f8fafc;"><div style="font-size:11px; color:var(--text-muted);">Средняя маржа</div><div style="margin-top:2px;">${_finRepMarginBadge(totalMarginPct)}</div></div>` +
+                `</div>` +
+                `<div class="crm-overflow-x"><table>` +
+                    `<thead><tr><th>Дата</th><th>Счёт / ТТН</th><th>Клиент</th><th>Поставка / ГТД</th><th class="crm-text-center">Кол-во</th><th class="crm-text-right">Себест./шт.</th><th class="crm-text-right">Цена без НДС</th><th class="crm-text-right">Выручка</th><th class="crm-text-right">Прибыль реал.</th><th class="crm-text-right">Маржа</th></tr></thead>` +
+                    `<tbody>${rowsHtml}</tbody>` +
+                `</table></div>` +
+            `</div>` +
+            `<div style="display:flex; justify-content:flex-end; padding:12px 20px; border-top:1px solid var(--border); background:#f8fafc;">` +
+                `<button type="button" class="btn btn-outline" onclick="document.getElementById('skuSalesBreakdownModal').style.display='none';">Закрыть</button>` +
+            `</div>` +
+        `</div>`;
+
+    m.style.display = 'flex';
 }
 
 function getMarginTargetPct() {
@@ -20392,7 +20514,7 @@ function buildFinanceReportsHtml() {
             const hint = raisePct > 0.5 ? `<div style="font-size:10.5px; color:#b91c1c;">поднять ~${raisePct.toFixed(1)}% до ${_targetPct}%</div>` : '';
             return `<tr>` +
                 `<td><strong>${escapeHtml(x.sku)}</strong><div style="font-size:11px; color:var(--text-muted);">${escapeHtml(x.name)}</div></td>` +
-                `<td class="crm-nowrap-sm">${x.soldQty} ${escapeHtml(x.unit || 'шт.')}</td>` +
+                `<td class="crm-nowrap-sm">${x.soldQty > 0 ? `<button type="button" data-sku="${escapeHtml(x.sku)}" data-sup="${escapeHtml(String(_finReportSupplyId || 'all'))}" onclick="openSkuSalesBreakdownModal(this.getAttribute('data-sku'), this.getAttribute('data-sup'))" style="background:#eff6ff; color:#1d4ed8; border:1px solid #bfdbfe; border-radius:6px; padding:2px 8px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap;" title="Посмотреть, кому продано и по каким ценам">${x.soldQty} ${escapeHtml(x.unit || 'шт.')}</button>` : `${x.soldQty} ${escapeHtml(x.unit || 'шт.')}`}</td>` +
                 `<td class="price-cell crm-text-right">${unitCost.toFixed(2)}</td>` +
                 `<td class="price-cell crm-text-right">${unitSell.toFixed(2)}</td>` +
                 `<td class="price-cell crm-text-right"><strong>${x.revByn.toFixed(2)}</strong></td>` +
