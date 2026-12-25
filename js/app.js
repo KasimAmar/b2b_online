@@ -5663,12 +5663,21 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         const naklDisAttr = (isReadOnly || !d.isShipped || isPostedWaybill) ? 'disabled' : '';
         const canReturnToInvoice = isLocked || d.isShipped || isCancelled;
         const isActiveInvoice = !d.isShipped && !isLocked && !isCancelled;
-        const statusPills =
-            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="border:1px solid ${isActiveInvoice ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${isActiveInvoice ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${isActiveInvoice ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
-            `<button type="button" onclick="convertDraftToWaybill()" ${d.isShipped || isLocked || isCancelled ? 'disabled' : ''} style="border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : '#cbd9ee'}; background:${d.isShipped && !isLocked ? '#dbeafe' : '#fff'}; color:${d.isShipped && !isLocked ? '#1e40af' : '#1769e8'}; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${d.isShipped || isLocked || isCancelled ? 'default' : 'pointer'};" title="Провести отгрузку и списать остатки со склада">Накладная</button>` +
-            `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; border-radius:999px; padding:6px 15px; font-size:13px; font-weight:700; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
-
         const origOrder = orders.find(o => o.id === d.orderId);
+        const _origInWork = Boolean(origOrder && origOrder.inWork);
+        const _canToggleInWorkTop = Boolean(origOrder && !d.isShipped && !isLocked && !isCancelled);
+        const _canConvertToWaybill = Boolean(!d.isShipped && !isLocked && !isCancelled && _origInWork);
+        const _pillBase = 'border-radius:999px; padding:6px 14px; font-size:13px; font-weight:700; line-height:1.2; white-space:nowrap; height:32px; display:inline-flex; align-items:center; box-sizing:border-box;';
+        const _inWorkPillHtml = _canToggleInWorkTop
+            ? (_origInWork
+                ? `<button type="button" onclick="toggleOrderInWork(${d.orderId}, false)" style="${_pillBase} border:1px solid #2563eb; background:#dbeafe; color:#1e40af; cursor:pointer;" title="Нажмите, чтобы снять с работы и вернуть редактирование покупателю">✓ В работе</button>`
+                : `<button type="button" onclick="toggleOrderInWork(${d.orderId}, true)" style="${_pillBase} border:1px solid #2563eb; background:#fff; color:#2563eb; cursor:pointer;" title="Принять счёт в работу и закрыть редактирование для покупателя">Принять в работу</button>`)
+            : '';
+        const statusPills =
+            `<button type="button" onclick="restoreDraftOrderFromModal()" ${!canReturnToInvoice ? 'disabled' : ''} style="${_pillBase} border:1px solid ${isActiveInvoice ? '#f59e0b' : (canReturnToInvoice ? '#cbd9ee' : 'transparent')}; background:${isActiveInvoice ? '#fef3c7' : (canReturnToInvoice ? '#fff' : '#f1f5f9')}; color:${isActiveInvoice ? '#92400e' : (canReturnToInvoice ? '#1769e8' : '#94a3b8')}; cursor:${canReturnToInvoice ? 'pointer' : 'default'};" title="${canReturnToInvoice ? 'Вернуть документ в состояние «Счёт»' : ''}">Счёт</button>` +
+            _inWorkPillHtml +
+            `<button type="button" onclick="convertDraftToWaybill()" ${!_canConvertToWaybill ? 'disabled' : ''} style="${_pillBase} border:1px solid ${d.isShipped && !isLocked ? '#3b82f6' : (_canConvertToWaybill ? '#cbd9ee' : '#e2e8f0')}; background:${d.isShipped && !isLocked ? '#dbeafe' : (_canConvertToWaybill ? '#fff' : '#f1f5f9')}; color:${d.isShipped && !isLocked ? '#1e40af' : (_canConvertToWaybill ? '#1769e8' : '#94a3b8')}; cursor:${_canConvertToWaybill ? 'pointer' : 'not-allowed'};" title="${d.isShipped ? '' : (!_origInWork ? 'Сначала нажмите «Принять в работу»' : 'Провести отгрузку и списать остатки со склада')}">Накладная</button>` +
+            `<button type="button" onclick="deleteDraftOrderFromModal()" ${isLocked ? 'disabled' : ''} style="${_pillBase} border:1px solid ${isLocked ? '#ef4444' : '#fecaca'}; background:${isLocked ? '#fee2e2' : '#fff'}; color:#991b1b; cursor:${isLocked ? 'default' : 'pointer'};" title="Аннулировать документ">Удалён</button>`;
         const origWasDeducted = origOrder && Boolean(origOrder.stockDeducted);
         const origIsReserved = origOrder && origOrder.status === 'reserved' && !origOrder.isShipped && origOrder.expiresAt > Date.now();
         const showWaybillQty = d.isShipped || (isLocked && d.wasShipped);
@@ -5771,9 +5780,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 `<div style="display:grid; grid-template-columns: 1.4fr 1fr; gap:16px; align-items:stretch;">` +
                     `<div style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">` +
                         `<div>` +
-                            `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px 14px; align-items:center; margin-bottom:12px;">` +
+                            `<div style="display:flex; justify-content:space-between; gap:8px 14px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">` +
                                 `<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">${statusPills}</div>` +
-                                `<div style="font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span>Списание склада: ${_stockStateHtml}</span>${(!d.isShipped && d.status !== 'deleted' && d.status !== 'cancelled') ? (() => { const _oo = orders.find(x => x.id === d.orderId); const _et = _oo ? Number(_oo.expiresAt) : 0; const _etxt = (_et && !isNaN(_et)) ? (`<span style="font-size:12px; color:${_et <= Date.now() ? '#b91c1c' : '#b45309'};">(до ${escapeHtml(_formatAdminReserveDate(_et))})</span>`) : ''; return `${_etxt}<button type="button" class="btn btn-outline" style="padding:2px 8px; font-size:11.5px; font-weight:600;" onclick="openAdminExtendReserveModal(${d.orderId})" title="Продлить срок резерва на любой срок">↻ Продлить резерв</button>`; })() : ''}</div>` +
+                                `<div style="font-size:13px; color:var(--text-muted); display:flex; align-items:center; gap:8px; flex-wrap:wrap;"><span>Списание склада: ${_stockStateHtml}</span>${(!d.isShipped && d.status !== 'deleted' && d.status !== 'cancelled') ? (() => { const _oo = orders.find(x => x.id === d.orderId); const _et = _oo ? Number(_oo.expiresAt) : 0; const _etxt = (_et && !isNaN(_et)) ? (`<span style="font-size:12px; color:${_et <= Date.now() ? '#b91c1c' : '#b45309'};">(до ${escapeHtml(_formatAdminReserveDate(_et))})</span>`) : ''; return `${_etxt}<button type="button" style="border-radius:999px; padding:6px 14px; font-size:12.5px; font-weight:600; line-height:1.2; height:32px; display:inline-flex; align-items:center; box-sizing:border-box; border:1px solid #cbd5e1; background:#fff; color:#334155; cursor:pointer; white-space:nowrap;" onclick="openAdminExtendReserveModal(${d.orderId})" title="Продлить срок резерва на любой срок">↻ Продлить резерв</button>`; })() : ''}</div>` +
                             `</div>` +
                             `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px 14px; font-size:13.5px; line-height:1.45;">` +
                                 `<div><span class="crm-muted">Продавец:</span> <strong>${escapeHtml(settings.companyName || '')}</strong><div style="margin-top:2px;"><span class="crm-muted">УНП:</span> <strong>${_sellerUnp}</strong></div></div>` +
@@ -5855,15 +5864,9 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
                 const isPendingWaybill = d.isShipped && origOrder && !origOrder.isShipped;
         const saveBtnLabel = isPendingWaybill ? '🚚 Провести накладную' : '💾 Сохранить изменения';
         const footerEl = document.getElementById('orderModalFooter');
-        const _canToggleInWork = Boolean(origOrder && !isPostedWaybill && !isReadOnly && !origOrder.isShipped && origOrder.status !== 'deleted' && origOrder.status !== 'cancelled');
-        const _inWorkBtnHtml = _canToggleInWork
-            ? (origOrder.inWork
-                ? `<button type="button" class="btn btn-outline" style="margin-right:auto; border-color:#93c5fd; color:#1d4ed8; background:#eff6ff;" onclick="toggleOrderInWork(${d.orderId}, false)">🔓 Снять с работы</button>`
-                : `<button type="button" class="btn" style="margin-right:auto; background:#2563eb; color:#fff; border-color:#2563eb;" onclick="toggleOrderInWork(${d.orderId}, true)">📋 Принять в работу</button>`)
-            : '';
         if (footerEl) {
             footerEl.innerHTML =
-                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : _inWorkBtnHtml) +
+                (isPostedWaybill && !isReadOnly ? `<button type="button" class="btn btn-outline" style="margin-right:auto;" onclick="reopenWaybillBatches()">↩ Вернуться к списанию</button>` : '') +
                 (!isReadOnly ? `<button type="button" class="btn btn-success" onclick="saveAdminOrderChanges()">${saveBtnLabel}</button>` : '') +
                 `<button type="button" class="btn btn-outline" onclick="downloadOrderExcel(${d.orderId})">📊 Счет Excel</button>` +
                 `<button type="button" class="btn btn-outline" onclick="printOrderPdf(${d.orderId})">🖨️ Печать / PDF</button>` +
@@ -6098,6 +6101,11 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
 
         function convertDraftToWaybill() {
         if (!editingOrderDraft || editingOrderDraft.isShipped || editingOrderDraft.status === 'deleted') return;
+        const _origCheck = orders.find(o => o.id === editingOrderDraft.orderId);
+        if (_origCheck && !_origCheck.inWork) {
+            showNotice('Сначала нажмите «Принять в работу», чтобы закрыть счёт от редактирования покупателем.', 'Сначала примите в работу', '🔒');
+            return;
+        }
         syncDraftMetaFromInputs();
         const shortages = [];
         (editingOrderDraft.items || []).forEach(it => {
