@@ -11538,6 +11538,7 @@ async function restoreSupplyToTransit(supplyId) {
                     badgeTitle: 'Открыть и редактировать приходную накладную',
                     docTitle: `<a class="crm-doc-link" href="javascript:void(0)" onclick="viewSupplyDetails(${x.id})" title="Открыть и редактировать приходную накладную">№ ${escapeHtml(x.docNum || x.id)}</a>`,
                     docNum: x.docNum || '—',
+                    supplyNote: String(x.note || '').trim(),
                     date: x.receivedAt || x.date,
                     paidSum: 0,
                     supplySum: item.amount,
@@ -11630,7 +11631,7 @@ async function restoreSupplyToTransit(supplyId) {
             if (_supFilterMode === 'docs' && (op.type === 'Плат' || op.isRefund)) return false;
             if (_supFilterMode === 'pays' && op.type !== 'Плат') return false;
             if (_supSearch) {
-                const hay = `${op.docNum || ''} ${op.date || ''} ${op.note || ''} ${op.gtdSearch || ''} ${op.type || ''}`.toLowerCase();
+                const hay = `${op.docNum || ''} ${op.supplyNote || ''} ${op.date || ''} ${op.note || ''} ${op.gtdSearch || ''} ${op.type || ''}`.toLowerCase();
                 if (!hay.includes(_supSearch)) return false;
             }
             return true;
@@ -11644,7 +11645,7 @@ async function restoreSupplyToTransit(supplyId) {
             return `<tr${_rowBg}>` +
                 `<td><span class="badge" role="button" tabindex="0" style="${op.badgeStyle} cursor:pointer;" onclick="${op.badgeClick}" title="${op.badgeTitle}">${op.type}</span></td>` +
                 `<td style="white-space:nowrap;">${op.docTitle}</td>` +
-                `<td class="crm-fs-12" style="white-space:nowrap;">${escapeHtml(op.docNum)}</td>` +
+                `<td class="crm-fs-12" style="white-space:nowrap;">${escapeHtml(op.docNum)}${op.supplyNote ? `<div style="font-size:11px; color:var(--text-muted); margin-top:2px; max-width:190px; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(op.supplyNote)}">${escapeHtml(op.supplyNote)}</div>` : ''}</td>` +
                 `<td class="crm-nowrap-sm">${escapeHtml(op.date || '')}</td>` +
                 `<td class="price-cell" style="text-align:right; color:var(--success); font-weight:700;">${op.paidSum > 0 ? '+' + op.paidSum.toFixed(2) + ' ' + curr : ''}</td>` +
                 `<td class="price-cell" style="text-align:right; color:${op.isRefund ? 'var(--danger)' : '#1e40af'}; font-weight:700;">${op.supplySum > 0 ? (op.isRefund ? '-' : '') + op.supplySum.toFixed(2) + ' ' + curr : ''}</td>` +
