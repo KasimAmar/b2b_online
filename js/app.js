@@ -8389,15 +8389,10 @@ async function restoreSupplyToTransit(supplyId) {
                 } else {
                     adminRecentBody.innerHTML = recentAll.map(o => {
                         let st = '';
-                        const _preReady = (typeof getPreorderReadyInfo === 'function') ? getPreorderReadyInfo(o) : { allReady: false };
-                        if (o.isShipped) st = '<span class="badge crm-badge-blue">Отгружен</span>';
-                        else if (o.status === 'paid') st = '<span class="badge badge-green">Оплачен</span>';
+                        if (o.status === 'deleted') st = '<span class="badge crm-badge-red">Удалён</span>';
                         else if (o.status === 'cancelled') st = o.autoExpired ? '<span class="badge crm-badge-gray">Автоснятие</span>' : '<span class="badge crm-badge-gray">Отменен</span>';
-                        else if (o.inWork) st = '<span class="badge crm-badge-blue">Принят в работу</span>';
-                        else if (isPurePreorderOrder(o) && !_preReady.allReady) st = '<span class="badge crm-badge-indigo">Под заказ</span>';
-                        else if (isPurePreorderOrder(o) && _preReady.allReady) st = '<span class="badge badge-green">Готов к отгрузке</span>';
-                        else if (o.expiresAt <= now) st = '<span class="badge crm-badge-red">Истек</span>';
-                        else st = '<span class="badge badge-yellow">Резерв (' + Math.max(1, Math.round((o.expiresAt - now) / 3600000)) + ' ч.)</span>';
+                        else if (o.isShipped) st = '<span class="badge crm-badge-blue">Отгружен</span>';
+                        else st = '<span class="badge badge-yellow">Счет</span>';
 
                         return '<tr>' +
                             '<td><a class="crm-doc-link" href="javascript:void(0)" onclick="viewOrderDetails(' + o.id + ')">№ ' + o.invoiceNum + '</a>' + getClientOrderBadgeHtml(o, ' margin-left:4px;') + '</td>' +
