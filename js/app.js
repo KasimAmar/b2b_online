@@ -8371,7 +8371,19 @@ async function restoreSupplyToTransit(supplyId) {
                         }
                         const adminRecentBody = document.getElementById('crmAdminRecentOrdersBody');
             if (adminRecentBody) {
-                const recentAll = orders.filter(o => o.status !== 'deleted').slice(0, 5);
+                const recentAll = orders
+                    .filter(o => o && o.status !== 'deleted')
+                    .slice()
+                    .sort((a, b) => {
+                        const ta = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(a.date, Number(a.id) || 0) : (Number(a.id) || 0);
+                        const tb = (typeof parseRuDateToTs === 'function') ? parseRuDateToTs(b.date, Number(b.id) || 0) : (Number(b.id) || 0);
+                        if (tb !== ta) return tb - ta;
+                        const na = parseInt(a.invoiceNum, 10) || 0;
+                        const nb = parseInt(b.invoiceNum, 10) || 0;
+                        if (nb !== na) return nb - na;
+                        return (Number(b.id) || 0) - (Number(a.id) || 0);
+                    })
+                    .slice(0, 5);
                 if (recentAll.length === 0) {
                     adminRecentBody.innerHTML = '<tr><td class="crm-table-empty" colspan="5">Заказов пока нет</td></tr>';
                 } else {
