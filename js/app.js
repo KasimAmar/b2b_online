@@ -1783,7 +1783,35 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
         setTimeout(ensureBankAccountsBtnInSettings, 0);
     }
 
+
+    function sanitizeDomPlaceholders() {
+        const replacements = [
+            [/furnova\.by/gi, 'example.by'],
+            [/www\.furnova\.by/gi, 'www.example.by'],
+            [/ООО\s*[«"']Костаинтерьер[»"']/gi, 'ООО «Название компании»'],
+            [/Костаинтерьер/gi, 'Название компании'],
+            [/ОАО\s*[«"']БНБ-Банк[»"']/gi, 'ОАО «Название банка»'],
+            [/BLNBBY2X/gi, 'XXXXXXXX'],
+            [/\+375\s*29\s*123\s*45\s*67/g, '+XXX XX XXX-XX-XX'],
+            [/220056,\s*г\.\s*Минск,\s*ул\.\s*\.\.\./gi, 'г. Город, ул. Улица, д. X'],
+            [/г\.\s*Минск/gi, 'г. Город'],
+            [/190000000/g, 'XXXXXXXXX']
+        ];
+        document.querySelectorAll('input[placeholder], textarea[placeholder]').forEach(el => {
+            let ph = el.getAttribute('placeholder') || '';
+            let next = ph;
+            replacements.forEach(([re, rep]) => { next = next.replace(re, rep); });
+            if (next !== ph) el.setAttribute('placeholder', next);
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', sanitizeDomPlaceholders);
+    } else {
+        setTimeout(sanitizeDomPlaceholders, 0);
+    }
+
     function applySettingsToUI() {
+        sanitizeDomPlaceholders();
         ensureBankAccountsBtnInSettings();
         document.getElementById('headerCompanyName').textContent = settings.companyName;
         const effectiveRate = (settings.eurRate * (1 + (settings.rateMarkup || 0) / 100)).toFixed(4);
@@ -2853,7 +2881,7 @@ const BYN_ICON = `<svg class="byn-sign" viewBфox="0 0 420 510" fill="none" stro
             whGroup.id = 'adminWarehouseAddressGroup';
             whGroup.innerHTML =
                 '<label for="adminWarehouseAddress">Адрес склада</label>' +
-                '<input type="text" id="adminWarehouseAddress" placeholder="г. Минск, ул. ..., склад №..." value="' + escapeHtml(settings.warehouseAddress || '') + '">' +
+                '<input type="text" id="adminWarehouseAddress" placeholder="г. Город, ул. ..., склад №..." value="' + escapeHtml(settings.warehouseAddress || '') + '">' +
                 '<div style="font-size:11.5px; color:#64748b; margin-top:5px;">Попадает покупателю в раздел «Профиль и реквизиты»</div>';
             mainGroup.parentElement.insertBefore(whGroup, mainGroup);
         }
